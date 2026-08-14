@@ -74,7 +74,9 @@ def _parse_request_body(
             "text": text,
             "tools": tools,
         },
-        response_create_params.ResponseCreateParams,
+        response_create_params.ResponseCreateParamsStreaming
+        if create_params.get("stream")
+        else response_create_params.ResponseCreateParamsNonStreaming,
     )
 
 
