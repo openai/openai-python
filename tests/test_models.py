@@ -182,6 +182,18 @@ def test_aliases() -> None:
     assert cast(Any, m.my_field) == {"hello": False}
 
 
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 uses model_config")
+def test_construct_respects_attribute_on_dict_config_subclass(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Model(BaseModel):
+        my_field: int = Field(alias="myField")
+
+    class Config(dict[str, object]):
+        allow_population_by_field_name = True
+
+    monkeypatch.setattr(Model, "model_config", Config(populate_by_name=False))
+    assert Model.construct(my_field=7).my_field == 7
+
+
 def test_validated_alias_keeps_wire_field_and_leaves_input_unchanged() -> None:
     class Model(BaseModel):
         enabled_: bool = Field(alias="enabled")

@@ -259,7 +259,7 @@ class BaseModel(pydantic.BaseModel):
         config = get_model_config(__cls)
         populate_by_name = (
             config.allow_population_by_field_name
-            if isinstance(config, _ConfigProtocol)
+            if type(config) is not dict and isinstance(config, _ConfigProtocol)
             else config.get("populate_by_name")
         )
 
