@@ -308,58 +308,92 @@ def _plain_text_field(field: Any) -> bool:
 
 
 def _text_row_field(field: Any, *, nested: bool = False) -> bool:
-    """Check the entire annotation before reusing a conversion on string values."""
-    if field is str or field is type(None):
-        return True
-    if type(field) is _TYPED_DICT_META:
-        return nested and type(field).__hash__ is type.__hash__ and type(field).__eq__ is type.__eq__
-    if type(field) is _LITERAL_TYPE:
-        return _plain_text_field(field)
-    if type(field) is not _REQUIRED_TYPE and type(field) is not _UNION_TYPE:
-        return False
-    origin = get_origin(field)
-    if not (origin is Required or origin is NotRequired or origin is Union or origin is list or origin is Iterable):
-        return False
-    args = get_args(field)
-    nested = nested or origin is list or origin is Iterable
-    return type(args) is tuple and all(_text_row_field(a, nested=nested) for a in args)
-
-
-def _text_keys_are_plain(alternatives: tuple[Any, ...], keys: frozenset[str]) -> bool:
-    for item in alternatives:
-        if type(item) is not _TYPED_DICT_META or not _text_row_field(item, nested=True):
+    """Recognize plain alternatives, including a single list of content parts."""
+    if type(field) is _REQUIRED_TYPE and (field.__origin__ is Required or field.__origin__ is NotRequired):
+        args = field.__args__
+        if type(args) is not tuple or len(args) != 1:
             return False
-        hints = get_type_hints(item, include_extras=True)
-        if type(hints) is not dict or any(type(k) is not str for k in hints):
+        field = args[0]
+    if type(field) is _UNION_TYPE:
+        choices = field.__args__
+        if type(choices) is not tuple or not choices or get_origin(field) is not Union:
             return False
-        if any(k in hints and not _text_row_field(hints[k]) for k in keys):
+    else:
+        choices = (field,)
+    for item in choices:
+        if item is str or item is type(None) or item is object:
+            continue
+        if type(item) is _LITERAL_TYPE and _plain_text_field(item):
+            continue
+        if type(item) is _TYPED_DICT_META and type(item).__hash__ is type.__hash__ and type(item).__eq__ is type.__eq__:
+            continue
+        if nested or type(item) is not _REQUIRED_TYPE:
+            return False
+        origin = get_origin(item)
+        if origin is not list and origin is not Iterable:
+            return False
+        args = get_args(item)
+        if type(args) is not tuple or len(args) != 1 or not _text_row_field(args[0], nested=True):
             return False
     return True
+
+
+def _text_row_hints(alternatives: tuple[Any, ...]) -> list[dict[str, Any]] | None:
+    """Collect live annotation dictionaries once for an uninterrupted run of text values."""
+    if is_mapping(""):
+        return None
+    annotations = []
+    for item in alternatives:
+        if type(item) is not _TYPED_DICT_META or not _text_row_field(item):
+            return None
+        hints = get_type_hints(item, include_extras=True)
+        if type(hints) is not dict or any(type(k) is not str for k in hints):
+            return None
+        annotations.append(hints)
+    return annotations
 
 
 def _text_rows(rows: list[Any], union: type) -> Iterator[tuple[Any, bool]]:
     """Reuse plain field checks only within one consecutive run of text rows."""
     items = iter(rows)
     alternatives = get_args(union)
-    keys: frozenset[str] | None = None
+    hints: list[dict[str, Any]] | None = None
+    keys: set[str] | None = None
+    inspected_fields = 0
     for row in items:
         if (
-            type(row) is not dict
-            or type(alternatives) is not tuple
+            type(alternatives) is not tuple
             or get_args(union) is not alternatives
             or get_type_hints is not _cached_hints
         ):
             yield row, False
             break
         # Check the copy that will be returned, even if the caller edits the original.
-        snapshot: dict[Any, Any] = row.copy()
-        if not all(type(k) is str and type(v) is str for k, v in snapshot.items()):
+        snapshot: dict[Any, Any] | None = row.copy() if type(row) is dict else None
+        if snapshot is None or not all(type(k) is str and type(v) is str for k, v in snapshot.items()):
+            # Nested values and custom mappings can change the annotations for later rows.
+            hints = None
+            keys = None
             yield row, False
-            break
-        if keys is not None:
-            if snapshot.keys() != keys:
-                yield row, False
+            # Avoid scanning wide schemas repeatedly across short text runs.
+            if inspected_fields >= len(rows) * len(alternatives):
                 break
+            continue
+        if keys is not None:
+            # Wait for a second text row before inspecting the union.
+            if hints is None:
+                hints = _text_row_hints(alternatives)
+                if hints is None:
+                    yield row, False
+                    break
+                inspected_fields += sum(map(len, hints))
+            if not keys.issuperset(snapshot):
+                extra = snapshot.keys() - keys
+                if any(not _text_row_field(fields[key]) for fields in hints for key in extra if key in fields):
+                    hints = None
+                    yield row, False
+                    break
+                keys.update(extra)
             yield snapshot, True
             continue
 
@@ -376,9 +410,7 @@ def _text_rows(rows: list[Any], union: type) -> Iterator[tuple[Any, bool]]:
             or after.hits - before.hits != len(alternatives)
         ):
             continue
-        keys = frozenset(snapshot)
-        if not _text_keys_are_plain(alternatives, keys):
-            break
+        keys = set()
     for row in items:
         yield row, False
 

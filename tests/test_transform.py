@@ -625,6 +625,30 @@ async def test_repeated_text_rows_are_independent_and_keep_later_conversions(use
 
 @parametrize
 @pytest.mark.asyncio
+async def test_interleaved_rows_refresh_field_aliases_after_custom_conversion(use_async: bool) -> None:
+    from openai._utils._transform import get_type_hints
+
+    Text = TypedDict("Text", {"text": str})
+    fields = get_type_hints(Text, include_extras=True)
+
+    class RenameText(PropertyInfo):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "format":
+                fields["text"] = Annotated[str, PropertyInfo(alias="body")]
+            return super().__getattribute__(name)
+
+    Call = TypedDict("Call", {"arguments": object, "stamp": Annotated[date, RenameText(format="iso8601")]})
+    message = {"text": "hello"}
+    call = {"arguments": "{}"}
+    payload: list[dict[str, Any]] = [message, call] * 4 + [{"stamp": date(2024, 1, 1)}] + [call, message] * 4
+    result = await transform(payload, List[Union[Text, Call]], use_async)
+    assert result == [message, call] * 4 + [{"stamp": "2024-01-01"}] + [call, {"body": "hello"}] * 4
+    result[5]["arguments"] = "edited"
+    assert call["arguments"] == result[7]["arguments"] == result[9]["arguments"] == "{}"
+
+
+@parametrize
+@pytest.mark.asyncio
 async def test_repeated_rows_resolve_dynamic_field_aliases(use_async: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     import sys
 
