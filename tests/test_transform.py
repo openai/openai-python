@@ -605,3 +605,71 @@ async def test_string_value_metadata_precedes_the_field_alias(use_async: bool) -
 
     Row = TypedDict("Row", {"text": Annotated[str, DynamicAlias()]})
     assert await transform({"text": "hello"}, Row, use_async) == {"body": "hello"}
+
+
+@parametrize
+@pytest.mark.asyncio
+async def test_repeated_text_rows_are_independent_and_keep_later_conversions(use_async: bool) -> None:
+    Text = TypedDict("Text", {"content": Union[str, List[Foo1]]})
+    Other = TypedDict("Other", {"label": Annotated[str, PropertyInfo(alias="name")]})
+    original = {"content": "hello"}
+    payload: list[dict[str, Any]] = [original] * 10 + [
+        {"content": [{"foo_bar": "nested"}]},
+        {"label": "tool"},
+    ]
+    result = await transform(payload, List[Union[Text, Other]], use_async)
+    assert result == [original] * 10 + [{"content": [{"fooBar": "nested"}]}, {"name": "tool"}]
+    result[6]["content"] = "edited"
+    assert original["content"] == result[5]["content"] == result[7]["content"] == "hello"
+
+
+@parametrize
+@pytest.mark.asyncio
+async def test_repeated_rows_resolve_dynamic_field_aliases(use_async: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from openai._utils._transform import get_type_hints
+
+    calls = 0
+
+    def resolve_text() -> Any:
+        nonlocal calls
+        calls += 1
+        cast(Any, get_type_hints).cache_clear()
+        if calls > 4:
+            return Annotated[str, PropertyInfo(alias="body")]
+        return str
+
+    monkeypatch.setattr(sys.modules[__name__], "resolve_text", resolve_text, raising=False)
+    Left = TypedDict("Left", {"text": str})
+    Right = TypedDict("Right", {"text": str})
+    Left.__annotations__["text"] = Right.__annotations__["text"] = "resolve_text()"
+    result = await transform([{"text": "value"}] * 8, List[Union[Left, Right]], use_async)
+    assert result == [{"text": "value"}] * 2 + [{"body": "value"}] * 6
+
+
+@parametrize
+@pytest.mark.asyncio
+async def test_format_callback_can_change_later_rows(use_async: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from openai._utils._transform import get_type_hints
+
+    if sys.version_info >= (3, 14):
+        pytest.skip("Union arguments are read-only")
+
+    class ChangeRows(PropertyInfo):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "format":
+                monkeypatch.setattr(choices, "__args__", (Replacement, Other))
+                hints["text"] = str
+            return super().__getattribute__(name)
+
+    Initial = TypedDict("Initial", {"text": Annotated[str, ChangeRows()]})
+    Other = TypedDict("Other", {"other": str})
+    Replacement = TypedDict("Replacement", {"text": Annotated[str, PropertyInfo(alias="body")]})
+    choices = Union[Initial, Other]
+    hints = get_type_hints(Initial, include_extras=True)
+    get_type_hints(Other, include_extras=True)
+    result = await transform([{"text": "value"}] * 8, List[choices], use_async)
+    assert result == [{"text": "value"}] + [{"body": "value"}] * 7

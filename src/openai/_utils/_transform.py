@@ -5,6 +5,7 @@ import base64
 import pathlib
 from typing import Any, Union, Mapping, TypeVar, cast
 from datetime import date, datetime
+from collections.abc import Iterable, Iterator
 from typing_extensions import Literal, Required, NotRequired, get_args, override, get_type_hints as _get_type_hints
 
 import anyio
@@ -213,6 +214,11 @@ def _transform_recursive(
                 return data
             return list(data)
 
+        if type(data) is list and len(data) >= 8 and type(inner_type) is _UNION_TYPE:
+            return [
+                row if plain else _transform_recursive(row, annotation=annotation, inner_type=inner_type)
+                for row, plain in _text_rows(data, inner_type)
+            ]
         return [_transform_recursive(d, annotation=annotation, inner_type=inner_type) for d in data]
 
     if is_union_type(stripped_type):
@@ -299,6 +305,82 @@ def _plain_text_field(field: Any) -> bool:
             if type(value) is not str:
                 return False
     return True
+
+
+def _text_row_field(field: Any, *, nested: bool = False) -> bool:
+    """Check the entire annotation before reusing a conversion on string values."""
+    if field is str or field is type(None):
+        return True
+    if type(field) is _TYPED_DICT_META:
+        return nested and type(field).__hash__ is type.__hash__ and type(field).__eq__ is type.__eq__
+    if type(field) is _LITERAL_TYPE:
+        return _plain_text_field(field)
+    if type(field) is not _REQUIRED_TYPE and type(field) is not _UNION_TYPE:
+        return False
+    origin = get_origin(field)
+    if not (origin is Required or origin is NotRequired or origin is Union or origin is list or origin is Iterable):
+        return False
+    args = get_args(field)
+    nested = nested or origin is list or origin is Iterable
+    return type(args) is tuple and all(_text_row_field(a, nested=nested) for a in args)
+
+
+def _text_keys_are_plain(alternatives: tuple[Any, ...], keys: frozenset[str]) -> bool:
+    for item in alternatives:
+        if type(item) is not _TYPED_DICT_META or not _text_row_field(item, nested=True):
+            return False
+        hints = get_type_hints(item, include_extras=True)
+        if type(hints) is not dict or any(type(k) is not str for k in hints):
+            return False
+        if any(k in hints and not _text_row_field(hints[k]) for k in keys):
+            return False
+    return True
+
+
+def _text_rows(rows: list[Any], union: type) -> Iterator[tuple[Any, bool]]:
+    """Reuse plain field checks only within one consecutive run of text rows."""
+    items = iter(rows)
+    alternatives = get_args(union)
+    keys: frozenset[str] | None = None
+    for row in items:
+        if (
+            type(row) is not dict
+            or type(alternatives) is not tuple
+            or get_args(union) is not alternatives
+            or get_type_hints is not _cached_hints
+        ):
+            yield row, False
+            break
+        # Check the copy that will be returned, even if the caller edits the original.
+        snapshot: dict[Any, Any] = row.copy()
+        if not all(type(k) is str and type(v) is str for k, v in snapshot.items()):
+            yield row, False
+            break
+        if keys is not None:
+            if snapshot.keys() != keys:
+                yield row, False
+                break
+            yield snapshot, True
+            continue
+
+        # Evaluating a forward reference can run user code. Wait until the
+        # ordinary conversion of an entire row uses only cached annotations.
+        before = _hint_cache_info()
+        yield row, False
+        if get_args(union) is not alternatives or get_type_hints is not _cached_hints:
+            break
+        after = _hint_cache_info()
+        if (
+            before.misses != after.misses
+            or before.currsize != after.currsize
+            or after.hits - before.hits != len(alternatives)
+        ):
+            continue
+        keys = frozenset(snapshot)
+        if not _text_keys_are_plain(alternatives, keys):
+            break
+    for row in items:
+        yield row, False
 
 
 def _transform_typeddict(
@@ -415,6 +497,11 @@ async def _async_transform_recursive(
                 return data
             return list(data)
 
+        if type(data) is list and len(data) >= 8 and type(inner_type) is _UNION_TYPE:
+            return [
+                row if plain else await _async_transform_recursive(row, annotation=annotation, inner_type=inner_type)
+                for row, plain in _text_rows(data, inner_type)
+            ]
         return [await _async_transform_recursive(d, annotation=annotation, inner_type=inner_type) for d in data]
 
     if is_union_type(stripped_type):
@@ -505,3 +592,7 @@ def get_type_hints(
     include_extras: bool = False,
 ) -> dict[str, Any]:
     return _get_type_hints(obj, globalns=globalns, localns=localns, include_extras=include_extras)
+
+
+_cached_hints = get_type_hints
+_hint_cache_info = cast(Any, get_type_hints).cache_info
