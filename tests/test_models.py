@@ -544,6 +544,18 @@ def test_does_not_coerce_int() -> None:
     assert Model.construct(bar=False).bar is False
 
 
+def test_construct_mixed_float_list() -> None:
+    class Model(BaseModel):
+        values: List[float]
+
+    original = [0.25, 3, 2**53 + 1]
+    values = Model.construct(values=original).values
+    assert values is not original
+    assert values == original
+    assert [type(item) for item in values] == [float, float, int]
+    assert type(original[1]) is int
+
+
 def test_int_to_float_safe_conversion() -> None:
     class Model(BaseModel):
         float_field: float

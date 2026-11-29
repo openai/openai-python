@@ -611,6 +611,13 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
     If the given value does not match the expected type then it is returned as-is.
     """
 
+    if (
+        type(value) is type_
+        and (type_ is str or type_ is int or type_ is float or type_ is bool)
+        and (metadata is None or (type(metadata) is list and not metadata))
+    ):
+        return value
+
     # store a reference to the original type we were given before we extract any inner
     # types so that we can properly resolve forward references in `TypeAliasType` annotations
     original_type = None
