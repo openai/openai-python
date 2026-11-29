@@ -104,6 +104,20 @@ async def test_union_of_typeddict(use_async: bool) -> None:
     }
 
 
+@parametrize
+@pytest.mark.asyncio
+async def test_union_applies_aliases_in_order(use_async: bool) -> None:
+    class First(TypedDict):
+        label: Required[Annotated[str, PropertyInfo(alias="middle")]]
+
+    class Second(TypedDict):
+        middle: Annotated[str, PropertyInfo(alias="final")]
+
+    data = {"label": "value"}
+    assert await transform(data, Union[First, Second], use_async) == {"final": "value"}
+    assert data == {"label": "value"}
+
+
 class Foo5(TypedDict):
     foo: Annotated[Union[Bar4, List[Baz4]], PropertyInfo(alias="FOO")]
 
@@ -578,3 +592,16 @@ class IterableField(TypedDict):
 @pytest.mark.asyncio
 async def test_scalar_subclass_keeps_iterable_conversion(use_async: bool) -> None:
     assert await transform({"values": IterableInt(7)}, IterableField, use_async) == {"values": [7]}
+
+
+@parametrize
+@pytest.mark.asyncio
+async def test_string_value_metadata_precedes_the_field_alias(use_async: bool) -> None:
+    class DynamicAlias(PropertyInfo):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "format":
+                self.alias = "body"
+            return super().__getattribute__(name)
+
+    Row = TypedDict("Row", {"text": Annotated[str, DynamicAlias()]})
+    assert await transform({"text": "hello"}, Row, use_async) == {"body": "hello"}

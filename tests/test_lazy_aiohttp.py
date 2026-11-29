@@ -11,10 +11,9 @@ import httpx2
 import pytest
 
 import openai
-from openai import DefaultAioHttpClient
 
 if TYPE_CHECKING:
-    assert_type(DefaultAioHttpClient(trust_env=False), httpx2.AsyncClient)
+    assert_type(openai.DefaultAioHttpClient(trust_env=False), httpx2.AsyncClient)
 
 
 def run_python(source: str) -> None:

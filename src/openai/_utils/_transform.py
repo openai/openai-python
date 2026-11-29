@@ -3,9 +3,9 @@ from __future__ import annotations
 import io
 import base64
 import pathlib
-from typing import Any, Mapping, TypeVar, cast
+from typing import Any, Union, Mapping, TypeVar, cast
 from datetime import date, datetime
-from typing_extensions import Literal, get_args, override, get_type_hints as _get_type_hints
+from typing_extensions import Literal, Required, NotRequired, get_args, override, get_type_hints as _get_type_hints
 
 import anyio
 import pydantic
@@ -19,6 +19,7 @@ from ._utils import (
     is_sequence,
 )
 from .._files import is_base64_file_input
+from .._types import RequestOptions
 from ._compat import get_origin, is_typeddict
 from ._typing import (
     is_list_type,
@@ -39,6 +40,12 @@ _T = TypeVar("_T")
 
 
 PropertyFormat = Literal["iso8601", "base64", "custom"]
+
+# Use the SDK's native annotation classes so custom types keep the full dispatch.
+_REQUIRED_TYPE = type(Required[str])
+_UNION_TYPE = type(Union[str, int])
+_LITERAL_TYPE = type(PropertyFormat)
+_TYPED_DICT_META = type(RequestOptions)
 
 
 class PropertyInfo:
@@ -169,8 +176,6 @@ def _transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
-    from .._compat import model_dump
-
     if inner_type is None:
         inner_type = annotation
 
@@ -216,10 +221,15 @@ def _transform_recursive(
         # TODO: there may be edge cases where the same normalized field name will transform to two different names
         # in different subtypes.
         for subtype in get_args(stripped_type):
-            data = _transform_recursive(data, annotation=annotation, inner_type=subtype)
+            if type(data) is dict and type(subtype) is _TYPED_DICT_META:
+                data = _transform_typeddict(cast("Mapping[str, object]", data), subtype)
+            else:
+                data = _transform_recursive(data, annotation=annotation, inner_type=subtype)
         return data
 
     if isinstance(data, pydantic.BaseModel):
+        from .._compat import model_dump
+
         return model_dump(data, exclude_unset=True, mode="json", exclude=getattr(data, "__api_exclude__", None))
 
     annotated_type = _get_annotated_type(annotation)
@@ -262,11 +272,33 @@ def _format_data(data: object, format_: PropertyFormat, format_template: str | N
     return data
 
 
-def _is_plain_json_scalar(value: object) -> bool:
-    # Only exact built-ins can bypass value conversion. A subclass may also be
-    # a file input, a model, or an iterable with its own transformation rules.
-    kind = type(value)
-    return value is None or kind is str or kind is int or kind is float or kind is bool
+def _plain_text_field(field: Any) -> bool:
+    """Recognize strings and string literals with no field alias or format."""
+    if type(field) is _REQUIRED_TYPE and (field.__origin__ is Required or field.__origin__ is NotRequired):
+        args = field.__args__
+        if type(args) is not tuple or len(args) != 1:
+            return False
+        field = args[0]
+    if field is str:
+        return True
+    if type(field) is _UNION_TYPE:
+        choices = field.__args__
+        if type(choices) is not tuple or not choices or get_origin(field) is not Union:
+            return False
+    else:
+        choices = (field,)
+    for item in choices:
+        if item is str or item is type(None):
+            continue
+        if type(item) is not _LITERAL_TYPE or item.__origin__ is not Literal:
+            return False
+        values = item.__args__
+        if type(values) is not tuple or not values:
+            return False
+        for value in values:
+            if type(value) is not str:
+                return False
+    return True
 
 
 def _transform_typeddict(
@@ -285,8 +317,8 @@ def _transform_typeddict(
         if type_ is None:
             # we do not have a type annotation for this field, leave it as is
             result[key] = value
-        elif _is_plain_json_scalar(value):
-            result[_maybe_transform_key(key, type_)] = value
+        elif type(value) is str and (type_ is str or _plain_text_field(type_)):
+            result[key] = value
         else:
             result[_maybe_transform_key(key, type_)] = _transform_recursive(value, annotation=type_)
     return result
@@ -346,8 +378,6 @@ async def _async_transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
-    from .._compat import model_dump
-
     if inner_type is None:
         inner_type = annotation
 
@@ -393,10 +423,15 @@ async def _async_transform_recursive(
         # TODO: there may be edge cases where the same normalized field name will transform to two different names
         # in different subtypes.
         for subtype in get_args(stripped_type):
-            data = await _async_transform_recursive(data, annotation=annotation, inner_type=subtype)
+            if type(data) is dict and type(subtype) is _TYPED_DICT_META:
+                data = await _async_transform_typeddict(cast("Mapping[str, object]", data), subtype)
+            else:
+                data = await _async_transform_recursive(data, annotation=annotation, inner_type=subtype)
         return data
 
     if isinstance(data, pydantic.BaseModel):
+        from .._compat import model_dump
+
         return model_dump(data, exclude_unset=True, mode="json", exclude=getattr(data, "__api_exclude__", None))
 
     annotated_type = _get_annotated_type(annotation)
@@ -455,8 +490,8 @@ async def _async_transform_typeddict(
         if type_ is None:
             # we do not have a type annotation for this field, leave it as is
             result[key] = value
-        elif _is_plain_json_scalar(value):
-            result[_maybe_transform_key(key, type_)] = value
+        elif type(value) is str and (type_ is str or _plain_text_field(type_)):
+            result[key] = value
         else:
             result[_maybe_transform_key(key, type_)] = await _async_transform_recursive(value, annotation=type_)
     return result
