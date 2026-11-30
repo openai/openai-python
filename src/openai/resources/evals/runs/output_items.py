@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import typing_extensions
 from typing_extensions import Literal
 
 import httpx2
@@ -43,6 +44,9 @@ class OutputItems(SyncAPIResource):
         """
         return OutputItemsWithStreamingResponse(self)
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def retrieve(
         self,
         output_item_id: str,
@@ -58,6 +62,10 @@ class OutputItems(SyncAPIResource):
     ) -> OutputItemRetrieveResponse:
         """
         Get an evaluation run output item by ID.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -91,6 +99,9 @@ class OutputItems(SyncAPIResource):
             cast_to=OutputItemRetrieveResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def list(
         self,
         run_id: str,
@@ -107,8 +118,13 @@ class OutputItems(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[OutputItemListResponse]:
-        """
-        Get a list of output items for an evaluation run.
+        """Get a list of output items for an evaluation run.
+
+        Deprecated.
+
+        OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           after: Identifier for the last output item from the previous pagination request.
@@ -178,6 +194,9 @@ class AsyncOutputItems(AsyncAPIResource):
         """
         return AsyncOutputItemsWithStreamingResponse(self)
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     async def retrieve(
         self,
         output_item_id: str,
@@ -193,6 +212,10 @@ class AsyncOutputItems(AsyncAPIResource):
     ) -> OutputItemRetrieveResponse:
         """
         Get an evaluation run output item by ID.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -226,6 +249,9 @@ class AsyncOutputItems(AsyncAPIResource):
             cast_to=OutputItemRetrieveResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def list(
         self,
         run_id: str,
@@ -242,8 +268,13 @@ class AsyncOutputItems(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[OutputItemListResponse, AsyncCursorPage[OutputItemListResponse]]:
-        """
-        Get a list of output items for an evaluation run.
+        """Get a list of output items for an evaluation run.
+
+        Deprecated.
+
+        OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           after: Identifier for the last output item from the previous pagination request.
