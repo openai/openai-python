@@ -1,5 +1,42 @@
 # Changelog
 
+## [3.60.0](https://github.com/openai/openai-python/compare/v3.59.0...v3.60.0) (2026-11-26)
+
+
+### Features
+
+* **api:** add spend alerts and response compaction fields ([#4335](https://github.com/openai/openai-python/issues/4335)) ([4713afd](https://github.com/openai/openai-python/commit/4713afd081c42aa5f335d488393c6b404564d383))
+* **api:** support updating session vaults ([#4334](https://github.com/openai/openai-python/issues/4334)) ([c386f19](https://github.com/openai/openai-python/commit/c386f19a90b3bf5651df34b8901f356c12d4088b))
+
+
+### Chores
+
+* **api:** clarify message retries and Batch endpoints ([#4333](https://github.com/openai/openai-python/issues/4333)) ([b5b55ab](https://github.com/openai/openai-python/commit/b5b55ab8fa98faa109ba2326295fed8e2310b225))
+* **api:** clarify Realtime audio noise reduction ([#4331](https://github.com/openai/openai-python/issues/4331)) ([6626656](https://github.com/openai/openai-python/commit/66266569c6aad060ac1b184d2d593bb1e90f2de6))
+* **api:** correct metadata documentation ([#4328](https://github.com/openai/openai-python/issues/4328)) ([aff223d](https://github.com/openai/openai-python/commit/aff223de836de6781e538ce21badfd4620961544))
+* **api:** document inline skill upload limits ([#4300](https://github.com/openai/openai-python/issues/4300)) ([621fd09](https://github.com/openai/openai-python/commit/621fd09921c76acfd518917c5ded8825d40d88fd))
+
+## [3.59.0](https://github.com/openai/openai-python/compare/v3.58.0...v3.59.0) (2026-11-24)
+
+
+### Features
+
+* **api:** add healthcare model IDs for Responses ([#4327](https://github.com/openai/openai-python/issues/4327)) ([804a9af](https://github.com/openai/openai-python/commit/804a9af5a5199f36d28dfdf84c7981f0253a3a3f))
+
+
+### Bug Fixes
+
+* check the agent upload directory after path resolution ([#4323](https://github.com/openai/openai-python/issues/4323)) ([bc02da4](https://github.com/openai/openai-python/commit/bc02da46f35fb2a85108dd41d4c49987cc5cb0fc))
+* redact credential headers on API error requests ([#4316](https://github.com/openai/openai-python/issues/4316)) ([9d7f58e](https://github.com/openai/openai-python/commit/9d7f58e0a56eb2bf04984357d80f7409c0cf11eb))
+* reject empty webhook signing keys ([#4321](https://github.com/openai/openai-python/issues/4321)) ([dd69803](https://github.com/openai/openai-python/commit/dd6980331425d76fe112a09b05eeb69588b0d841))
+* reject non-finite numbers in agent tool arguments ([#4326](https://github.com/openai/openai-python/issues/4326)) ([abbd379](https://github.com/openai/openai-python/commit/abbd37925aa749ec35cd45cd94722e449f909388))
+* use bearer authentication for beta Realtime sessions ([#4317](https://github.com/openai/openai-python/issues/4317)) ([7596fb8](https://github.com/openai/openai-python/commit/7596fb8b75bd5b95dbc618d148fb8b0f96ca2aea))
+
+
+### Documentation
+
+* explain how to skip duplicate webhook events ([#4325](https://github.com/openai/openai-python/issues/4325)) ([6805f05](https://github.com/openai/openai-python/commit/6805f051c31fde320df3d678d294c7aee7a97bc6))
+
 ## [3.58.0](https://github.com/openai/openai-python/compare/v3.57.0...v3.58.0) (2026-11-23)
 
 

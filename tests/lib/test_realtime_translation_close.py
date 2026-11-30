@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import threading
+from unittest.mock import Mock, patch as mock_patch
 from typing_extensions import override
 
 import httpx2
@@ -10,6 +11,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.sync.server import ServerConnection, serve
 
 from openai import OpenAI, OpenAIError
+from openai.lib import realtime_translation
 from openai.lib.realtime_translation import TranslationSession
 from openai.resources.realtime.translations.translations import TranslationsConnection
 
@@ -240,9 +242,6 @@ def test_failed_close_worker_start_still_closes_owned_translation(monkeypatch: p
         calls += 1
         original_close(raw, code=code, reason=reason)
 
-    def fail_start(_thread: threading.Thread) -> None:
-        raise starting
-
     def handler(ws: ServerConnection) -> None:
         server_ready.set()
         ws.send('{"type":"session.closed","event_id":"done"}')
@@ -256,9 +255,23 @@ def test_failed_close_worker_start_still_closes_owned_translation(monkeypatch: p
         with TranslationSession(client.realtime.translations, model="gpt-realtime-translate") as connection:
             # Only inject failure after server and client transport workers exist.
             assert server_ready.wait(5), "fixture server did not finish starting transport workers"
-            with monkeypatch.context() as patch:
+            with (
+                monkeypatch.context() as patch,
+                mock_patch.object(realtime_translation, "threading", wraps=threading) as translation_threading,
+            ):
                 patch.setattr(TranslationsConnection, "close", counted_close)
-                patch.setattr(threading.Thread, "start", fail_start)
+                worker = Mock(spec=threading.Thread)
+                worker.start.side_effect = starting
+                translation_threading.Thread.return_value = worker
+
+                # Failure injection must leave unrelated transport threads usable.
+                unrelated_started = threading.Event()
+                unrelated = threading.Thread(target=unrelated_started.set, daemon=True)
+                unrelated.start()
+                unrelated.join(timeout=5)
+                assert not unrelated.is_alive()
+                assert unrelated_started.is_set()
+
                 with pytest.raises(RuntimeError) as caught:
                     connection.recv(timeout=0.25)
                 assert caught.value is starting
