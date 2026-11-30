@@ -166,9 +166,11 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     """
 
     prompt: Optional[ResponsePromptParam]
-    """
-    Reference to a prompt template and its variables.
-    [Learn more](https://developers.openai.com/api/docs/guides/text?api-mode=responses#version-prompts-in-code).
+    """Reference to a prompt template and its variables.
+
+    This field is deprecated in favor of
+    [prompts in application code](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object).
+    OpenAI scheduled the shutdown of saved prompts for November 30, 2026.
     """
 
     prompt_cache_key: Optional[str]
