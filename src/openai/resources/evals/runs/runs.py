@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import typing_extensions
 from typing import Optional
 from typing_extensions import Literal
 
@@ -61,6 +62,9 @@ class Runs(SyncAPIResource):
         """
         return RunsWithStreamingResponse(self)
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def create(
         self,
         eval_id: str,
@@ -79,6 +83,9 @@ class Runs(SyncAPIResource):
         Kicks off a new run for a given evaluation, specifying the data source, and what
         model configuration to use to test. The datasource will be validated against the
         schema specified in the config of the evaluation.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           data_source: Details about the run's data source.
@@ -121,6 +128,9 @@ class Runs(SyncAPIResource):
             cast_to=RunCreateResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def retrieve(
         self,
         run_id: str,
@@ -135,6 +145,10 @@ class Runs(SyncAPIResource):
     ) -> RunRetrieveResponse:
         """
         Get an evaluation run by ID.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -161,6 +175,9 @@ class Runs(SyncAPIResource):
             cast_to=RunRetrieveResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def list(
         self,
         eval_id: str,
@@ -176,8 +193,13 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[RunListResponse]:
-        """
-        Get a list of runs for an evaluation.
+        """Get a list of runs for an evaluation.
+
+        Deprecated.
+
+        OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           after: Identifier for the last run from the previous pagination request.
@@ -222,6 +244,9 @@ class Runs(SyncAPIResource):
             model=RunListResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def delete(
         self,
         run_id: str,
@@ -236,6 +261,10 @@ class Runs(SyncAPIResource):
     ) -> RunDeleteResponse:
         """
         Delete an eval run.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -262,6 +291,9 @@ class Runs(SyncAPIResource):
             cast_to=RunDeleteResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def cancel(
         self,
         run_id: str,
@@ -276,6 +308,10 @@ class Runs(SyncAPIResource):
     ) -> RunCancelResponse:
         """
         Cancel an ongoing evaluation run.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -330,6 +366,9 @@ class AsyncRuns(AsyncAPIResource):
         """
         return AsyncRunsWithStreamingResponse(self)
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     async def create(
         self,
         eval_id: str,
@@ -348,6 +387,9 @@ class AsyncRuns(AsyncAPIResource):
         Kicks off a new run for a given evaluation, specifying the data source, and what
         model configuration to use to test. The datasource will be validated against the
         schema specified in the config of the evaluation.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           data_source: Details about the run's data source.
@@ -390,6 +432,9 @@ class AsyncRuns(AsyncAPIResource):
             cast_to=RunCreateResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     async def retrieve(
         self,
         run_id: str,
@@ -404,6 +449,10 @@ class AsyncRuns(AsyncAPIResource):
     ) -> RunRetrieveResponse:
         """
         Get an evaluation run by ID.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -430,6 +479,9 @@ class AsyncRuns(AsyncAPIResource):
             cast_to=RunRetrieveResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     def list(
         self,
         eval_id: str,
@@ -445,8 +497,13 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[RunListResponse, AsyncCursorPage[RunListResponse]]:
-        """
-        Get a list of runs for an evaluation.
+        """Get a list of runs for an evaluation.
+
+        Deprecated.
+
+        OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           after: Identifier for the last run from the previous pagination request.
@@ -491,6 +548,9 @@ class AsyncRuns(AsyncAPIResource):
             model=RunListResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     async def delete(
         self,
         run_id: str,
@@ -505,6 +565,10 @@ class AsyncRuns(AsyncAPIResource):
     ) -> RunDeleteResponse:
         """
         Delete an eval run.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
@@ -531,6 +595,9 @@ class AsyncRuns(AsyncAPIResource):
             cast_to=RunDeleteResponse,
         )
 
+    @typing_extensions.deprecated(
+        "The Evals API is deprecated. OpenAI scheduled its shutdown for November 30, 2026. Use Promptfoo instead."
+    )
     async def cancel(
         self,
         run_id: str,
@@ -545,6 +612,10 @@ class AsyncRuns(AsyncAPIResource):
     ) -> RunCancelResponse:
         """
         Cancel an ongoing evaluation run.
+
+        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
+        2026.
+        [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
           extra_headers: Send extra headers
