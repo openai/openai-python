@@ -1,3 +1,4 @@
+import os
 import asyncio
 
 from openai.lib.azure import AzureOpenAI, AsyncAzureOpenAI, AzureADTokenProvider, AsyncAzureADTokenProvider
@@ -6,12 +7,12 @@ scopes = "https://cognitiveservices.azure.com/.default"
 
 # May change in the future
 # https://learn.microsoft.com/en-us/azure/ai-services/openai/reference#rest-api-versioning
-api_version = "2023-07-01-preview"
+api_version = os.environ["OPENAI_API_VERSION"]
 
 # https://learn.microsoft.com/en-us/azure/cognitive-services/openai/how-to/create-resource?pivots=web-portal#create-a-resource
-endpoint = "https://my-resource.openai.azure.com"
+endpoint = os.environ["AZURE_OPENAI_ENDPOINT"]
 
-deployment_name = "deployment-name"  # e.g. gpt-35-instant
+deployment_name = os.environ["AZURE_OPENAI_DEPLOYMENT_NAME"]
 
 
 def sync_main() -> None:

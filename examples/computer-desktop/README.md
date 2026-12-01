@@ -48,8 +48,8 @@ Normal Stop still removes the private run directory. After a forced SDK exit
 or host reboot, run directories can remain; remove them manually only after
 all owners using that runtime have stopped.
 
-After it passes, set `OPENAI_API_KEY` and `OPENAI_MODEL` on the host. Use a
-model that supports the computer tool:
+After it passes, set `OPENAI_API_KEY` on the host. The example uses GPT-6.2 Sol
+to operate the isolated desktop:
 
 ```sh
 python examples/computer-desktop/run.py --live --runtime-dir "/tmp/desktop-$(id -u)"
@@ -73,3 +73,23 @@ The native transport accepts a bounded 16 KiB request, checks every coordinate
 and key before input, and gives each admitted command a deadline. A lost input
 receipt retires that guest; the sample never retries uncertain input. See
 [the ComputerDriver guide](../../docs/browser-providers.md#computerdriver) for the SDK protocol.
+
+## Run from this folder and test live output
+
+Once the SDK and Pillow are installed, the complete `computer-desktop` folder
+can be copied independently. Run `python guest/setup.py ...`,
+`python exercise.py ...`, and `python run.py --live ...` from inside it, using
+the same absolute runtime directory. Guest/container subdirectories are build
+components of this application, not separate runnable SDK demos.
+
+From `examples/`, the automated live test is:
+
+```sh
+python test_examples.py --live desktop \
+  --runtime-dir /absolute/path/to/provisioned-runtime -v
+```
+
+Export `OPENAI_API_KEY` first. The test authorizes the fixed disposable task,
+checks `verified: true` and `uncertainEffects: false`, and requires normal guest
+cleanup. It does not pre-approve unexpected API safety checks. Hardware/runtime
+provisioning is a prerequisite, not silently performed by the test.

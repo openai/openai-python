@@ -11,7 +11,6 @@ the assistant has finished replying.
 
 from __future__ import annotations
 
-import os
 import wave
 import base64
 import asyncio
@@ -95,6 +94,6 @@ async def run(path: Path, *, model: str, listen_seconds: float = 15) -> list[Tra
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audio", type=Path)
-    parser.add_argument("--model", default=os.environ.get("OPENAI_LIVE_MODEL", "gpt-live-1"))
+    parser.add_argument("--model", default="gpt-live-1.1")
     args = parser.parse_args()
     asyncio.run(run(args.audio, model=args.model))

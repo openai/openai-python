@@ -24,7 +24,9 @@ def main() -> None:
         lane = session.lane("example")
         lane.send({"type": "response.create", "model": "gpt-6.2-sol", "input": "Say hello."})
         response = lane.get_final_response(timeout=60)
-        print(response.id, response.status)
+        if response.status != "completed":
+            raise RuntimeError("Response did not complete")
+        print(response.id, response.status, response.output_text)
         lane.send(
             {
                 "type": "response.create",
@@ -34,7 +36,9 @@ def main() -> None:
             }
         )
         response = lane.get_final_response(timeout=60)
-        print(response.id, response.status)
+        if response.status != "completed":
+            raise RuntimeError("Response did not complete")
+        print(response.id, response.status, response.output_text)
         lane.close()
 
 
