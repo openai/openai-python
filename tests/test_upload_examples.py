@@ -134,10 +134,12 @@ def test_upload_example_consumes_explicit_path(fixture_root: Path, monkeypatch: 
         runpy.run_path(str(ROOT / "examples/uploads.py"), run_name="__main__")
         if mode == "memory":
             client.uploads.upload_file_chunked.assert_called_once_with(
-                file=bytes(24), filename="my_file.txt", bytes=24, mime_type="txt", purpose="batch"
+                file=bytes(24), filename="big_test_file.txt", bytes=24, mime_type="text/plain", purpose="user_data"
             )
         else:
-            client.uploads.upload_file_chunked.assert_called_once_with(file=file, mime_type="txt", purpose="batch")
+            client.uploads.upload_file_chunked.assert_called_once_with(
+                file=file, mime_type="text/plain", purpose="user_data"
+            )
         constructor.return_value.__exit__.assert_called_once()
 
     # The example does not delete caller-owned files; the documented caller cleans up.
@@ -152,3 +154,28 @@ def test_upload_example_requires_a_path(monkeypatch: pytest.MonkeyPatch) -> None
         runpy.run_path(str(ROOT / "examples/uploads.py"), run_name="__main__")
     assert exc.value.code == 2
     constructor.assert_not_called()
+
+
+@pytest.mark.parametrize("matches", [True, False])
+def test_upload_verification_always_deletes_completed_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], matches: bool
+) -> None:
+    from types import SimpleNamespace
+
+    file = tmp_path / "synthetic.txt"
+    file.write_bytes(b"synthetic")
+    monkeypatch.setattr(sys, "argv", [str(ROOT / "examples/uploads.py"), str(file), "--verify-and-delete"])
+    with patch("openai.OpenAI") as constructor, patch("rich.print"):
+        client = constructor.return_value.__enter__.return_value
+        client.uploads.upload_file_chunked.return_value = SimpleNamespace(
+            status="completed", file=SimpleNamespace(id="file_fake")
+        )
+        client.files.retrieve.return_value = SimpleNamespace(bytes=9 if matches else 1, filename=file.name)
+        if matches:
+            runpy.run_path(str(ROOT / "examples/uploads.py"), run_name="__main__")
+            assert "Deleted uploaded file" in capsys.readouterr().out
+        else:
+            with pytest.raises(RuntimeError, match="metadata does not match"):
+                runpy.run_path(str(ROOT / "examples/uploads.py"), run_name="__main__")
+        client.files.delete.assert_called_once_with("file_fake")
+    assert file.read_bytes() == b"synthetic"

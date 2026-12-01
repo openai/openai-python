@@ -5,9 +5,8 @@ from __future__ import annotations
 import json
 import asyncio
 
-from server import serve
+from server import serve, example_browser_channel
 from booking import BookingBrowser
-from read_only import example_browser_channel
 from playwright.async_api import Route, async_playwright
 
 from openai.lib.browser import AsyncBrowserToolset

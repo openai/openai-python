@@ -50,12 +50,12 @@ def main() -> None:
 
     client = OpenAI()
     with client.realtime.connect(
-        model="gpt-realtime",
+        model="gpt-realtime-2.1",
     ) as connection:
         connection.session.update(
             session={
                 "output_modalities": ["text"],
-                "model": "gpt-realtime",
+                "model": "gpt-realtime-2.1",
                 "type": "realtime",
             }
         )
@@ -77,7 +77,11 @@ def main() -> None:
                     print(event.delta, flush=True, end="")
                 elif event.type == "response.output_text.done":
                     print()
+                elif event.type == "error":
+                    raise RuntimeError("Realtime rejected the request")
                 elif event.type == "response.done":
+                    if event.response.status != "completed":
+                        raise RuntimeError("Realtime response did not complete")
                     break
 
 

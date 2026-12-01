@@ -89,12 +89,8 @@ _READ_DOCUMENT = r"""function readDocument() {
 
 
 def example_browser_channel() -> Literal["chrome"] | None:
-    channel = os.environ.get("OPENAI_EXAMPLE_BROWSER_CHANNEL")
-    if channel is None:
-        return None
-    if channel != "chrome":
-        raise ValueError("OPENAI_EXAMPLE_BROWSER_CHANNEL must be unset or chrome.")
-    return "chrome"
+    # Use "chrome" here to select an installed Chrome instead of bundled Chromium.
+    return None
 
 
 class ReadOnlyBrowser:
@@ -288,9 +284,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("question", help="Question to answer from current guide pages")
     args = parser.parse_args()
-    model = os.environ.get("OPENAI_MODEL")
-    if not model:
-        parser.error("Set OPENAI_API_KEY and OPENAI_MODEL before running this example.")
+    model = "gpt-6.2-sol"
     task = asyncio.current_task()
     assert task is not None
     previous = {name: signal.getsignal(name) for name in (signal.SIGINT, signal.SIGTERM)}

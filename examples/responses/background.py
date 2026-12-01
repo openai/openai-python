@@ -1,23 +1,10 @@
-from typing import List
-
 import rich
-from pydantic import BaseModel
 
 from openai import OpenAI
 
-
-class Step(BaseModel):
-    explanation: str
-    output: str
-
-
-class MathResponse(BaseModel):
-    steps: List[Step]
-    final_answer: str
-
-
 client = OpenAI()
-id = None
+response_id = None
+last_sequence = -1
 
 with client.responses.create(
     input="solve 8x + 31 = 2",
@@ -26,8 +13,11 @@ with client.responses.create(
     stream=True,
 ) as stream:
     for event in stream:
+        last_sequence = event.sequence_number
         if event.type == "response.created":
-            id = event.response.id
+            response_id = event.response.id
+        if event.type == "response.completed":
+            print(event.response.output_text)
         if "output_text" in event.type:
             rich.print(event)
         if event.sequence_number == 10:
@@ -35,12 +25,14 @@ with client.responses.create(
 
 print("Interrupted. Continuing...")
 
-assert id is not None
+assert response_id is not None
 with client.responses.retrieve(
-    response_id=id,
+    response_id=response_id,
     stream=True,
-    starting_after=10,
+    starting_after=last_sequence,
 ) as stream:
     for event in stream:
+        if event.type == "response.completed":
+            print(event.response.output_text)
         if "output_text" in event.type:
             rich.print(event)
