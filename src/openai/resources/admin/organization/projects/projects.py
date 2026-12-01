@@ -76,6 +76,14 @@ from .groups.groups import (
     GroupsWithStreamingResponse,
     AsyncGroupsWithStreamingResponse,
 )
+from .health.health import (
+    Health,
+    AsyncHealth,
+    HealthWithRawResponse,
+    AsyncHealthWithRawResponse,
+    HealthWithStreamingResponse,
+    AsyncHealthWithStreamingResponse,
+)
 from .....pagination import SyncConversationCursorPage, AsyncConversationCursorPage
 from .data_retention import (
     DataRetention,
@@ -182,6 +190,10 @@ class Projects(SyncAPIResource):
     @cached_property
     def certificates(self) -> Certificates:
         return Certificates(self._client)
+
+    @cached_property
+    def health(self) -> Health:
+        return Health(self._client)
 
     @cached_property
     def with_raw_response(self) -> ProjectsWithRawResponse:
@@ -509,6 +521,10 @@ class AsyncProjects(AsyncAPIResource):
     @cached_property
     def certificates(self) -> AsyncCertificates:
         return AsyncCertificates(self._client)
+
+    @cached_property
+    def health(self) -> AsyncHealth:
+        return AsyncHealth(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncProjectsWithRawResponse:
@@ -856,6 +872,10 @@ class ProjectsWithRawResponse:
     def certificates(self) -> CertificatesWithRawResponse:
         return CertificatesWithRawResponse(self._projects.certificates)
 
+    @cached_property
+    def health(self) -> HealthWithRawResponse:
+        return HealthWithRawResponse(self._projects.health)
+
 
 class AsyncProjectsWithRawResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -928,6 +948,10 @@ class AsyncProjectsWithRawResponse:
     @cached_property
     def certificates(self) -> AsyncCertificatesWithRawResponse:
         return AsyncCertificatesWithRawResponse(self._projects.certificates)
+
+    @cached_property
+    def health(self) -> AsyncHealthWithRawResponse:
+        return AsyncHealthWithRawResponse(self._projects.health)
 
 
 class ProjectsWithStreamingResponse:
@@ -1002,6 +1026,10 @@ class ProjectsWithStreamingResponse:
     def certificates(self) -> CertificatesWithStreamingResponse:
         return CertificatesWithStreamingResponse(self._projects.certificates)
 
+    @cached_property
+    def health(self) -> HealthWithStreamingResponse:
+        return HealthWithStreamingResponse(self._projects.health)
+
 
 class AsyncProjectsWithStreamingResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -1074,3 +1102,7 @@ class AsyncProjectsWithStreamingResponse:
     @cached_property
     def certificates(self) -> AsyncCertificatesWithStreamingResponse:
         return AsyncCertificatesWithStreamingResponse(self._projects.certificates)
+
+    @cached_property
+    def health(self) -> AsyncHealthWithStreamingResponse:
+        return AsyncHealthWithStreamingResponse(self._projects.health)

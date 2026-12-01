@@ -264,11 +264,10 @@ class SyncTokenPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):
 
     @override
     def has_next_page(self) -> bool:
-        has_more = self.has_more
-        if has_more is not None and has_more is False:
-            return False
+        if self.has_more is None:
+            return super().has_next_page()
 
-        return super().has_next_page()
+        return self.has_more and self.next_page_info() is not None
 
     @override
     def next_page_info(self) -> Optional[PageInfo]:
@@ -293,11 +292,10 @@ class AsyncTokenPage(BaseAsyncPage[_T], BasePage[_T], Generic[_T]):
 
     @override
     def has_next_page(self) -> bool:
-        has_more = self.has_more
-        if has_more is not None and has_more is False:
-            return False
+        if self.has_more is None:
+            return super().has_next_page()
 
-        return super().has_next_page()
+        return self.has_more and self.next_page_info() is not None
 
     @override
     def next_page_info(self) -> Optional[PageInfo]:

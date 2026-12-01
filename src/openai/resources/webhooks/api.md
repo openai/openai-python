@@ -24,6 +24,8 @@ from openai.types.webhooks import (
     FineTuningJobCancelledWebhookEvent,
     FineTuningJobFailedWebhookEvent,
     FineTuningJobSucceededWebhookEvent,
+    HealthAlertResolvedWebhookEvent,
+    HealthAlertTriggeredWebhookEvent,
     LiveCallIncomingWebhookEvent,
     LiveTransportConnectedWebhookEvent,
     LiveTransportIncomingWebhookEvent,

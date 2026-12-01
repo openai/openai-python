@@ -26,7 +26,7 @@ class TestWebhooks:
     @parametrize
     def test_method_create(self, client: OpenAI) -> None:
         webhook = client.webhooks.create(
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         )
@@ -35,7 +35,7 @@ class TestWebhooks:
     @parametrize
     def test_raw_response_create(self, client: OpenAI) -> None:
         response = client.webhooks.with_raw_response.create(
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         )
@@ -48,7 +48,7 @@ class TestWebhooks:
     @parametrize
     def test_streaming_response_create(self, client: OpenAI) -> None:
         with client.webhooks.with_streaming_response.create(
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         ) as response:
@@ -109,7 +109,7 @@ class TestWebhooks:
     def test_method_update_with_all_params(self, client: OpenAI) -> None:
         webhook = client.webhooks.update(
             webhook_endpoint_id="whe_123",
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         )
@@ -267,7 +267,7 @@ class TestWebhooks:
     def test_method_test(self, client: OpenAI) -> None:
         webhook = client.webhooks.test(
             webhook_endpoint_id="whe_123",
-            event_type="batch.completed",
+            event_type="health.alert.triggered",
         )
         assert_matches_type(WebhookEndpointTestResult, webhook, path=["response"])
 
@@ -275,7 +275,7 @@ class TestWebhooks:
     def test_raw_response_test(self, client: OpenAI) -> None:
         response = client.webhooks.with_raw_response.test(
             webhook_endpoint_id="whe_123",
-            event_type="batch.completed",
+            event_type="health.alert.triggered",
         )
 
         assert response.is_closed is True
@@ -287,7 +287,7 @@ class TestWebhooks:
     def test_streaming_response_test(self, client: OpenAI) -> None:
         with client.webhooks.with_streaming_response.test(
             webhook_endpoint_id="whe_123",
-            event_type="batch.completed",
+            event_type="health.alert.triggered",
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -302,7 +302,7 @@ class TestWebhooks:
         with pytest.raises(ValueError, match=r"Expected a non-empty value for `webhook_endpoint_id` but received ''"):
             client.webhooks.with_raw_response.test(
                 webhook_endpoint_id="",
-                event_type="batch.completed",
+                event_type="health.alert.triggered",
             )
 
 
@@ -314,7 +314,7 @@ class TestAsyncWebhooks:
     @parametrize
     async def test_method_create(self, async_client: AsyncOpenAI) -> None:
         webhook = await async_client.webhooks.create(
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         )
@@ -323,7 +323,7 @@ class TestAsyncWebhooks:
     @parametrize
     async def test_raw_response_create(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.webhooks.with_raw_response.create(
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         )
@@ -336,7 +336,7 @@ class TestAsyncWebhooks:
     @parametrize
     async def test_streaming_response_create(self, async_client: AsyncOpenAI) -> None:
         async with async_client.webhooks.with_streaming_response.create(
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         ) as response:
@@ -397,7 +397,7 @@ class TestAsyncWebhooks:
     async def test_method_update_with_all_params(self, async_client: AsyncOpenAI) -> None:
         webhook = await async_client.webhooks.update(
             webhook_endpoint_id="whe_123",
-            event_types=["batch.completed"],
+            event_types=["health.alert.triggered"],
             name="x",
             url="https://",
         )
@@ -555,7 +555,7 @@ class TestAsyncWebhooks:
     async def test_method_test(self, async_client: AsyncOpenAI) -> None:
         webhook = await async_client.webhooks.test(
             webhook_endpoint_id="whe_123",
-            event_type="batch.completed",
+            event_type="health.alert.triggered",
         )
         assert_matches_type(WebhookEndpointTestResult, webhook, path=["response"])
 
@@ -563,7 +563,7 @@ class TestAsyncWebhooks:
     async def test_raw_response_test(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.webhooks.with_raw_response.test(
             webhook_endpoint_id="whe_123",
-            event_type="batch.completed",
+            event_type="health.alert.triggered",
         )
 
         assert response.is_closed is True
@@ -575,7 +575,7 @@ class TestAsyncWebhooks:
     async def test_streaming_response_test(self, async_client: AsyncOpenAI) -> None:
         async with async_client.webhooks.with_streaming_response.test(
             webhook_endpoint_id="whe_123",
-            event_type="batch.completed",
+            event_type="health.alert.triggered",
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -590,5 +590,5 @@ class TestAsyncWebhooks:
         with pytest.raises(ValueError, match=r"Expected a non-empty value for `webhook_endpoint_id` but received ''"):
             await async_client.webhooks.with_raw_response.test(
                 webhook_endpoint_id="",
-                event_type="batch.completed",
+                event_type="health.alert.triggered",
             )
