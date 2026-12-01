@@ -20,8 +20,10 @@ from .response_incomplete_webhook_event import ResponseIncompleteWebhookEvent
 from .agent_session_failed_webhook_event import AgentSessionFailedWebhookEvent
 from .safety_alert_created_webhook_event import SafetyAlertCreatedWebhookEvent
 from .agent_session_created_webhook_event import AgentSessionCreatedWebhookEvent
+from .health_alert_resolved_webhook_event import HealthAlertResolvedWebhookEvent
 from .safety_warning_issued_webhook_event import SafetyWarningIssuedWebhookEvent
 from .fine_tuning_job_failed_webhook_event import FineTuningJobFailedWebhookEvent
+from .health_alert_triggered_webhook_event import HealthAlertTriggeredWebhookEvent
 from .realtime_call_incoming_webhook_event import RealtimeCallIncomingWebhookEvent
 from .agent_environment_ready_webhook_event import AgentEnvironmentReadyWebhookEvent
 from .live_transport_incoming_webhook_event import LiveTransportIncomingWebhookEvent
@@ -71,6 +73,8 @@ UnwrapWebhookEvent: TypeAlias = Annotated[
         SafetyDeactivationIssuedWebhookEvent,
         SafetyOrgAlertCreatedWebhookEvent,
         SafetyWarningIssuedWebhookEvent,
+        HealthAlertResolvedWebhookEvent,
+        HealthAlertTriggeredWebhookEvent,
     ],
     PropertyInfo(discriminator="type"),
 ]

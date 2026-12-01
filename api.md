@@ -1926,6 +1926,54 @@ Methods:
 - <code title="post /organization/projects/{project_id}/certificates/activate">client.admin.organization.projects.certificates.<a href="./src/openai/resources/admin/organization/projects/certificates.py">activate</a>(project_id, \*\*<a href="src/openai/types/admin/organization/projects/certificate_activate_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/projects/certificate_activate_response.py">SyncPage[CertificateActivateResponse]</a></code>
 - <code title="post /organization/projects/{project_id}/certificates/deactivate">client.admin.organization.projects.certificates.<a href="./src/openai/resources/admin/organization/projects/certificates.py">deactivate</a>(project_id, \*\*<a href="src/openai/types/admin/organization/projects/certificate_deactivate_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/projects/certificate_deactivate_response.py">SyncPage[CertificateDeactivateResponse]</a></code>
 
+#### Health
+
+##### Alerts
+
+Methods:
+
+- <code title="get /organization/projects/{project_id}/health/alerts/{alert_id}">client.admin.organization.projects.health.alerts.<a href="./src/openai/resources/admin/organization/projects/health/alerts.py">retrieve</a>(alert_id, \*, project_id) -> <a href="./src/openai/types/admin/organization/health/health_alert.py">HealthAlert</a></code>
+
+##### AlertRules
+
+Methods:
+
+- <code title="post /organization/projects/{project_id}/health/alert_rules">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">create</a>(project_id, \*\*<a href="src/openai/types/admin/organization/projects/health/alert_rule_create_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
+- <code title="get /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">retrieve</a>(alert_rule_id, \*, project_id) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
+- <code title="post /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">update</a>(alert_rule_id, \*, project_id, \*\*<a href="src/openai/types/admin/organization/projects/health/alert_rule_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
+- <code title="get /organization/projects/{project_id}/health/alert_rules">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">list</a>(project_id, \*\*<a href="src/openai/types/admin/organization/projects/health/alert_rule_list_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">SyncTokenPage[HealthAlertRule]</a></code>
+- <code title="delete /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">delete</a>(alert_rule_id, \*, project_id, \*\*<a href="src/openai/types/admin/organization/projects/health/alert_rule_delete_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/deleted_health_alert_rule.py">DeletedHealthAlertRule</a></code>
+
+### Health
+
+#### Alerts
+
+Types:
+
+```python
+from openai.types.admin.organization.health import HealthAlert
+```
+
+Methods:
+
+- <code title="get /organization/health/alerts/{alert_id}">client.admin.organization.health.alerts.<a href="./src/openai/resources/admin/organization/health/alerts.py">retrieve</a>(alert_id) -> <a href="./src/openai/types/admin/organization/health/health_alert.py">HealthAlert</a></code>
+
+#### AlertRules
+
+Types:
+
+```python
+from openai.types.admin.organization.health import DeletedHealthAlertRule, HealthAlertRule
+```
+
+Methods:
+
+- <code title="post /organization/health/alert_rules">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">create</a>(\*\*<a href="src/openai/types/admin/organization/health/alert_rule_create_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
+- <code title="get /organization/health/alert_rules/{alert_rule_id}">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">retrieve</a>(alert_rule_id) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
+- <code title="post /organization/health/alert_rules/{alert_rule_id}">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">update</a>(alert_rule_id, \*\*<a href="src/openai/types/admin/organization/health/alert_rule_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
+- <code title="get /organization/health/alert_rules">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">list</a>(\*\*<a href="src/openai/types/admin/organization/health/alert_rule_list_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">SyncTokenPage[HealthAlertRule]</a></code>
+- <code title="delete /organization/health/alert_rules/{alert_rule_id}">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">delete</a>(alert_rule_id, \*\*<a href="src/openai/types/admin/organization/health/alert_rule_delete_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/deleted_health_alert_rule.py">DeletedHealthAlertRule</a></code>
+
 # [Responses](src/openai/resources/responses/api.md)
 
 # [Live](src/openai/resources/live/api.md)

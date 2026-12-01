@@ -11,6 +11,8 @@ __all__ = ["WebhookUpdateParams"]
 class WebhookUpdateParams(TypedDict, total=False):
     event_types: List[
         Literal[
+            "health.alert.triggered",
+            "health.alert.resolved",
             "batch.completed",
             "batch.failed",
             "batch.expired",
