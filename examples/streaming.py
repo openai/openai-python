@@ -13,7 +13,7 @@ from openai import OpenAI, AsyncOpenAI
 def sync_main() -> None:
     client = OpenAI()
     response = client.chat.completions.create(
-        model="gpt-5.5",
+        model="gpt-6.2-sol",
         messages=[
             {
                 "role": "user",
@@ -36,7 +36,7 @@ def sync_main() -> None:
 async def async_main() -> None:
     client = AsyncOpenAI()
     response = await client.chat.completions.create(
-        model="gpt-5.5",
+        model="gpt-6.2-sol",
         messages=[
             {
                 "role": "user",

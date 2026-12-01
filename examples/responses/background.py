@@ -21,7 +21,7 @@ id = None
 
 with client.responses.create(
     input="solve 8x + 31 = 2",
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     background=True,
     stream=True,
 ) as stream:

@@ -16,7 +16,7 @@ def agent_name(item: BetaResponseOutputItem) -> str:
 client = OpenAI()
 
 stream = client.beta.responses.create(
-    model="gpt-5.6-sol",
+    model="gpt-6.2-sol",
     input=PROMPT,
     multi_agent={"enabled": True},
     stream=True,

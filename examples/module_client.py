@@ -9,7 +9,7 @@ openai.default_headers = {"x-foo": "true"}
 
 # all API calls work in the exact same fashion as well
 stream = openai.chat.completions.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     messages=[
         {
             "role": "user",

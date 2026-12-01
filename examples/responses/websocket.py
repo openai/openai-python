@@ -166,7 +166,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=("Run a 3-turn Responses WebSocket demo with function calling and chained previous_response_id.")
     )
-    parser.add_argument("--model", default="gpt-5.2", help="Model used in the `response.create` payload.")
+    parser.add_argument("--model", default="gpt-6.2-sol", help="Model used in the `response.create` payload.")
     parser.add_argument(
         "--use-beta-header",
         action="store_true",
