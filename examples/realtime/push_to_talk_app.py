@@ -5,8 +5,11 @@
 #     "textual",
 #     "numpy",
 #     "sounddevice",
-#     "openai[realtime]>=3.61.0",
+#     "openai[realtime]>=3.36.1",
 # ]
+#
+# [tool.uv]
+# exclude-newer = "P8D"
 # ///
 """Microphone/speaker TUI. See README.md for installation and controls."""
 

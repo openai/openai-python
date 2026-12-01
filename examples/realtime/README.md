@@ -6,7 +6,7 @@ push-to-talk app to speak through your microphone and hear the reply.
 
 ## Try it
 
-Use Python 3.10+ and install `openai[realtime]>=3.61.0`. For checkout development,
+Use Python 3.10+ and install `openai[realtime]>=3.36.1`. For checkout development,
 install `python -m pip install -e '.[realtime]'` from the SDK root first.
 Change into this folder and export `OPENAI_API_KEY`. Requests use API credits.
 
