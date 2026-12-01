@@ -20,13 +20,13 @@ client = OpenAI()
 
 rsp = client.responses.parse(
     input="solve 8x + 31 = 2",
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     text_format=MathResponse,
 )
 
 for output in rsp.output:
     if output.type != "message":
-        raise Exception("Unexpected non message")
+        continue
 
     for item in output.content:
         if item.type != "output_text":
@@ -41,8 +41,7 @@ for output in rsp.output:
 
 # or
 
-message = rsp.output[0]
-assert message.type == "message"
+message = next(output for output in rsp.output if output.type == "message")
 
 text = message.content[0]
 assert text.type == "output_text"

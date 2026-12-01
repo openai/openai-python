@@ -33,7 +33,7 @@ def create_client() -> OpenAI:
 
 def main() -> None:
     with create_client() as client:
-        response = client.responses.create(model="gpt-5.5", input="Hello!")
+        response = client.responses.create(model="gpt-6.2-sol", input="Hello!")
         print(response.output_text)
 
 

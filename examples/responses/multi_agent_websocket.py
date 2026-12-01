@@ -21,7 +21,7 @@ with client.beta.responses.connect(
     connection.send(
         {
             "type": "response.create",
-            "model": "gpt-5.6-sol",
+            "model": "gpt-6.2-sol",
             "input": PROMPT,
             "multi_agent": {"enabled": True},
         }

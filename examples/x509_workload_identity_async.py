@@ -34,7 +34,7 @@ def create_client() -> AsyncOpenAI:
 
 async def main() -> None:
     async with create_client() as client:
-        response = await client.responses.create(model="gpt-5.5", input="Hello!")
+        response = await client.responses.create(model="gpt-6.2-sol", input="Hello!")
         print(response.output_text)
 
 

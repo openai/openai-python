@@ -20,7 +20,7 @@ client = OpenAI()
 
 with client.responses.stream(
     input="solve 8x + 31 = 2",
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     text_format=MathResponse,
 ) as stream:
     for event in stream:
