@@ -1,4 +1,13 @@
-#!/usr/bin/env python
+#!/usr/bin/env -S uv run
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#     "textual",
+#     "numpy",
+#     "sounddevice",
+#     "openai[realtime]>=3.61.0",
+# ]
+# ///
 """Microphone/speaker TUI. See README.md for installation and controls."""
 
 from __future__ import annotations
