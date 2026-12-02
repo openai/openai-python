@@ -45,7 +45,7 @@ class InitialWriteFails:
 @pytest.mark.parametrize("later", ["typed", "empty-raw", "overflow", "after-close"])
 def test_public_manager_pending_after_initial_failure(name: str, later: str, monkeypatch: pytest.MonkeyPatch) -> None:
     ws = InitialWriteFails()
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(return_value=ws))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(return_value=ws))
     on_reconnecting = Mock()
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(
@@ -134,7 +134,7 @@ def test_concurrent_sender_owns_its_joined_frame(name: str, owner_fails: bool, m
                 raise error
 
     original = Mock(send=Mock(side_effect=send), close=ws.close)
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(return_value=original))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(return_value=original))
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(**options(client, name))
         for label in "ABC":
@@ -218,7 +218,7 @@ def test_public_send_reports_its_drain_failure(name: str, failure: str, monkeypa
     ws = InitialWriteFails()
     err = OSError("caller-triggered drain failed")
     ws.failures[b"D" if failure == "new-raw" else "D" if failure == "new-typed" else "B"] = err
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(return_value=ws))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(return_value=ws))
     on_reconnecting = Mock()
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(
@@ -426,7 +426,7 @@ def test_each_joined_sender_observes_only_its_own_failed_frame(
             raise joined_error
 
     monkeypatch.setattr(
-        "websockets.sync.client.connect", Mock(return_value=Mock(send=Mock(side_effect=send), close=ws.close))
+        "openai.lib._websocket._connect_sync", Mock(return_value=Mock(send=Mock(side_effect=send), close=ws.close))
     )
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(**options(client, name))

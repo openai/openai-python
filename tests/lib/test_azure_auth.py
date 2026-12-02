@@ -253,7 +253,7 @@ async def test_callable_api_key_refresh_and_copy(asynchronous: bool, monkeypatch
         async def async_connect(*args: Any, **kwargs: Any) -> Any:
             return connect(*args, **kwargs)
 
-        monkeypatch.setattr("websockets.sync.client.connect", connect)
+        monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
         # Azure uses its own async connector. Patching its base class misses
         # already-imported subclasses and makes the test depend on import order.
         monkeypatch.setattr("openai.lib._azure_websocket._AzureWebSocketConnect", async_connect)

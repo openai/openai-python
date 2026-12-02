@@ -90,7 +90,7 @@ def _connect_websocket(
     logger: logging.Logger,
 ) -> WebSocketConnection:
     try:
-        from websockets.sync.client import connect
+        from .lib._websocket import _connect_sync as connect
     except ImportError as exc:
         raise OpenAIError("You need to install `openai[realtime]` to use this method") from exc
     options = client._prepare_options(_websocket_request_options(client, prepare_url(), extra_query, extra_headers))

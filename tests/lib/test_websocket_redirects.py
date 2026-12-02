@@ -215,10 +215,12 @@ async def test_async_azure_guard_is_preserved(monkeypatch: pytest.MonkeyPatch, n
 
 
 @pytest.mark.parametrize("name", RESOURCES)
-def test_sync_websocket_connector_is_unchanged(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+def test_sync_websocket_connector_receives_headers_and_propagates_errors(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
     websocket = Mock()
     connect_mock = Mock(return_value=websocket)
-    monkeypatch.setattr("websockets.sync.client.connect", connect_mock)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect_mock)
     with OpenAI(
         api_key="fake-key",
         websocket_base_url="wss://origin.test",
@@ -242,7 +244,8 @@ def test_non_redirect_error_is_preserved() -> None:
     assert _WebSocketConnect("wss://origin.test/realtime").process_redirect(error) is error
 
 
-WirePeer = Callable[[str | None], AbstractContextManager[tuple[str, list[Request], Queue[bool]]]]
+Redirect = str | Callable[[], str | None] | None
+WirePeer = Callable[[Redirect], AbstractContextManager[tuple[str, list[Request], Queue[bool]]]]
 
 
 @pytest.fixture
@@ -257,14 +260,15 @@ def wire_peer(monkeypatch: pytest.MonkeyPatch) -> WirePeer:
     monkeypatch.setenv("no_proxy", "*")
 
     @contextmanager
-    def start(redirect: str | None = None) -> Generator[tuple[str, list[Request], Queue[bool]], None, None]:
+    def start(redirect: Redirect = None) -> Generator[tuple[str, list[Request], Queue[bool]], None, None]:
         requests: list[Request] = []
         closed: Queue[bool] = Queue()
 
         def process(_socket: ServerConnection, request: Request) -> Response | None:
             requests.append(request)
-            if redirect and not request.path.startswith("/final"):
-                return Response(302, "Found", Headers({"Location": redirect}))
+            location = redirect if redirect is None or isinstance(redirect, str) else redirect()
+            if location and not request.path.startswith("/final"):
+                return Response(302, "Found", Headers({"Location": location}))
             return None
 
         def echo(socket: ServerConnection) -> None:
@@ -324,6 +328,20 @@ async def test_public_binding_wire_redirects(wire_peer: WirePeer, name: str, mod
             assert request.headers["Authorization"] == "Bearer fake-wire-key"
             for key, value in EXTRA_HEADERS.items():
                 assert request.headers[key] == value
+
+
+@pytest.mark.parametrize("name", RECONNECTING_RESOURCES)
+def test_sync_reconnect_rejects_handshake_redirect(wire_peer: WirePeer, name: str) -> None:
+    location: str | None = None
+    with wire_peer(None) as (target, target_requests, _), wire_peer(lambda: location) as (base, requests, _):
+        with OpenAI(api_key="fake-wire-key", websocket_base_url=base) as client:
+            with resource(client, name).connect(
+                **options(client, name), on_reconnecting=reconnect, initial_delay=0, max_retries=1
+            ) as connection:
+                location = target + "/final"
+                assert not connection._reconnect(RuntimeError("fake disconnect"))
+        assert len(requests) == 2
+        assert target_requests == []
 
 
 @pytest.mark.parametrize("name", RESOURCES)

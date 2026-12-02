@@ -60,7 +60,7 @@ def test_websocket_uses_current_module_base_url(resource: str) -> None:
     openai.base_url = "https://second.invalid/v2"
     openai.api_key = "fake-second"
     options = {"model": "fake"} if resource == "realtime" else {}
-    with patch("websockets.sync.client.connect") as handshake:
+    with patch("openai.lib._websocket._connect_sync") as handshake:
         with connect(**options):
             pass
 

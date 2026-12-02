@@ -1117,6 +1117,10 @@ class RealtimeConnectionManager:
     def _connect_ws(self, extra_query: Query, extra_headers: Headers) -> WebSocketConnection:
         try:
             from websockets.sync.client import connect
+
+            from ...lib import _websocket
+
+            connect = getattr(_websocket, "_connect_sync", connect)
         except ImportError as exc:
             raise OpenAIError("You need to install `openai[realtime]` to use this method") from exc
 

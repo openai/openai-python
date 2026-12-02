@@ -248,7 +248,10 @@ async def test_websocket_connection_metadata(
         kwargs["session_id"] = FAKE_SECRET
     with (
         caplog.at_level(logging.DEBUG, logger="openai"),
-        patch("openai.lib._websocket._WebSocketConnect" if asynchronous else "websockets.sync.client.connect", connect),
+        patch(
+            "openai.lib._websocket._WebSocketConnect" if asynchronous else "openai.lib._websocket._connect_sync",
+            connect,
+        ),
     ):
         if asynchronous:
             async with AsyncOpenAI(

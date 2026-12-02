@@ -1,14 +1,32 @@
 from __future__ import annotations
 
+from typing import Any
 from typing_extensions import override
 
 from websockets.uri import parse_uri
+from websockets.sync import client as sync_client
 from websockets.version import version as websockets_version
 from websockets.exceptions import SecurityError
 from websockets.sync.client import ClientConnection as SyncWebSocketConnection
 from websockets.asyncio.client import connect
 
-__all__ = ["_WebSocketConnect", "_recv_bytes"]
+__all__ = ["_WebSocketConnect", "_connect_sync", "_recv_bytes"]
+
+
+if hasattr(sync_client, "reconnect"):
+    # websockets 17.1 introduced redirects in the synchronous handshake.
+    class _SyncWebSocketConnect(sync_client.reconnect):
+        @override
+        def process_redirect(self, exc: Exception) -> Exception:
+            return exc
+
+    def _connect_sync(uri: str, **options: Any) -> SyncWebSocketConnection:
+        # 'legacy' selects the return type of websockets.connect(). The SDK always
+        # takes ownership of an open socket and closes it on replacement or exit.
+        options.pop("legacy", None)
+        return _SyncWebSocketConnect(uri, **options).__enter__()
+else:
+    _connect_sync = sync_client.connect
 
 
 def _recv_bytes(connection: SyncWebSocketConnection) -> bytes:
