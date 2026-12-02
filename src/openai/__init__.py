@@ -232,7 +232,7 @@ class _ModuleClient(OpenAI):
 
     @api_key.setter
     def api_key(self, value: str | None) -> None:  # ty: ignore[incompatible-property-override]
-        global api_key  # ty: ignore[incompatible-property-override]
+        global api_key
 
         api_key = value
 
