@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from copy import copy
-from typing import TYPE_CHECKING, Any, List, Type, Union, Callable, Iterable, Optional, cast
+from typing import TYPE_CHECKING, Any, List, Type, Callable, Iterable, cast
 from functools import partial
-from typing_extensions import Literal
 
 import httpx2
 
@@ -20,15 +19,8 @@ from openai.lib._parsing._responses import (
 )
 from openai.types.responses.response import Response
 from openai.types.responses.tool_param import ToolParam, ParseableToolParam
-from openai.types.responses.service_tier import ServiceTier
-from openai.types.shared_params.metadata import Metadata
-from openai.types.shared_params.reasoning import Reasoning
 from openai.types.responses.parsed_response import ParsedResponse
 from openai.lib.streaming.responses._responses import ResponseStreamManager, AsyncResponseStreamManager
-from openai.types.responses.response_includable import ResponseIncludable
-from openai.types.shared_params.responses_model import ResponsesModel
-from openai.types.responses.response_input_param import ResponseInputParam
-from openai.types.responses.response_prompt_param import ResponsePromptParam
 from openai.types.responses.response_stream_event import ResponseStreamEvent
 from openai.types.responses.response_text_config_param import ResponseTextConfigParam
 
@@ -66,53 +58,41 @@ def _output_text_parser(
     return parse_as if is_given(parse_as) else text_format
 
 
+def _parse_request_body(
+    create_params: dict[str, Any],
+    *,
+    text: ResponseTextConfigParam | Omit,
+    tools: Iterable[ToolParam] | Omit,
+) -> Body:
+    # Keep routing fields before request content in the serialized body.
+    return maybe_transform(
+        {
+            "model": create_params.get("model", omit),
+            "stream": create_params.get("stream", omit),
+            "service_tier": create_params.get("service_tier", omit),
+            **create_params,
+            "text": text,
+            "tools": tools,
+        },
+        response_create_params.ResponseCreateParams,
+    )
+
+
 def parse(
     resource: Responses,
     *,
     text_format: type[TextFormatT] | Omit = omit,
     parse_as: type[TextFormatT] | None | Omit = omit,
-    access_programs: response_create_params.AccessPrograms | Omit = omit,
-    background: Optional[bool] | Omit = omit,
-    background_options: response_create_params.BackgroundOptions | Omit = omit,
-    context_management: Optional[Iterable[response_create_params.ContextManagement]] | Omit = omit,
-    conversation: Optional[response_create_params.Conversation] | Omit = omit,
-    image: response_create_params.Image | Omit = omit,
-    include: Optional[List[ResponseIncludable]] | Omit = omit,
-    input: Union[str, ResponseInputParam] | Omit = omit,
-    instructions: Optional[str] | Omit = omit,
-    max_output_tokens: Optional[int] | Omit = omit,
-    max_tool_calls: Optional[int] | Omit = omit,
-    metadata: Optional[Metadata] | Omit = omit,
-    model: ResponsesModel | Omit = omit,
-    moderation: Optional[response_create_params.Moderation] | Omit = omit,
-    parallel_tool_calls: Optional[bool] | Omit = omit,
-    previous_response_id: Optional[str] | Omit = omit,
-    prompt: Optional[ResponsePromptParam] | Omit = omit,
-    prompt_cache_key: Optional[str] | Omit = omit,
-    prompt_cache_options: response_create_params.PromptCacheOptions | Omit = omit,
-    prompt_cache_retention: Optional[Literal["in_memory", "24h"]] | Omit = omit,
-    reasoning: Optional[Reasoning] | Omit = omit,
-    safety_identifier: Optional[str] | Omit = omit,
-    service_tier: Optional[ServiceTier] | Omit = omit,
-    store: Optional[bool] | Omit = omit,
-    stream: Optional[Literal[False]] | Literal[True] | Omit = omit,
-    stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
-    temperature: Optional[float] | Omit = omit,
-    text: ResponseTextConfigParam | Omit = omit,
-    tool_choice: response_create_params.ToolChoice | Omit = omit,
     tools: Iterable[ParseableToolParam] | Omit = omit,
-    top_logprobs: Optional[int] | Omit = omit,
-    top_p: Optional[float] | Omit = omit,
-    truncation: Optional[Literal["auto", "disabled"]] | Omit = omit,
-    user: str | Omit = omit,
-    verbosity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
     # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
     # The extra values given here take precedence over values defined on the client or passed to this method.
     extra_headers: Headers | None = None,
     extra_query: Query | None = None,
     extra_body: Body | None = None,
     timeout: float | httpx2.Timeout | None | NotGiven = NOT_GIVEN,
+    **create_params: Any,
 ) -> ParsedResponse[TextFormatT]:
+    text: ResponseTextConfigParam | Omit = create_params.get("text", omit)
     if is_given(text_format):
         if not text:
             text = {}
@@ -122,6 +102,7 @@ def parse(
         text = copy(text)
         text["format"] = _type_to_text_format_param(text_format)
 
+    input = create_params.get("input", omit)
     output_format = _output_text_parser(
         input=extra_body.get("input", input) if is_dict(extra_body) else input,
         text=text,
@@ -139,46 +120,7 @@ def parse(
 
     return resource._post(
         "/responses",
-        body=maybe_transform(
-            {
-                "model": model,
-                "stream": stream,
-                "service_tier": service_tier,
-                "access_programs": access_programs,
-                "background": background,
-                "background_options": background_options,
-                "context_management": context_management,
-                "conversation": conversation,
-                "image": image,
-                "include": include,
-                "input": input,
-                "instructions": instructions,
-                "max_output_tokens": max_output_tokens,
-                "max_tool_calls": max_tool_calls,
-                "metadata": metadata,
-                "moderation": moderation,
-                "parallel_tool_calls": parallel_tool_calls,
-                "previous_response_id": previous_response_id,
-                "prompt": prompt,
-                "prompt_cache_key": prompt_cache_key,
-                "prompt_cache_options": prompt_cache_options,
-                "prompt_cache_retention": prompt_cache_retention,
-                "reasoning": reasoning,
-                "safety_identifier": safety_identifier,
-                "store": store,
-                "stream_options": stream_options,
-                "temperature": temperature,
-                "text": text,
-                "tool_choice": tool_choice,
-                "tools": tools,
-                "top_logprobs": top_logprobs,
-                "top_p": top_p,
-                "truncation": truncation,
-                "user": user,
-                "verbosity": verbosity,
-            },
-            response_create_params.ResponseCreateParams,
-        ),
+        body=_parse_request_body(create_params, text=text, tools=tools),
         options=make_request_options(
             extra_headers=extra_headers,
             extra_query=extra_query,
@@ -198,48 +140,16 @@ async def async_parse(
     *,
     text_format: type[TextFormatT] | Omit = omit,
     parse_as: type[TextFormatT] | None | Omit = omit,
-    access_programs: response_create_params.AccessPrograms | Omit = omit,
-    background: Optional[bool] | Omit = omit,
-    background_options: response_create_params.BackgroundOptions | Omit = omit,
-    context_management: Optional[Iterable[response_create_params.ContextManagement]] | Omit = omit,
-    conversation: Optional[response_create_params.Conversation] | Omit = omit,
-    image: response_create_params.Image | Omit = omit,
-    include: Optional[List[ResponseIncludable]] | Omit = omit,
-    input: Union[str, ResponseInputParam] | Omit = omit,
-    instructions: Optional[str] | Omit = omit,
-    max_output_tokens: Optional[int] | Omit = omit,
-    max_tool_calls: Optional[int] | Omit = omit,
-    metadata: Optional[Metadata] | Omit = omit,
-    model: ResponsesModel | Omit = omit,
-    moderation: Optional[response_create_params.Moderation] | Omit = omit,
-    parallel_tool_calls: Optional[bool] | Omit = omit,
-    previous_response_id: Optional[str] | Omit = omit,
-    prompt: Optional[ResponsePromptParam] | Omit = omit,
-    prompt_cache_key: Optional[str] | Omit = omit,
-    prompt_cache_options: response_create_params.PromptCacheOptions | Omit = omit,
-    prompt_cache_retention: Optional[Literal["in_memory", "24h"]] | Omit = omit,
-    reasoning: Optional[Reasoning] | Omit = omit,
-    safety_identifier: Optional[str] | Omit = omit,
-    service_tier: Optional[ServiceTier] | Omit = omit,
-    store: Optional[bool] | Omit = omit,
-    stream: Optional[Literal[False]] | Literal[True] | Omit = omit,
-    stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
-    temperature: Optional[float] | Omit = omit,
-    text: ResponseTextConfigParam | Omit = omit,
-    tool_choice: response_create_params.ToolChoice | Omit = omit,
     tools: Iterable[ParseableToolParam] | Omit = omit,
-    top_logprobs: Optional[int] | Omit = omit,
-    top_p: Optional[float] | Omit = omit,
-    truncation: Optional[Literal["auto", "disabled"]] | Omit = omit,
-    user: str | Omit = omit,
-    verbosity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
     # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
     # The extra values given here take precedence over values defined on the client or passed to this method.
     extra_headers: Headers | None = None,
     extra_query: Query | None = None,
     extra_body: Body | None = None,
     timeout: float | httpx2.Timeout | None | NotGiven = NOT_GIVEN,
+    **create_params: Any,
 ) -> ParsedResponse[TextFormatT]:
+    text: ResponseTextConfigParam | Omit = create_params.get("text", omit)
     if is_given(text_format):
         if not text:
             text = {}
@@ -249,6 +159,7 @@ async def async_parse(
         text = copy(text)
         text["format"] = _type_to_text_format_param(text_format)
 
+    input = create_params.get("input", omit)
     output_format = _output_text_parser(
         input=extra_body.get("input", input) if is_dict(extra_body) else input,
         text=text,
@@ -266,46 +177,7 @@ async def async_parse(
 
     return await resource._post(
         "/responses",
-        body=maybe_transform(
-            {
-                "model": model,
-                "stream": stream,
-                "service_tier": service_tier,
-                "access_programs": access_programs,
-                "background": background,
-                "background_options": background_options,
-                "context_management": context_management,
-                "conversation": conversation,
-                "image": image,
-                "include": include,
-                "input": input,
-                "instructions": instructions,
-                "max_output_tokens": max_output_tokens,
-                "max_tool_calls": max_tool_calls,
-                "metadata": metadata,
-                "moderation": moderation,
-                "parallel_tool_calls": parallel_tool_calls,
-                "previous_response_id": previous_response_id,
-                "prompt": prompt,
-                "prompt_cache_key": prompt_cache_key,
-                "prompt_cache_options": prompt_cache_options,
-                "prompt_cache_retention": prompt_cache_retention,
-                "reasoning": reasoning,
-                "safety_identifier": safety_identifier,
-                "store": store,
-                "stream_options": stream_options,
-                "temperature": temperature,
-                "text": text,
-                "tool_choice": tool_choice,
-                "tools": tools,
-                "top_logprobs": top_logprobs,
-                "top_p": top_p,
-                "truncation": truncation,
-                "user": user,
-                "verbosity": verbosity,
-            },
-            response_create_params.ResponseCreateParams,
-        ),
+        body=_parse_request_body(create_params, text=text, tools=tools),
         options=make_request_options(
             extra_headers=extra_headers,
             extra_query=extra_query,
@@ -324,40 +196,8 @@ def stream(
     resource: Responses,
     *,
     response_id: str | Omit = omit,
-    input: Union[str, ResponseInputParam] | Omit = omit,
-    model: ResponsesModel | Omit = omit,
-    access_programs: response_create_params.AccessPrograms | Omit = omit,
-    background: Optional[bool] | Omit = omit,
-    background_options: response_create_params.BackgroundOptions | Omit = omit,
-    context_management: Optional[Iterable[response_create_params.ContextManagement]] | Omit = omit,
     text_format: type[TextFormatT] | Omit = omit,
     tools: Iterable[ParseableToolParam] | Omit = omit,
-    conversation: Optional[response_create_params.Conversation] | Omit = omit,
-    image: response_create_params.Image | Omit = omit,
-    include: Optional[List[ResponseIncludable]] | Omit = omit,
-    instructions: Optional[str] | Omit = omit,
-    max_output_tokens: Optional[int] | Omit = omit,
-    max_tool_calls: Optional[int] | Omit = omit,
-    metadata: Optional[Metadata] | Omit = omit,
-    parallel_tool_calls: Optional[bool] | Omit = omit,
-    moderation: Optional[response_create_params.Moderation] | Omit = omit,
-    previous_response_id: Optional[str] | Omit = omit,
-    prompt: Optional[ResponsePromptParam] | Omit = omit,
-    prompt_cache_key: Optional[str] | Omit = omit,
-    prompt_cache_options: response_create_params.PromptCacheOptions | Omit = omit,
-    prompt_cache_retention: Optional[Literal["in_memory", "24h"]] | Omit = omit,
-    reasoning: Optional[Reasoning] | Omit = omit,
-    safety_identifier: Optional[str] | Omit = omit,
-    service_tier: Optional[ServiceTier] | Omit = omit,
-    store: Optional[bool] | Omit = omit,
-    stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
-    temperature: Optional[float] | Omit = omit,
-    text: ResponseTextConfigParam | Omit = omit,
-    tool_choice: response_create_params.ToolChoice | Omit = omit,
-    top_logprobs: Optional[int] | Omit = omit,
-    top_p: Optional[float] | Omit = omit,
-    truncation: Optional[Literal["auto", "disabled"]] | Omit = omit,
-    user: str | Omit = omit,
     starting_after: int | Omit = omit,
     # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
     # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -365,42 +205,9 @@ def stream(
     extra_query: Query | None = None,
     extra_body: Body | None = None,
     timeout: float | httpx2.Timeout | None | NotGiven = NOT_GIVEN,
+    **create_params: Any,
 ) -> ResponseStreamManager[TextFormatT]:
-    new_response_args = {
-        "access_programs": access_programs,
-        "input": input,
-        "model": model,
-        "context_management": context_management,
-        "conversation": conversation,
-        "image": image,
-        "include": include,
-        "instructions": instructions,
-        "max_output_tokens": max_output_tokens,
-        "max_tool_calls": max_tool_calls,
-        "metadata": metadata,
-        "moderation": moderation,
-        "parallel_tool_calls": parallel_tool_calls,
-        "previous_response_id": previous_response_id,
-        "prompt": prompt,
-        "prompt_cache_key": prompt_cache_key,
-        "prompt_cache_options": prompt_cache_options,
-        "prompt_cache_retention": prompt_cache_retention,
-        "reasoning": reasoning,
-        "safety_identifier": safety_identifier,
-        "service_tier": service_tier,
-        "store": store,
-        "stream_options": stream_options,
-        "temperature": temperature,
-        "text": text,
-        "tool_choice": tool_choice,
-        "top_logprobs": top_logprobs,
-        "top_p": top_p,
-        "truncation": truncation,
-        "user": user,
-        "background": background,
-        "background_options": background_options,
-    }
-    new_response_args_names = [k for k, v in new_response_args.items() if is_given(v)]
+    new_response_args_names = [key for key, value in create_params.items() if is_given(value)]
 
     if (is_given(response_id) or is_given(starting_after)) and len(new_response_args_names) > 0:
         raise ValueError(
@@ -408,7 +215,11 @@ def stream(
             + ", ".join(new_response_args_names)
         )
     tools = _make_tools(tools)
-    if len(new_response_args_names) > 0:
+    include = create_params.get("include", omit)
+    if new_response_args_names:
+        input = create_params.get("input", omit)
+        model = create_params.get("model", omit)
+        text = create_params.get("text", omit)
         if not is_given(input):
             raise ValueError("input must be provided when creating a new response")
 
@@ -425,42 +236,12 @@ def stream(
             text = copy(text)
             text["format"] = _type_to_text_format_param(text_format)
 
+        create_params.pop("stream", None)
+        create_params.update(text=text, tools=tools)
         api_request: Callable[[], Stream[ResponseStreamEvent]] = partial(
             resource.create,
-            access_programs=access_programs,
-            input=input,
-            model=model,
-            tools=tools,
-            context_management=context_management,
-            conversation=conversation,
-            image=image,
-            include=include,
-            instructions=instructions,
-            max_output_tokens=max_output_tokens,
-            max_tool_calls=max_tool_calls,
-            metadata=metadata,
-            moderation=moderation,
-            parallel_tool_calls=parallel_tool_calls,
-            previous_response_id=previous_response_id,
-            prompt=prompt,
-            prompt_cache_key=prompt_cache_key,
-            prompt_cache_options=prompt_cache_options,
-            prompt_cache_retention=prompt_cache_retention,
-            store=store,
-            stream_options=stream_options,
             stream=True,
-            temperature=temperature,
-            text=text,
-            tool_choice=tool_choice,
-            reasoning=reasoning,
-            safety_identifier=safety_identifier,
-            service_tier=service_tier,
-            top_logprobs=top_logprobs,
-            top_p=top_p,
-            truncation=truncation,
-            user=user,
-            background=background,
-            background_options=background_options,
+            **create_params,
             extra_headers=extra_headers,
             extra_query=extra_query,
             extra_body=extra_body,
@@ -498,40 +279,8 @@ def async_stream(
     resource: AsyncResponses,
     *,
     response_id: str | Omit = omit,
-    input: Union[str, ResponseInputParam] | Omit = omit,
-    model: ResponsesModel | Omit = omit,
-    access_programs: response_create_params.AccessPrograms | Omit = omit,
-    background: Optional[bool] | Omit = omit,
-    background_options: response_create_params.BackgroundOptions | Omit = omit,
-    context_management: Optional[Iterable[response_create_params.ContextManagement]] | Omit = omit,
     text_format: type[TextFormatT] | Omit = omit,
     tools: Iterable[ParseableToolParam] | Omit = omit,
-    conversation: Optional[response_create_params.Conversation] | Omit = omit,
-    image: response_create_params.Image | Omit = omit,
-    include: Optional[List[ResponseIncludable]] | Omit = omit,
-    instructions: Optional[str] | Omit = omit,
-    max_output_tokens: Optional[int] | Omit = omit,
-    max_tool_calls: Optional[int] | Omit = omit,
-    metadata: Optional[Metadata] | Omit = omit,
-    parallel_tool_calls: Optional[bool] | Omit = omit,
-    moderation: Optional[response_create_params.Moderation] | Omit = omit,
-    previous_response_id: Optional[str] | Omit = omit,
-    prompt: Optional[ResponsePromptParam] | Omit = omit,
-    prompt_cache_key: Optional[str] | Omit = omit,
-    prompt_cache_options: response_create_params.PromptCacheOptions | Omit = omit,
-    prompt_cache_retention: Optional[Literal["in_memory", "24h"]] | Omit = omit,
-    reasoning: Optional[Reasoning] | Omit = omit,
-    safety_identifier: Optional[str] | Omit = omit,
-    service_tier: Optional[ServiceTier] | Omit = omit,
-    store: Optional[bool] | Omit = omit,
-    stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
-    temperature: Optional[float] | Omit = omit,
-    text: ResponseTextConfigParam | Omit = omit,
-    tool_choice: response_create_params.ToolChoice | Omit = omit,
-    top_logprobs: Optional[int] | Omit = omit,
-    top_p: Optional[float] | Omit = omit,
-    truncation: Optional[Literal["auto", "disabled"]] | Omit = omit,
-    user: str | Omit = omit,
     starting_after: int | Omit = omit,
     # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
     # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -539,42 +288,9 @@ def async_stream(
     extra_query: Query | None = None,
     extra_body: Body | None = None,
     timeout: float | httpx2.Timeout | None | NotGiven = NOT_GIVEN,
+    **create_params: Any,
 ) -> AsyncResponseStreamManager[TextFormatT]:
-    new_response_args = {
-        "access_programs": access_programs,
-        "input": input,
-        "model": model,
-        "context_management": context_management,
-        "conversation": conversation,
-        "image": image,
-        "include": include,
-        "instructions": instructions,
-        "max_output_tokens": max_output_tokens,
-        "max_tool_calls": max_tool_calls,
-        "metadata": metadata,
-        "moderation": moderation,
-        "parallel_tool_calls": parallel_tool_calls,
-        "previous_response_id": previous_response_id,
-        "prompt": prompt,
-        "prompt_cache_key": prompt_cache_key,
-        "prompt_cache_options": prompt_cache_options,
-        "prompt_cache_retention": prompt_cache_retention,
-        "reasoning": reasoning,
-        "safety_identifier": safety_identifier,
-        "service_tier": service_tier,
-        "store": store,
-        "stream_options": stream_options,
-        "temperature": temperature,
-        "text": text,
-        "tool_choice": tool_choice,
-        "top_logprobs": top_logprobs,
-        "top_p": top_p,
-        "truncation": truncation,
-        "user": user,
-        "background": background,
-        "background_options": background_options,
-    }
-    new_response_args_names = [k for k, v in new_response_args.items() if is_given(v)]
+    new_response_args_names = [key for key, value in create_params.items() if is_given(value)]
 
     if (is_given(response_id) or is_given(starting_after)) and len(new_response_args_names) > 0:
         raise ValueError(
@@ -583,7 +299,11 @@ def async_stream(
         )
 
     tools = _make_tools(tools)
-    if len(new_response_args_names) > 0:
+    include = create_params.get("include", omit)
+    if new_response_args_names:
+        input = create_params.get("input", omit)
+        model = create_params.get("model", omit)
+        text = create_params.get("text", omit)
         if isinstance(input, NotGiven):
             raise ValueError("input must be provided when creating a new response")
 
@@ -599,41 +319,11 @@ def async_stream(
             text = copy(text)
             text["format"] = _type_to_text_format_param(text_format)
 
+        create_params.pop("stream", None)
+        create_params.update(text=text, tools=tools)
         api_request = resource.create(
-            access_programs=access_programs,
-            input=input,
-            model=model,
             stream=True,
-            tools=tools,
-            context_management=context_management,
-            conversation=conversation,
-            image=image,
-            include=include,
-            instructions=instructions,
-            max_output_tokens=max_output_tokens,
-            max_tool_calls=max_tool_calls,
-            metadata=metadata,
-            moderation=moderation,
-            parallel_tool_calls=parallel_tool_calls,
-            previous_response_id=previous_response_id,
-            prompt=prompt,
-            prompt_cache_key=prompt_cache_key,
-            prompt_cache_options=prompt_cache_options,
-            prompt_cache_retention=prompt_cache_retention,
-            store=store,
-            stream_options=stream_options,
-            temperature=temperature,
-            text=text,
-            tool_choice=tool_choice,
-            reasoning=reasoning,
-            safety_identifier=safety_identifier,
-            service_tier=service_tier,
-            top_logprobs=top_logprobs,
-            top_p=top_p,
-            truncation=truncation,
-            user=user,
-            background=background,
-            background_options=background_options,
+            **create_params,
             extra_headers=extra_headers,
             extra_query=extra_query,
             extra_body=extra_body,
