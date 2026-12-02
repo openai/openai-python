@@ -43,7 +43,7 @@ class RealtimeTranscriptionSessionAudioInputParam(TypedDict, total=False):
     format: RealtimeAudioFormatsParam
     """The PCM audio format. Only a 24kHz sample rate is supported."""
 
-    noise_reduction: NoiseReduction
+    noise_reduction: Optional[NoiseReduction]
     """Configuration for input audio noise reduction.
 
     This can be set to `null` to turn off. Noise reduction filters audio added to
