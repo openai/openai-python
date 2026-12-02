@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.62.2](https://github.com/openai/openai-python/compare/v3.62.1...v3.62.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** support websockets 17 in the realtime extra ([#4359](https://github.com/openai/openai-python/issues/4359)) ([358c61e](https://github.com/openai/openai-python/commit/358c61e59107a7ce7c304c12c8e7ec28a84c65e0))
+
 ## [3.62.1](https://github.com/openai/openai-python/compare/v3.62.0...v3.62.1) (2026-12-02)
 
 
