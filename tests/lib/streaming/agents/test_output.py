@@ -323,7 +323,7 @@ def test_enum_literals_match_responses(value: Any) -> None:
     from enum import Enum
 
     # The runtime-generated enum name is part of this schema fixture.
-    enum = Enum("Example", {"A": value, "B": "other"})  # ty: ignore[mismatched-type-name]
+    enum = Enum("Example", {"A": value, "B": "other"})
     model = type("EnumReport", (BaseModel,), {"__annotations__": {"value": enum}})
     _assert_matches_responses(model)
 
