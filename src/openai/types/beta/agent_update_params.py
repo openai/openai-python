@@ -16,11 +16,7 @@ __all__ = ["AgentUpdateParams", "Compaction", "Experimental"]
 
 class AgentUpdateParams(TypedDict, total=False):
     compaction: Optional[Compaction]
-    """Context compaction settings.
-
-    Omit to keep the current settings. A supplied object replaces the settings; null
-    or an empty object uses blocking compaction.
-    """
+    """Context compaction settings."""
 
     experimental: Experimental
     """Experimental settings to merge by key.
@@ -80,17 +76,10 @@ class AgentUpdateParams(TypedDict, total=False):
 
 
 class Compaction(TypedDict, total=False):
-    """Context compaction settings.
-
-    Omit to keep the current settings. A supplied object replaces the settings; null or an empty object uses blocking compaction.
-    """
+    """Context compaction settings."""
 
     async_: Annotated[Optional[bool], PropertyInfo(alias="async")]
-    """Whether to compact context in the background.
-
-    Omission or null defaults to false. Set to true to enable background compaction.
-    Background compaction may increase token usage.
-    """
+    """Accepted for compatibility and ignored. Context compaction is always blocking."""
 
 
 class Experimental(TypedDict, total=False):
