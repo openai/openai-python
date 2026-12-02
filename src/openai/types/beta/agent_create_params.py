@@ -19,7 +19,7 @@ class AgentCreateParams(TypedDict, total=False):
     """The model to use for the agent. The requested model name is preserved."""
 
     compaction: Optional[Compaction]
-    """Context compaction settings. Omission or null uses blocking compaction."""
+    """Context compaction settings."""
 
     experimental: Experimental
     """Experimental agent settings. All experimental features default to disabled."""
@@ -74,14 +74,10 @@ class AgentCreateParams(TypedDict, total=False):
 
 
 class Compaction(TypedDict, total=False):
-    """Context compaction settings. Omission or null uses blocking compaction."""
+    """Context compaction settings."""
 
     async_: Annotated[Optional[bool], PropertyInfo(alias="async")]
-    """Whether to compact context in the background.
-
-    Omission or null defaults to false. Set to true to enable background compaction.
-    Background compaction may increase token usage.
-    """
+    """Accepted for compatibility and ignored. Context compaction is always blocking."""
 
 
 class Experimental(TypedDict, total=False):

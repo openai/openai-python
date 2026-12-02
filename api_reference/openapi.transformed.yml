@@ -87704,7 +87704,7 @@ components:
       properties:
         async:
           type: boolean
-          description: Whether context is compacted in the background. Defaults to false.
+          description: Always false. Context compaction is blocking.
       required:
       - async
       additionalProperties: false
@@ -88771,7 +88771,7 @@ components:
           type:
           - boolean
           - 'null'
-          description: Whether to compact context in the background. Omission or null defaults to false. Set to true to enable background compaction. Background compaction may increase token usage.
+          description: Accepted for compatibility and ignored. Context compaction is always blocking.
       additionalProperties: false
       description: Settings for compacting the agent's context.
     AgentToolConfigParamFunction:
@@ -89235,7 +89235,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
-          description: Context compaction settings. Omit to keep the current settings. A supplied object replaces the settings; null or an empty object uses blocking compaction.
+          description: Context compaction settings.
         tools:
           type:
           - array
@@ -93205,7 +93205,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
-          description: Context compaction settings. Omission or null uses blocking compaction.
+          description: Context compaction settings.
       required:
       - model
       additionalProperties: false
@@ -93253,7 +93253,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
-          description: Context compaction settings. Omit to keep the current settings. A supplied object replaces the settings; null or an empty object uses blocking compaction.
+          description: Context compaction settings.
         metadata:
           type:
           - object
