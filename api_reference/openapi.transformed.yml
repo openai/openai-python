@@ -9724,6 +9724,7 @@ paths:
       x-oaiMeta:
         group: models
         examples:
+        - title: Retrieve a model
           request:
             curl: |
               curl https://api.openai.com/v1/models/gpt-6.2-astra \
@@ -9755,11 +9756,24 @@ paths:
                   apiKey: Environment.GetEnvironmentVariable("OPENAI_API_KEY")
               );
 
-              ClientResult<OpenAIModel> model = client.GetModel("babbage-002");
+              ClientResult<OpenAIModel> model = client.GetModel("gpt-6.2-astra");
               Console.WriteLine(model.Value.Id);
           response: |
             {
               "id": "gpt-6.2-astra",
+              "object": "model",
+              "created": 1686935002,
+              "owned_by": "openai",
+              "shutdown_date": null
+            }
+        - title: Before shutdown (historical example)
+          request:
+            curl: |
+              curl https://api.openai.com/v1/models/gpt-4o-2024-05-13 \
+                -H "Authorization: Bearer $OPENAI_API_KEY"
+          response: |
+            {
+              "id": "gpt-4o-2024-05-13",
               "object": "model",
               "created": 1686935002,
               "owned_by": "openai",
@@ -32636,7 +32650,7 @@ paths:
     post:
       operationId: createAgentEnvironmentFile
       summary: Write an agent environment file
-      description: Copies inline bytes or a Files API file into a connected execution environment, replacing an existing regular file at the same path. Upload between turns and wait for success before starting the next turn. See [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
+      description: Writes inline bytes or a Files API file, replacing an existing regular file at the same path. Uploading wakes a suspended session-owned sandbox that supports restore. Early in that restore, uploads can return success once their files are durably saved. Later uploads wait for the sandbox to connect. Upload between turns and wait for all uploads to succeed before sending input. The next turn waits for all accepted files to be installed. If installation fails after a successful upload, the session fails and its error identifies the file. See [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
       tags:
       - Agents
       parameters:
@@ -32655,7 +32669,7 @@ paths:
               $ref: '#/components/schemas/HostedEnvironmentFileParam'
       responses:
         '201':
-          description: The written live environment file.
+          description: The file accepted for this environment.
           content:
             application/json:
               schema:
@@ -54751,7 +54765,7 @@ components:
         name: The model object
         example: |
           {
-            "id": "gpt-6.2-astra",
+            "id": "gpt-4o-2024-05-13",
             "object": "model",
             "created": 1686935002,
             "owned_by": "openai",
@@ -90664,7 +90678,7 @@ components:
       - path
       - size_bytes
       additionalProperties: false
-      description: A live file in an execution environment.
+      description: A file accepted for or present in an execution environment.
     EnvironmentFileListResource:
       type: object
       properties:

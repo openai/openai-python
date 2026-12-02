@@ -128,9 +128,13 @@ class Files(SyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> EnvironmentFile:
         """
-        Copies inline bytes or a Files API file into a connected execution environment,
-        replacing an existing regular file at the same path. Upload between turns and
-        wait for success before starting the next turn. See
+        Writes inline bytes or a Files API file, replacing an existing regular file at
+        the same path. Uploading wakes a suspended session-owned sandbox that supports
+        restore. Early in that restore, uploads can return success once their files are
+        durably saved. Later uploads wait for the sandbox to connect. Upload between
+        turns and wait for all uploads to succeed before sending input. The next turn
+        waits for all accepted files to be installed. If installation fails after a
+        successful upload, the session fails and its error identifies the file. See
         [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
 
         Args:
@@ -166,9 +170,13 @@ class Files(SyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> EnvironmentFile:
         """
-        Copies inline bytes or a Files API file into a connected execution environment,
-        replacing an existing regular file at the same path. Upload between turns and
-        wait for success before starting the next turn. See
+        Writes inline bytes or a Files API file, replacing an existing regular file at
+        the same path. Uploading wakes a suspended session-owned sandbox that supports
+        restore. Early in that restore, uploads can return success once their files are
+        durably saved. Later uploads wait for the sandbox to connect. Upload between
+        turns and wait for all uploads to succeed before sending input. The next turn
+        waits for all accepted files to be installed. If installation fails after a
+        successful upload, the session fails and its error identifies the file. See
         [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
 
         Args:
@@ -390,9 +398,13 @@ class AsyncFiles(AsyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> EnvironmentFile:
         """
-        Copies inline bytes or a Files API file into a connected execution environment,
-        replacing an existing regular file at the same path. Upload between turns and
-        wait for success before starting the next turn. See
+        Writes inline bytes or a Files API file, replacing an existing regular file at
+        the same path. Uploading wakes a suspended session-owned sandbox that supports
+        restore. Early in that restore, uploads can return success once their files are
+        durably saved. Later uploads wait for the sandbox to connect. Upload between
+        turns and wait for all uploads to succeed before sending input. The next turn
+        waits for all accepted files to be installed. If installation fails after a
+        successful upload, the session fails and its error identifies the file. See
         [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
 
         Args:
@@ -428,9 +440,13 @@ class AsyncFiles(AsyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> EnvironmentFile:
         """
-        Copies inline bytes or a Files API file into a connected execution environment,
-        replacing an existing regular file at the same path. Upload between turns and
-        wait for success before starting the next turn. See
+        Writes inline bytes or a Files API file, replacing an existing regular file at
+        the same path. Uploading wakes a suspended session-owned sandbox that supports
+        restore. Early in that restore, uploads can return success once their files are
+        durably saved. Later uploads wait for the sandbox to connect. Upload between
+        turns and wait for all uploads to succeed before sending input. The next turn
+        waits for all accepted files to be installed. If installation fails after a
+        successful upload, the session fails and its error identifies the file. See
         [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
 
         Args:
