@@ -311,7 +311,7 @@
     },
     "src/openai/resources/beta/agents/environments/files.py": {
       "mode": "100644",
-      "sha256": "80794856126bd21246130cd64f3935f5a07b0e2d5fa5ae3a2de1afbf80d8eee0"
+      "sha256": "869a3e5294fb7a2d0cb451494b5581adda4423f8a0b7f68c10be3ced3a53a091"
     },
     "src/openai/resources/beta/agents/environments/templates.py": {
       "mode": "100644",
@@ -2139,7 +2139,7 @@
     },
     "src/openai/types/beta/agents/environments/environment_file.py": {
       "mode": "100644",
-      "sha256": "8cc1271cabb8200f214da6a7f4009761069727fef221fcc6146fa1482fedd987"
+      "sha256": "4b8df6b01df3b48836b5d20b3b48d1bc986ca6230ff012b6b145ca46942e4d74"
     },
     "src/openai/types/beta/agents/environments/environment_template.py": {
       "mode": "100644",
