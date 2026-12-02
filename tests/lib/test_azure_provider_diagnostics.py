@@ -171,7 +171,7 @@ async def test_nonempty_provider_result_remains_usable(mode: str, value: str, mo
         websocket_headers.append(kwargs["additional_headers"])
         raise WebSocketConnectReached
 
-    monkeypatch.setattr("websockets.sync.client.connect", connect)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
     monkeypatch.setattr("openai.lib._azure_websocket._AzureWebSocketConnect", connect)
     requests: list[httpx2.Request] = []
     client = make_client(mode, value, requests)

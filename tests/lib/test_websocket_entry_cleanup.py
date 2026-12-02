@@ -136,7 +136,7 @@ def test_interrupted_sync_entry_closes_socket_and_preserves_error(
     def connect(*_args: Any, **_kwargs: Any) -> Socket:
         return sock
 
-    monkeypatch.setattr("websockets.sync.client.connect", connect)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
     with OpenAI(api_key="fake-key") as client:
         session = manager(client, product)
         session.send({"type": "synthetic.first"})
