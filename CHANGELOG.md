@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.62.1](https://github.com/openai/openai-python/compare/v3.62.0...v3.62.1) (2026-12-02)
+
+
+### Chores
+
+* upgrade ty to 1.0.0 ([#4356](https://github.com/openai/openai-python/issues/4356)) ([7e007e7](https://github.com/openai/openai-python/commit/7e007e76464183632788b6a9af840646a66249ea))
+
 ## [3.62.0](https://github.com/openai/openai-python/compare/v3.61.0...v3.62.0) (2026-12-01)
 
 
