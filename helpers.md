@@ -28,7 +28,7 @@ class MathResponse(BaseModel):
 
 client = OpenAI()
 completion = client.chat.completions.parse(
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     messages=[
         {"role": "system", "content": "You are a helpful math tutor."},
         {"role": "user", "content": "solve 8x + 31 = 2"},
@@ -210,7 +210,7 @@ from openai import AsyncOpenAI
 client = AsyncOpenAI()
 
 async with client.chat.completions.stream(
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     messages=[...],
 ) as stream:
     async for event in stream:

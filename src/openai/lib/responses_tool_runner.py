@@ -2079,8 +2079,7 @@ class ResponsesToolRunner:
                                         if pool is None:
                                             pool = ThreadPoolExecutor(max_workers=max_concurrent_calls)
                                         jobs.append(
-                                            # Context.run forwards the callable result, which is FunctionCallOutput here.
-                                            (item, pool.submit(copy_context().run, self._execute_function, run, item))  # ty: ignore[invalid-argument-type]
+                                            (item, pool.submit(copy_context().run, self._execute_function, run, item))
                                         )
                                         if len(jobs) == max_concurrent_calls:
                                             settle()

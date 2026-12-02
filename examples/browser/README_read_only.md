@@ -1,7 +1,7 @@
 # Ask a question about local pages
 
-On Linux, `OPENAI_EXAMPLE_BROWSER_CHANNEL=chrome` selects an installed Chrome.
-Leave it unset to use the Playwright Chromium installed below.
+The example uses Playwright Chromium. If your Linux setup needs an installed
+Chrome, change `example_browser_channel()` in `read_only.py` to return `"chrome"`.
 
 This small example reads a three-page visitor guide and answers your question.
 Responses chooses which pages to read. The driver exposes only page text, tabs
@@ -13,11 +13,11 @@ the browser dependency:
 
 ```sh
 python3 -m venv .venv-browser
-.venv-browser/bin/python -m pip install -e . playwright==1.64.1
+.venv-browser/bin/python -m pip install -e . playwright==1.65.2
 .venv-browser/bin/python -m playwright install chromium
 ```
 
-Set `OPENAI_API_KEY` and `OPENAI_MODEL` in your shell, then ask a question:
+Set `OPENAI_API_KEY` in your shell, then ask a question. The example uses GPT-6.2 Sol:
 
 ```sh
 .venv-browser/bin/python examples/browser/read_only.py "Can a group of 14 visit on Monday? Which entrance is accessible?"

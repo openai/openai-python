@@ -38736,6 +38736,543 @@ paths:
               "object": "response.input_tokens",
               "input_tokens": 11
             }
+  /organization/health/alerts/{alert_id}:
+    get:
+      summary: Retrieve a health alert
+      description: Retrieve an immutable trigger or recovery snapshot, retained for 30 days.
+      operationId: Retrieveahealthalert
+      parameters:
+      - name: alert_id
+        in: path
+        description: The notification ID from the webhook's data.id.
+        required: true
+        schema:
+          description: The notification ID from the webhook's data.id.
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/health/alerts/alertnotif_11111111111111111111111111111111 \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+      security:
+      - AdminApiKeyAuth: []
+  /organization/health/alert_rules:
+    post:
+      summary: Create a health alert rule
+      description: Create an organization-owned health alert rule.
+      operationId: Createahealthalertrule
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHealthAlertRuleBody'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X POST https://api.openai.com/v1/organization/health/alert_rules \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "name": "Production API errors",
+                  "condition": {
+                    "type": "error_rate",
+                    "threshold": 0.05,
+                    "window_seconds": 300
+                  },
+                  "filters": {
+                    "project_ids": [
+                      "proj_example"
+                    ]
+                  },
+                  "notifications": {
+                    "email": {
+                      "enabled": true,
+                      "org_owners": true
+                    }
+                  }
+                }'
+          response: |
+            {
+              "id": "alertrule_11111111111111111111111111111111",
+              "object": "health.alert_rule",
+              "organization_id": "org_example",
+              "name": "Production API errors",
+              "enabled": true,
+              "condition": {
+                "type": "error_rate",
+                "threshold": 0.05,
+                "window_seconds": 300,
+                "status_class": "all",
+                "status_codes": null
+              },
+              "filters": {
+                "project_ids": [
+                  "proj_example"
+                ],
+                "models": [],
+                "service_tiers": [],
+                "observability_tags": []
+              },
+              "notifications": {
+                "webhook": {
+                  "enabled": false
+                },
+                "email": {
+                  "enabled": true,
+                  "org_owners": true,
+                  "project_owners": false,
+                  "addresses": []
+                }
+              },
+              "version": 1,
+              "created_at": 1780000000,
+              "updated_at": 1780000000
+            }
+      security:
+      - AdminApiKeyAuth: []
+    get:
+      summary: List health alert rules
+      description: List organization-owned health alert rules. Follow next even when a page has no data.
+      operationId: Listhealthalertrules
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RuleType'
+      - name: enabled
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 8192
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRulePageResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl 'https://api.openai.com/v1/organization/health/alert_rules?limit=20' \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+          response: |
+            {
+              "object": "page",
+              "data": [],
+              "has_more": true,
+              "next": "opaque_next_page_token"
+            }
+      security:
+      - AdminApiKeyAuth: []
+  /organization/health/alert_rules/{alert_rule_id}:
+    get:
+      summary: Retrieve a health alert rule
+      description: Retrieve the current configuration of an organization-owned health alert rule.
+      operationId: Retrieveahealthalertrule
+      parameters:
+      - name: alert_rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^alertrule_[0-9a-f]{32}$
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/health/alert_rules/alertrule_11111111111111111111111111111111 \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+      security:
+      - AdminApiKeyAuth: []
+    post:
+      summary: Update a health alert rule
+      description: Update an organization-owned health alert rule using its current version. Omitted fields are preserved.
+      operationId: Updateahealthalertrule
+      parameters:
+      - name: alert_rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^alertrule_[0-9a-f]{32}$
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateHealthAlertRuleBody'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X POST https://api.openai.com/v1/organization/health/alert_rules/alertrule_11111111111111111111111111111111 \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "expected_version": 1,
+                  "condition": {
+                    "type": "error_rate",
+                    "threshold": 0.03,
+                    "window_seconds": 300
+                  }
+                }'
+      security:
+      - AdminApiKeyAuth: []
+    delete:
+      summary: Delete a health alert rule
+      description: Delete an organization-owned health alert rule using its current version.
+      operationId: Deleteahealthalertrule
+      parameters:
+      - name: alert_rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^alertrule_[0-9a-f]{32}$
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedHealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X DELETE 'https://api.openai.com/v1/organization/health/alert_rules/alertrule_11111111111111111111111111111111?expected_version=2' \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+          response: |
+            {
+              "id": "alertrule_11111111111111111111111111111111",
+              "object": "health.alert_rule.deleted",
+              "deleted": true
+            }
+      security:
+      - AdminApiKeyAuth: []
+  /organization/projects/{project_id}/health/alerts/{alert_id}:
+    get:
+      summary: Retrieve a project health alert
+      description: Retrieve a retained notification owned by this project using an organization Admin API key.
+      operationId: Retrieveaprojecthealthalert
+      parameters:
+      - name: alert_id
+        in: path
+        description: The notification ID from the webhook's data.id.
+        required: true
+        schema:
+          description: The notification ID from the webhook's data.id.
+          type: string
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/projects/proj_example/health/alerts/alertnotif_22222222222222222222222222222222 \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+      security:
+      - AdminApiKeyAuth: []
+  /organization/projects/{project_id}/health/alert_rules:
+    post:
+      summary: Create a project health alert rule
+      description: Create a project-owned health alert rule. Project filters are bound to the URL project.
+      operationId: Createaprojecthealthalertrule
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHealthAlertRuleBody'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X POST https://api.openai.com/v1/organization/projects/proj_example/health/alert_rules \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "name": "Project API errors",
+                  "condition": {
+                    "type": "error_rate",
+                    "threshold": 0.05,
+                    "window_seconds": 300
+                  },
+                  "notifications": {
+                    "email": {
+                      "enabled": true,
+                      "project_owners": true
+                    }
+                  }
+                }'
+      security:
+      - AdminApiKeyAuth: []
+    get:
+      summary: List project health alert rules
+      description: List health alert rules owned by this project. Follow next even when a page has no data.
+      operationId: Listprojecthealthalertrules
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RuleType'
+      - name: enabled
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 8192
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRulePageResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl 'https://api.openai.com/v1/organization/projects/proj_example/health/alert_rules?limit=20' \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+      security:
+      - AdminApiKeyAuth: []
+  /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}:
+    get:
+      summary: Retrieve a project health alert rule
+      description: Retrieve the current configuration of a health alert rule owned by this project.
+      operationId: Retrieveaprojecthealthalertrule
+      parameters:
+      - name: alert_rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^alertrule_[0-9a-f]{32}$
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/projects/proj_example/health/alert_rules/alertrule_22222222222222222222222222222222 \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+      security:
+      - AdminApiKeyAuth: []
+    post:
+      summary: Update a project health alert rule
+      description: Update a project-owned health alert rule using its current version. Omitted fields are preserved.
+      operationId: Updateaprojecthealthalertrule
+      parameters:
+      - name: alert_rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^alertrule_[0-9a-f]{32}$
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateHealthAlertRuleBody'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X POST https://api.openai.com/v1/organization/projects/proj_example/health/alert_rules/alertrule_22222222222222222222222222222222 \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "expected_version": 1,
+                  "condition": {
+                    "type": "error_rate",
+                    "threshold": 0.03,
+                    "window_seconds": 300
+                  }
+                }'
+      security:
+      - AdminApiKeyAuth: []
+    delete:
+      summary: Delete a project health alert rule
+      description: Delete a project-owned health alert rule using its current version.
+      operationId: Deleteaprojecthealthalertrule
+      parameters:
+      - name: alert_rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^alertrule_[0-9a-f]{32}$
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: expected_version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedHealthAlertRuleResource'
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X DELETE 'https://api.openai.com/v1/organization/projects/proj_example/health/alert_rules/alertrule_22222222222222222222222222222222?expected_version=2' \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+          response: |
+            {
+              "id": "alertrule_22222222222222222222222222222222",
+              "object": "health.alert_rule.deleted",
+              "deleted": true
+            }
+      security:
+      - AdminApiKeyAuth: []
 webhooks:
   agent_environment_expired:
     post:
@@ -39173,6 +39710,36 @@ webhooks:
       responses:
         '200':
           description: Return any 2xx status code to acknowledge receipt. A 410 Gone response also stops retries; other non-2xx responses are retried.
+  health_alert_resolved:
+    post:
+      description: |
+        Sent when a health alert is resolved. Retrieve the notification using `data.id` and an organization Admin API key.
+      requestBody:
+        description: The event payload sent by the API.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookHealthAlertResolved'
+      responses:
+        '200':
+          description: |
+            Return a 200 status code to acknowledge receipt of the event. Non-200
+            status codes will be retried.
+  health_alert_triggered:
+    post:
+      description: |
+        Sent when a health alert is triggered. Retrieve the notification using `data.id` and an organization Admin API key.
+      requestBody:
+        description: The event payload sent by the API.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookHealthAlertTriggered'
+      responses:
+        '200':
+          description: |
+            Return a 200 status code to acknowledge receipt of the event. Non-200
+            status codes will be retried.
 components:
   schemas:
     AddUploadPartRequest:
@@ -63508,22 +64075,20 @@ components:
                     Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
                   $ref: '#/components/schemas/AudioTranscription'
                 noise_reduction:
-                  not:
-                    type:
-                    - array
-                    - string
-                    - number
-                    - boolean
-                  properties:
-                    type:
-                      $ref: '#/components/schemas/NoiseReductionType'
-                    strength:
-                      $ref: '#/components/schemas/RealtimeNoiseReductionStrength'
+                  type:
+                  - object
+                  - 'null'
+                  default: null
                   description: |
                     When you supply a `noise_reduction` object, you must set `type` to `near_field` or `far_field`.
                     Set `noise_reduction` to `null` to turn off input audio noise reduction.
                     Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
                     Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
+                  properties:
+                    type:
+                      $ref: '#/components/schemas/NoiseReductionType'
+                    strength:
+                      $ref: '#/components/schemas/RealtimeNoiseReductionStrength'
                 turn_detection:
                   $ref: '#/components/schemas/RealtimeTurnDetection'
             output:
@@ -64175,21 +64740,19 @@ components:
                     Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
                   $ref: '#/components/schemas/AudioTranscription'
                 noise_reduction:
-                  not:
-                    type:
-                    - array
-                    - string
-                    - number
-                    - boolean
+                  type:
+                  - object
+                  - 'null'
+                  default: null
+                  description: |
+                    Configuration for input audio noise reduction. This can be set to `null` to turn off.
+                    Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
+                    Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
                   properties:
                     type:
                       $ref: '#/components/schemas/NoiseReductionType'
                     strength:
                       $ref: '#/components/schemas/RealtimeNoiseReductionStrength'
-                  description: |
-                    Configuration for input audio noise reduction. This can be set to `null` to turn off.
-                    Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
-                    Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
                 turn_detection:
                   $ref: '#/components/schemas/RealtimeTurnDetection'
         include:
@@ -97285,6 +97848,8 @@ components:
     ProjectEventTypeEnum:
       type: string
       enum:
+      - health.alert.triggered
+      - health.alert.resolved
       - batch.completed
       - batch.failed
       - batch.expired
@@ -113738,6 +114303,828 @@ components:
       required:
       - type
       description: Configure email notifications when the spend limit is reached. Leave this out to keep the current settings, or send null to reset to owner-only notifications.
+    HealthAlertResource:
+      properties:
+        id:
+          type: string
+        object:
+          $ref: '#/components/schemas/HealthAlertObject'
+        created_at:
+          type: integer
+          description: Initial notification persistence, in Unix seconds.
+        type:
+          $ref: '#/components/schemas/TransitionType'
+        alert_rule_id:
+          type: string
+        occurred_at:
+          type: integer
+          description: Evaluated transition time, in Unix seconds.
+        group_by:
+          items:
+            type: string
+          type: array
+          description: Present only on legacy notifications.
+        dimensions:
+          $ref: '#/components/schemas/AlertDimensions'
+        window:
+          $ref: '#/components/schemas/AlertWindow'
+        measurement:
+          discriminator:
+            propertyName: type
+          anyOf:
+          - $ref: '#/components/schemas/ErrorRateMeasurement'
+          - $ref: '#/components/schemas/PromptCacheHitRateMeasurement'
+          - $ref: '#/components/schemas/RateLimitUtilizationMeasurement'
+          - $ref: '#/components/schemas/ServiceTierFallbackRateMeasurement'
+      type: object
+      required:
+      - id
+      - object
+      - created_at
+      - type
+      - alert_rule_id
+      - occurred_at
+      - dimensions
+      - window
+      - measurement
+    HealthAlertObject:
+      type: string
+      enum:
+      - health.alert
+      - service_health.alert
+    TransitionType:
+      type: string
+      enum:
+      - triggered
+      - resolved
+    AlertDimensions:
+      properties:
+        project_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+        service_tier:
+          anyOf:
+          - type: string
+          - type: 'null'
+        observability_tag:
+          type: string
+        http_status:
+          type: integer
+          description: Independently evaluated 4xx or 5xx code. Omitted for legacy aggregate snapshots and other alert types.
+      type: object
+      required:
+      - project_id
+      - model
+      - service_tier
+    AlertWindow:
+      properties:
+        started_at:
+          type: integer
+          description: Inclusive window start, in Unix seconds.
+        ended_at:
+          type: integer
+          description: Exclusive window end, in Unix seconds.
+      type: object
+      required:
+      - started_at
+      - ended_at
+    ErrorRateMeasurement:
+      properties:
+        type:
+          type: string
+          enum:
+          - error_rate
+          default: error_rate
+          x-stainless-const: true
+        value:
+          type: number
+        threshold:
+          type: number
+        request_count:
+          type: integer
+          description: All matching requests, including successes and other HTTP statuses.
+        error_count:
+          type: integer
+          description: Requests with dimensions.http_status for per-status rules; all 5xx errors for legacy aggregate snapshots.
+      type: object
+      required:
+      - type
+      - value
+      - threshold
+      - request_count
+      - error_count
+    PromptCacheHitRateMeasurement:
+      properties:
+        type:
+          type: string
+          enum:
+          - prompt_cache_hit_rate
+          default: prompt_cache_hit_rate
+          x-stainless-const: true
+        value:
+          type: number
+        threshold:
+          type: number
+        input_token_count:
+          type: integer
+        cached_input_token_count:
+          type: integer
+      type: object
+      required:
+      - type
+      - value
+      - threshold
+      - input_token_count
+      - cached_input_token_count
+    RateLimitUtilizationMeasurement:
+      properties:
+        type:
+          type: string
+          enum:
+          - rate_limit_utilization
+          default: rate_limit_utilization
+          x-stainless-const: true
+        value:
+          type: number
+          description: Peak utilization of the enforced bucket in the evaluated minute.
+        threshold:
+          type: number
+        metric:
+          $ref: '#/components/schemas/RateLimitMetric'
+        rate_limit_scope:
+          type: string
+          description: Enforced quota scope, which can be shared by multiple models.
+        consecutive_minutes:
+          type: integer
+          description: Configured consecutive breaching minutes required to trigger.
+      type: object
+      required:
+      - type
+      - value
+      - threshold
+      - metric
+      - rate_limit_scope
+      - consecutive_minutes
+    RateLimitMetric:
+      type: string
+      enum:
+      - rpm
+      - tpm
+    ServiceTierFallbackRateMeasurement:
+      properties:
+        type:
+          type: string
+          enum:
+          - service_tier_fallback_rate
+          default: service_tier_fallback_rate
+          x-stainless-const: true
+        value:
+          type: number
+          description: Fallback count divided by eligible attempt count.
+        threshold:
+          type: number
+        source_tier:
+          $ref: '#/components/schemas/FallbackSourceTier'
+          description: Effective requested service tier.
+        eligible_attempt_count:
+          type: integer
+          description: Eligible routing attempts in the evaluated window.
+        fallback_count:
+          type: integer
+          description: Eligible attempts downgraded to standard due to capacity.
+      type: object
+      required:
+      - type
+      - value
+      - threshold
+      - source_tier
+      - eligible_attempt_count
+      - fallback_count
+    FallbackSourceTier:
+      type: string
+      enum:
+      - fast
+    CreateHealthAlertRuleBody:
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+        condition:
+          discriminator:
+            propertyName: type
+          anyOf:
+          - $ref: '#/components/schemas/ErrorRateConditionParams'
+          - $ref: '#/components/schemas/PromptCacheHitRateConditionParams'
+          - $ref: '#/components/schemas/RateLimitUtilizationConditionParams'
+          - $ref: '#/components/schemas/ServiceTierFallbackConditionParams'
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        filters:
+          anyOf:
+          - $ref: '#/components/schemas/AlertRuleFiltersParams'
+          - type: 'null'
+        notifications:
+          anyOf:
+          - $ref: '#/components/schemas/AlertRuleNotificationsParams'
+          - type: 'null'
+      type: object
+      required:
+      - name
+      - condition
+    ErrorRateConditionParams:
+      properties:
+        type:
+          type: string
+          enum:
+          - error_rate
+          default: error_rate
+          x-stainless-const: true
+        threshold:
+          type: number
+          maximum: 1
+          minimum: 0
+        window_seconds:
+          type: integer
+          maximum: 1800
+          minimum: 300
+          description: Evaluation window in seconds. Must be 300, 900, or 1800 (5, 15, or 30 minutes).
+        status_class:
+          $ref: '#/components/schemas/ErrorStatusClass'
+        status_codes:
+          anyOf:
+          - items:
+              type: integer
+              maximum: 599
+              minimum: 400
+            type: array
+            maxItems: 100
+            minItems: 1
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - threshold
+      - window_seconds
+    ErrorStatusClass:
+      type: string
+      enum:
+      - all
+      - 4xx
+      - 5xx
+    PromptCacheHitRateConditionParams:
+      properties:
+        type:
+          type: string
+          enum:
+          - prompt_cache_hit_rate
+          default: prompt_cache_hit_rate
+          x-stainless-const: true
+        threshold:
+          type: number
+          maximum: 1
+          minimum: 0
+      type: object
+      required:
+      - type
+      - threshold
+    RateLimitUtilizationConditionParams:
+      properties:
+        type:
+          type: string
+          enum:
+          - rate_limit_utilization
+          default: rate_limit_utilization
+          x-stainless-const: true
+        metric:
+          $ref: '#/components/schemas/RateLimitMetric1'
+        threshold:
+          anyOf:
+          - type: number
+            maximum: 1
+            minimum: 0
+          - type: 'null'
+        consecutive_minutes:
+          anyOf:
+          - type: integer
+            maximum: 60
+            minimum: 1
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - metric
+    RateLimitMetric1:
+      type: string
+      enum:
+      - rpm
+      - tpm
+    ServiceTierFallbackConditionParams:
+      properties:
+        type:
+          type: string
+          enum:
+          - service_tier_fallback_rate
+          default: service_tier_fallback_rate
+          x-stainless-const: true
+        threshold:
+          type: number
+          maximum: 1
+          minimum: 0
+        source_tier:
+          anyOf:
+          - $ref: '#/components/schemas/SourceTier'
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - threshold
+    SourceTier:
+      type: string
+      enum:
+      - fast
+    AlertRuleFiltersParams:
+      properties:
+        project_ids:
+          anyOf:
+          - items:
+              type: string
+              maxLength: 128
+              minLength: 1
+            type: array
+            maxItems: 200
+          - type: 'null'
+        models:
+          anyOf:
+          - items:
+              type: string
+              maxLength: 256
+              minLength: 1
+            type: array
+            maxItems: 64
+          - type: 'null'
+        service_tiers:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ServiceTier-2'
+            type: array
+            maxItems: 16
+          - type: 'null'
+        observability_tags:
+          items:
+            type: string
+            pattern: ^[a-z0-9][a-z0-9._-]{0,63}$
+          type: array
+          maxItems: 64
+      type: object
+      required: []
+    ServiceTier-2:
+      type: string
+      enum:
+      - default
+      - priority
+      - flex
+      - scale
+    AlertRuleNotificationsParams:
+      properties:
+        webhook:
+          $ref: '#/components/schemas/WebhookParams'
+        email:
+          $ref: '#/components/schemas/EmailParams'
+      type: object
+      required: []
+    WebhookParams:
+      properties:
+        enabled:
+          type: boolean
+      type: object
+      required: []
+    EmailParams:
+      properties:
+        enabled:
+          type: boolean
+        org_owners:
+          type: boolean
+        project_owners:
+          type: boolean
+        addresses:
+          items:
+            type: string
+            maxLength: 320
+            minLength: 3
+          type: array
+          maxItems: 20
+      type: object
+      required: []
+    HealthAlertRuleResource:
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - health.alert_rule
+          default: health.alert_rule
+          x-stainless-const: true
+        organization_id:
+          type: string
+        name:
+          type: string
+        enabled:
+          type: boolean
+        condition:
+          discriminator:
+            propertyName: type
+          anyOf:
+          - $ref: '#/components/schemas/ErrorRateCondition'
+          - $ref: '#/components/schemas/PromptCacheHitRateCondition'
+          - $ref: '#/components/schemas/RateLimitUtilizationCondition'
+          - $ref: '#/components/schemas/ServiceTierFallbackCondition'
+        filters:
+          $ref: '#/components/schemas/AlertRuleFilters'
+        notifications:
+          $ref: '#/components/schemas/AlertRuleNotifications'
+        version:
+          type: integer
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+      type: object
+      required:
+      - id
+      - object
+      - organization_id
+      - name
+      - enabled
+      - condition
+      - filters
+      - notifications
+      - version
+      - created_at
+      - updated_at
+    ErrorRateCondition:
+      properties:
+        type:
+          type: string
+          enum:
+          - error_rate
+          default: error_rate
+          x-stainless-const: true
+        threshold:
+          type: number
+        window_seconds:
+          type: integer
+        status_class:
+          $ref: '#/components/schemas/ErrorStatusClass'
+        status_codes:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - threshold
+      - window_seconds
+      - status_class
+      - status_codes
+    PromptCacheHitRateCondition:
+      properties:
+        type:
+          type: string
+          enum:
+          - prompt_cache_hit_rate
+          default: prompt_cache_hit_rate
+          x-stainless-const: true
+        threshold:
+          type: number
+      type: object
+      required:
+      - type
+      - threshold
+    RateLimitUtilizationCondition:
+      properties:
+        type:
+          type: string
+          enum:
+          - rate_limit_utilization
+          default: rate_limit_utilization
+          x-stainless-const: true
+        threshold:
+          type: number
+        metric:
+          $ref: '#/components/schemas/RateLimitMetric1'
+        consecutive_minutes:
+          type: integer
+      type: object
+      required:
+      - type
+      - threshold
+      - metric
+      - consecutive_minutes
+    ServiceTierFallbackCondition:
+      properties:
+        type:
+          type: string
+          enum:
+          - service_tier_fallback_rate
+          default: service_tier_fallback_rate
+          x-stainless-const: true
+        threshold:
+          type: number
+        source_tier:
+          $ref: '#/components/schemas/SourceTier'
+      type: object
+      required:
+      - type
+      - threshold
+      - source_tier
+    AlertRuleFilters:
+      properties:
+        project_ids:
+          items:
+            type: string
+          type: array
+        models:
+          items:
+            type: string
+          type: array
+        service_tiers:
+          items:
+            $ref: '#/components/schemas/ServiceTier-2'
+          type: array
+        observability_tags:
+          items:
+            type: string
+          type: array
+      type: object
+      required:
+      - project_ids
+      - models
+      - service_tiers
+      - observability_tags
+    AlertRuleNotifications:
+      properties:
+        webhook:
+          $ref: '#/components/schemas/Webhook'
+        email:
+          $ref: '#/components/schemas/Email'
+      type: object
+      required:
+      - webhook
+      - email
+    Webhook:
+      properties:
+        enabled:
+          type: boolean
+      type: object
+      required:
+      - enabled
+    Email:
+      properties:
+        enabled:
+          type: boolean
+        org_owners:
+          type: boolean
+        project_owners:
+          type: boolean
+        addresses:
+          items:
+            type: string
+          type: array
+      type: object
+      required:
+      - enabled
+      - org_owners
+      - project_owners
+      - addresses
+    RuleType:
+      type: string
+      enum:
+      - error_rate
+      - prompt_cache_hit_rate
+      - rate_limit_utilization
+      - service_tier_fallback_rate
+    HealthAlertRulePageResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - page
+          default: page
+          x-stainless-const: true
+        data:
+          items:
+            $ref: '#/components/schemas/HealthAlertRuleResource'
+          type: array
+        has_more:
+          type: boolean
+        next:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - object
+      - data
+      - has_more
+      - next
+    UpdateHealthAlertRuleBody:
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+        enabled:
+          type: boolean
+        condition:
+          discriminator:
+            propertyName: type
+          description: Update settings for the current condition type. To change the type, create a new alert rule.
+          anyOf:
+          - $ref: '#/components/schemas/ErrorRateConditionParams'
+          - $ref: '#/components/schemas/PromptCacheHitRateConditionParams'
+          - $ref: '#/components/schemas/RateLimitUtilizationConditionParams'
+          - $ref: '#/components/schemas/ServiceTierFallbackConditionParams'
+        filters:
+          $ref: '#/components/schemas/AlertRuleFiltersParams'
+        notifications:
+          $ref: '#/components/schemas/UpdateAlertRuleNotificationsParams'
+          description: Partially update notification settings. Omitted channels and fields retain their current values. An empty object resets both channels to disabled.
+      type: object
+      required:
+      - expected_version
+    UpdateAlertRuleNotificationsParams:
+      properties:
+        webhook:
+          $ref: '#/components/schemas/UpdateWebhookParams'
+        email:
+          $ref: '#/components/schemas/UpdateEmailParams'
+      type: object
+      required: []
+      description: Partially update notification settings. Omitted channels and fields retain their current values. An empty object resets both channels to disabled.
+    UpdateWebhookParams:
+      properties:
+        enabled:
+          type: boolean
+      type: object
+      required: []
+    UpdateEmailParams:
+      properties:
+        enabled:
+          type: boolean
+        org_owners:
+          type: boolean
+        project_owners:
+          type: boolean
+        addresses:
+          items:
+            type: string
+            maxLength: 320
+            minLength: 3
+          type: array
+          maxItems: 20
+      type: object
+      required: []
+    DeletedHealthAlertRuleResource:
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - health.alert_rule.deleted
+          default: health.alert_rule.deleted
+          x-stainless-const: true
+        deleted:
+          type: boolean
+      type: object
+      required:
+      - id
+      - object
+      - deleted
+    WebhookHealthAlertResolved:
+      type: object
+      title: health.alert.resolved
+      description: |
+        Sent when a health alert is resolved. Retrieve the notification using `data.id` and an organization Admin API key.
+      required:
+      - created_at
+      - id
+      - data
+      - object
+      - type
+      properties:
+        created_at:
+          type: integer
+          format: unixtime
+          description: |
+            The Unix timestamp (in seconds) of when the event was created.
+        id:
+          type: string
+          description: |
+            The unique ID of the event.
+        data:
+          type: object
+          description: |
+            Event data payload.
+          required:
+          - id
+          properties:
+            id:
+              type: string
+              description: |
+                The ID of the immutable health alert notification.
+        object:
+          type: string
+          description: |
+            The object of the event. Always `event`.
+          const: event
+        type:
+          type: string
+          description: |
+            The type of the event. Always `health.alert.resolved`.
+          const: health.alert.resolved
+      x-oaiMeta:
+        name: health.alert.resolved
+        group: webhook-events
+        example: |
+          {
+            "id": "evt_abc123",
+            "object": "event",
+            "type": "health.alert.resolved",
+            "created_at": 1719168000,
+            "data": {
+              "id": "alertnotif_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+    WebhookHealthAlertTriggered:
+      type: object
+      title: health.alert.triggered
+      description: |
+        Sent when a health alert is triggered. Retrieve the notification using `data.id` and an organization Admin API key.
+      required:
+      - created_at
+      - id
+      - data
+      - object
+      - type
+      properties:
+        created_at:
+          type: integer
+          format: unixtime
+          description: |
+            The Unix timestamp (in seconds) of when the event was created.
+        id:
+          type: string
+          description: |
+            The unique ID of the event.
+        data:
+          type: object
+          description: |
+            Event data payload.
+          required:
+          - id
+          properties:
+            id:
+              type: string
+              description: |
+                The ID of the immutable health alert notification.
+        object:
+          type: string
+          description: |
+            The object of the event. Always `event`.
+          const: event
+        type:
+          type: string
+          description: |
+            The type of the event. Always `health.alert.triggered`.
+          const: health.alert.triggered
+      x-oaiMeta:
+        name: health.alert.triggered
+        group: webhook-events
+        example: |
+          {
+            "id": "evt_abc123",
+            "object": "event",
+            "type": "health.alert.triggered",
+            "created_at": 1719168000,
+            "data": {
+              "id": "alertnotif_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
     DecisionPromptCacheBreakpoint:
       type: object
       properties:

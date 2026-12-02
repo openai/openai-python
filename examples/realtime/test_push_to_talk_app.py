@@ -13,7 +13,6 @@ import pytest
 
 np = pytest.importorskip("numpy")
 pytest.importorskip("textual")
-pytest.importorskip("pydub")
 
 
 @pytest.fixture()
@@ -82,10 +81,7 @@ def app_module(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(device, "InputStream", InputStream, raising=False)
     monkeypatch.setattr(device, "OutputStream", OutputStream, raising=False)
     monkeypatch.setattr(device, "query_devices", query_devices, raising=False)
-    pyaudio = ModuleType("pyaudio")
-    monkeypatch.setattr(pyaudio, "paInt16", 8, raising=False)
     monkeypatch.setitem(sys.modules, "sounddevice", device)
-    monkeypatch.setitem(sys.modules, "pyaudio", pyaudio)
     monkeypatch.setattr(sys, "path", [str(Path(__file__).parent), *sys.path])
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     # Offline tests never need the user's configured proxy.

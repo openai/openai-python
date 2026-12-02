@@ -575,7 +575,7 @@ def test_sync_manager_transfers_per_registration_flags(
 ) -> None:
     socket = MagicMock()
     socket.recv.side_effect = [ERROR, ERROR, closed(1000)]
-    monkeypatch.setattr("websockets.sync.client.connect", MagicMock(return_value=socket))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", MagicMock(return_value=socket))
     with OpenAI(
         api_key="fake-key",
         websocket_base_url="wss://origin.test",

@@ -16,7 +16,7 @@ timeouts continue to work:
 from openai import OpenAI
 
 client = OpenAI(timeout=30.0)
-response = client.responses.create(model="gpt-5.5", input="Hello")
+response = client.responses.create(model="gpt-6.2-sol", input="Hello")
 ```
 
 No HTTPX2 extra or separate installation is required:

@@ -31,7 +31,7 @@ async def test_connect_keeps_prepared_policy_and_explicit_kwargs(
     client: OpenAI, async_client: AsyncOpenAI, monkeypatch: pytest.MonkeyPatch, is_async: bool, key: str | None
 ) -> None:
     connector = AsyncMock() if is_async else Mock()
-    path = "openai.lib._websocket._WebSocketConnect" if is_async else "websockets.sync.client.connect"
+    path = "openai.lib._websocket._WebSocketConnect" if is_async else "openai.lib._websocket._connect_sync"
     monkeypatch.setattr(path, connector)
 
     def prepare(options: Any) -> Any:

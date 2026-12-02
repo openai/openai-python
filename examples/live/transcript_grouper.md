@@ -92,7 +92,7 @@ API calls, using an API key, or playing audio.
 With `OPENAI_API_KEY` set, run `python examples/live/audio_transcript.py speech.wav`
 to send a 24 kHz, 16-bit mono PCM recording through the primary WebSocket. It
 waits for `session.started`, paces audio in real time, and prints grouped user and
-assistant transcripts. `--model` or `OPENAI_LIVE_MODEL` selects a different model.
+assistant transcripts. The example uses GPT-Live-1.1; `--model` can select another model.
 
 For browser audio, your backend can exchange the SDP with `client.live.create`
 and attach `client.live.sideband.connect(session_id=result.session.id)` before

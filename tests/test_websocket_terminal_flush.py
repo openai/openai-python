@@ -44,7 +44,7 @@ def test_reader_closes_while_public_backlog_write_blocks(
         raise terminal
 
     transport = Mock(send=Mock(side_effect=send), recv=Mock(side_effect=recv), close=ws.close)
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(return_value=transport))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(return_value=transport))
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(**options(client, name))
         for label in "ABC":
@@ -100,7 +100,7 @@ def test_terminal_drain_wins_when_new_send_waits_for_queue_admission(monkeypatch
 
     monkeypatch.setattr(SendQueue, "enqueue", paused_enqueue)
     transport = Mock(send=Mock(side_effect=send), recv=Mock(side_effect=recv), close=ws.close)
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(return_value=transport))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(return_value=transport))
     with OpenAI(api_key="synthetic-only") as client:
         manager = client.live.connect()
         for label in "ABC":
@@ -206,7 +206,7 @@ def test_close_with_recoverable_code_during_public_recovery_flush(name: str, mon
             return replacement
         return original
 
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(side_effect=dial))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(side_effect=dial))
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(
             **options(client, name), on_reconnecting=reconnect, max_retries=3, initial_delay=0
@@ -289,7 +289,7 @@ def test_recovery_waits_for_older_public_flush_owner(monkeypatch: pytest.MonkeyP
         opened.set()
         return replacement
 
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(side_effect=dial))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(side_effect=dial))
     with OpenAI(api_key="synthetic-only") as client:
         manager = client.live.connect(on_reconnecting=lambda _e: None, initial_delay=0)
         for label in "ABC":
@@ -398,7 +398,7 @@ def test_ordinary_flush_hands_recovery_frames_to_reader(
         assert release_handshake.wait(5)
         return replacement
 
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(side_effect=dial))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(side_effect=dial))
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(
             **options(client, name), on_reconnecting=lambda _e: None, initial_delay=0, max_retries=1
@@ -555,7 +555,7 @@ def test_recovery_takes_frame_from_ordinary_flusher_with_stale_socket(
         first_ident = threading.get_ident()
         connection.send_raw(b"C")
 
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(side_effect=dial))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(side_effect=dial))
     monkeypatch.setattr(SendQueue, "flush_sync", delayed_flush)
     monkeypatch.setattr(SendQueue, "_begin_flush", observed_begin)
     with OpenAI(api_key="synthetic-only") as client:
@@ -625,7 +625,7 @@ def test_successful_frame_hands_unattempted_batch_tail_to_reader(
         opened.set()
         return replacement
 
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(side_effect=dial))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(side_effect=dial))
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(
             **options(client, name), on_reconnecting=lambda _e: None, initial_delay=0
@@ -728,7 +728,7 @@ def test_reentrant_sync_sender_does_not_wait_for_itself(monkeypatch: pytest.Monk
             connection.send_raw(b"E")
 
     monkeypatch.setattr(
-        "websockets.sync.client.connect", Mock(return_value=Mock(send=Mock(side_effect=send), close=ws.close))
+        "openai.lib._websocket._connect_sync", Mock(return_value=Mock(send=Mock(side_effect=send), close=ws.close))
     )
     with OpenAI(api_key="synthetic-only") as client:
         manager = client.live.connect()
@@ -791,7 +791,7 @@ def test_waiting_ordinary_sender_reports_terminal_unsent_frame(
 
     monkeypatch.setattr(SendQueue, "enqueue", enqueue)
     monkeypatch.setattr(
-        "websockets.sync.client.connect",
+        "openai.lib._websocket._connect_sync",
         Mock(return_value=Mock(send=Mock(side_effect=send), recv=Mock(side_effect=recv), close=ws.close)),
     )
     with OpenAI(api_key="synthetic-only") as client:
@@ -936,7 +936,7 @@ def test_reader_owns_senders_deferred_during_recovery_takeover(name: str, monkey
         raise OSError("replacement setup failed")
 
     monkeypatch.setattr(SendQueue, "enqueue", enqueue)
-    monkeypatch.setattr("websockets.sync.client.connect", Mock(side_effect=dial))
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", Mock(side_effect=dial))
     with OpenAI(api_key="synthetic-only") as client:
         manager = resource(client, name).connect(
             **options(client, name), on_reconnecting=lambda _: None, max_retries=1, initial_delay=0
@@ -1083,7 +1083,7 @@ def test_closing_after_prepare_retains_unattempted_manager_and_waiting_frames(mo
     monkeypatch.setattr(SendQueue, "enqueue", enqueue)
     terminal = close_error(1000)
     monkeypatch.setattr(
-        "websockets.sync.client.connect",
+        "openai.lib._websocket._connect_sync",
         Mock(
             return_value=Mock(
                 send=Mock(side_effect=ws.send),

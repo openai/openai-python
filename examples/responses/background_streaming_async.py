@@ -19,16 +19,18 @@ class MathResponse(BaseModel):
 
 async def main() -> None:
     client = AsyncOpenAI()
-    id = None
+    response_id = None
+    last_sequence = -1
     async with client.responses.stream(
         input="solve 8x + 31 = 2",
-        model="gpt-4o-2024-08-06",
+        model="gpt-6.2-sol",
         text_format=MathResponse,
         background=True,
     ) as stream:
         async for event in stream:
+            last_sequence = event.sequence_number
             if event.type == "response.created":
-                id = event.response.id
+                response_id = event.response.id
             if "output_text" in event.type:
                 rich.print(event)
             if event.sequence_number == 10:
@@ -36,17 +38,17 @@ async def main() -> None:
 
     print("Interrupted. Continuing...")
 
-    assert id is not None
+    assert response_id is not None
     async with client.responses.stream(
-        response_id=id,
-        starting_after=10,
+        response_id=response_id,
+        starting_after=last_sequence,
         text_format=MathResponse,
     ) as stream:
         async for event in stream:
             if "output_text" in event.type:
                 rich.print(event)
 
-        rich.print(stream.get_final_response())
+        rich.print(await stream.get_final_response())
 
 
 if __name__ == "__main__":

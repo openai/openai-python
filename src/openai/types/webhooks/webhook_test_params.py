@@ -10,6 +10,8 @@ __all__ = ["WebhookTestParams"]
 class WebhookTestParams(TypedDict, total=False):
     event_type: Required[
         Literal[
+            "health.alert.triggered",
+            "health.alert.resolved",
             "batch.completed",
             "batch.failed",
             "batch.expired",

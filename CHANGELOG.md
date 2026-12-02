@@ -1,5 +1,32 @@
 # Changelog
 
+## [3.62.2](https://github.com/openai/openai-python/compare/v3.62.1...v3.62.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** support websockets 17 in the realtime extra ([#4359](https://github.com/openai/openai-python/issues/4359)) ([358c61e](https://github.com/openai/openai-python/commit/358c61e59107a7ce7c304c12c8e7ec28a84c65e0))
+
+## [3.62.1](https://github.com/openai/openai-python/compare/v3.62.0...v3.62.1) (2026-12-02)
+
+
+### Chores
+
+* upgrade ty to 1.0.0 ([#4356](https://github.com/openai/openai-python/issues/4356)) ([7e007e7](https://github.com/openai/openai-python/commit/7e007e76464183632788b6a9af840646a66249ea))
+
+## [3.62.0](https://github.com/openai/openai-python/compare/v3.61.0...v3.62.0) (2026-12-01)
+
+
+### Features
+
+* **api:** add health alert rules and notification retrieval ([#4355](https://github.com/openai/openai-python/issues/4355)) ([e5718c0](https://github.com/openai/openai-python/commit/e5718c0b5c68ec078d72e644eeec99dc9a3710d1))
+* **examples:** improve standalone examples and add live checks ([#4354](https://github.com/openai/openai-python/issues/4354)) ([8af22db](https://github.com/openai/openai-python/commit/8af22db479754ef6ce383dc2252d399a767f7c01))
+
+
+### Documentation
+
+* use GPT-6.2 Sol in SDK examples ([#4352](https://github.com/openai/openai-python/issues/4352)) ([ca8a591](https://github.com/openai/openai-python/commit/ca8a5912e786a8b191091ed58ef7538cc1eadf24))
+
 ## [3.61.0](https://github.com/openai/openai-python/compare/v3.60.0...v3.61.0) (2026-11-30)
 
 

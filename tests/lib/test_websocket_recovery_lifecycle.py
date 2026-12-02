@@ -238,7 +238,7 @@ def test_sync_recovery_keeps_close_authoritative(
         assert release.wait(10)
         return replacement
 
-    monkeypatch.setattr("websockets.sync.client.connect", connect)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
     with OpenAI(api_key="fake-key") as client:
         with manager(client, product) as connection:
             result: list[Any] = []
@@ -303,7 +303,7 @@ def test_interrupted_sync_recovery_rejects_sends_until_retried(
         if callbacks == 1 and interrupt_from == "callback":
             raise failure
 
-    monkeypatch.setattr("websockets.sync.client.connect", connect)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
     with OpenAI(api_key="fake-key") as client:
         with manager(client, product, reconnecting) as connection:
             with pytest.raises(error_type) as caught:
@@ -332,7 +332,7 @@ def test_ordinary_sync_reconnecting_error_preserves_original_close(
     def connect(*_args: Any, **_kwargs: Any) -> Socket:
         return original
 
-    monkeypatch.setattr("websockets.sync.client.connect", connect)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
 
     def reconnecting(_event: Any) -> None:
         raise ValueError("synthetic callback error")

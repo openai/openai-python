@@ -1,14 +1,16 @@
+import os
+
 from openai import OpenAI
 from openai.providers import bedrock
 
 client = OpenAI(
     provider=bedrock(
-        region="us-west-2",
+        region=os.environ.get("AWS_REGION", "us-west-2"),
     )
 )
 
 response = client.responses.create(
-    model="openai.gpt-5.4",
+    model=os.environ["BEDROCK_RESPONSES_MODEL"],
     input="Say hello!",
 )
 

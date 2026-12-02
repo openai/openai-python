@@ -58,8 +58,9 @@ class Query(BaseModel):
 client = OpenAI()
 
 with client.responses.stream(
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     input="look up all my orders in november of last year that were fulfilled but not delivered on time",
+    tool_choice={"type": "function", "name": "Query"},
     tools=[
         openai.pydantic_function_tool(Query),
     ],

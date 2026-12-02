@@ -12,6 +12,8 @@ class WebhookCreateParams(TypedDict, total=False):
     event_types: Required[
         List[
             Literal[
+                "health.alert.triggered",
+                "health.alert.resolved",
                 "batch.completed",
                 "batch.failed",
                 "batch.expired",

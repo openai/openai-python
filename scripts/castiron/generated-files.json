@@ -3,11 +3,11 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "6474a963c5d360eb6e63a3e4c4b305a0d2508afcc85a730a552df8666fe658f3"
+      "sha256": "2d8e68c3ebf64a2276fdb0ddf993baf95ccf089a76c27019db8d688479752125"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
-      "sha256": "9053303ae84bf9c6931bee9e7f3064b482e51e0690a4b89bf823ff97fb0f649b"
+      "sha256": "207f22ebd61e22cc83be2e3bc9fe3e01e9930f4f76fff47e2fbb0ac77bfc4977"
     },
     "src/openai/_client.py": {
       "mode": "100644",
@@ -39,7 +39,7 @@
     },
     "src/openai/resources/admin/organization/__init__.py": {
       "mode": "100644",
-      "sha256": "1a10287583a60103a8f5d740b20abd45063f53962ba35c2d537d3f9c52bb28e2"
+      "sha256": "6e0741ba065e7a38feedd6bfdc3bea17726bfb7f3bd0a4202fc6019663ce1979"
     },
     "src/openai/resources/admin/organization/admin_api_keys.py": {
       "mode": "100644",
@@ -81,17 +81,33 @@
       "mode": "100644",
       "sha256": "b6ad0b150bd807ec607c692d03da19dbe53f97b65a7056ec771bb503c3ffe3d6"
     },
+    "src/openai/resources/admin/organization/health/__init__.py": {
+      "mode": "100644",
+      "sha256": "5d11a813a173d119809e03f159e4152400e47e94c932a2f476017e2f81666657"
+    },
+    "src/openai/resources/admin/organization/health/alert_rules.py": {
+      "mode": "100644",
+      "sha256": "b4bc4dfd1120bf00c3a8d23474cb194d1164b6b65b2a6794ba98d6ce59b2ad08"
+    },
+    "src/openai/resources/admin/organization/health/alerts.py": {
+      "mode": "100644",
+      "sha256": "65eb1c68943acf684ef3d02079dbb5fd218594f689197584c8ef6da25440ea05"
+    },
+    "src/openai/resources/admin/organization/health/health.py": {
+      "mode": "100644",
+      "sha256": "12f487bf8c0d2dbcf6a8b1ad1ead8698bcc2381edfbe050e1370d72416238ce0"
+    },
     "src/openai/resources/admin/organization/invites.py": {
       "mode": "100644",
       "sha256": "9494f390bc758f7d315638e7cb39db26ab29a1791dcadb6b8948622a42cacdbb"
     },
     "src/openai/resources/admin/organization/organization.py": {
       "mode": "100644",
-      "sha256": "ba59dec5d2fd4fa2ea1ac8645001cf4c452ec8740fd183f9e6458f719eb6b016"
+      "sha256": "491d01b3372319050195a45282d1ff08465a16e2b9a49a8dcc42b2e9820964c7"
     },
     "src/openai/resources/admin/organization/projects/__init__.py": {
       "mode": "100644",
-      "sha256": "fd84e246032b2c249f946c3dd37f96d8ba81dbf021567483b4dfff845aa416c6"
+      "sha256": "17fb21b233df4d1f5dd803d2e6c392c5bac87216b98fbdbb0eae1192abd57087"
     },
     "src/openai/resources/admin/organization/projects/api_keys.py": {
       "mode": "100644",
@@ -117,6 +133,22 @@
       "mode": "100644",
       "sha256": "e766e2590c420e380586843977fae83304f311169d9fca23466be858cbeaa569"
     },
+    "src/openai/resources/admin/organization/projects/health/__init__.py": {
+      "mode": "100644",
+      "sha256": "5d11a813a173d119809e03f159e4152400e47e94c932a2f476017e2f81666657"
+    },
+    "src/openai/resources/admin/organization/projects/health/alert_rules.py": {
+      "mode": "100644",
+      "sha256": "50e0c14d2f21a2aec6237ba99541f225199eaefe0f211234d33a6c9d3099de1d"
+    },
+    "src/openai/resources/admin/organization/projects/health/alerts.py": {
+      "mode": "100644",
+      "sha256": "87fd1833749af9830b27baf9b02b9dd0d74dcb51bdbba941b21a2e69b2b6399d"
+    },
+    "src/openai/resources/admin/organization/projects/health/health.py": {
+      "mode": "100644",
+      "sha256": "5888bbc50551587e7d6cf6bc4c8d99ee8ca158e1104659cd95fa8a910a0ff816"
+    },
     "src/openai/resources/admin/organization/projects/hosted_tool_permissions.py": {
       "mode": "100644",
       "sha256": "67b1a684d926329308dd132dfa7664d0b90e1ff77378749be583ee912ae7e64f"
@@ -127,7 +159,7 @@
     },
     "src/openai/resources/admin/organization/projects/projects.py": {
       "mode": "100644",
-      "sha256": "7c8c356c759b0677d56d652203c11ab51b0edb71e7ceb82248d40283b48d854e"
+      "sha256": "71aabd9e30fc4c5a0924ea1f8674b111eef38c17c580645e98061ec221d9cf21"
     },
     "src/openai/resources/admin/organization/projects/rate_limits.py": {
       "mode": "100644",
@@ -575,11 +607,11 @@
     },
     "src/openai/resources/live/forks.py": {
       "mode": "100644",
-      "sha256": "98d79f553211fe2af39af932bcbe8a79f37ff901d25ec9a27d9fc54c7abd7d5b"
+      "sha256": "ee9d9a4a3112a79021c6ee2a2a97f5c1b71a4631b242d8edef8bbba53fc7afa3"
     },
     "src/openai/resources/live/live.py": {
       "mode": "100644",
-      "sha256": "14c10311586a216cc244e162aeaedcce012e88716b2a1c2b3a122af523e509ac"
+      "sha256": "8e38a92216c7ee26e5011602bbd529dfc5326ff7dff1f0df25f1b2d50012cd0d"
     },
     "src/openai/resources/live/sessions.py": {
       "mode": "100644",
@@ -587,7 +619,7 @@
     },
     "src/openai/resources/live/sideband.py": {
       "mode": "100644",
-      "sha256": "aac2c71baf86c2d0f9086d3d033de7d18f4846adfaffcab30d788a11ca52357c"
+      "sha256": "e2060d05133d53366844e8819d4a41f221463dd4770aeddc912e6656ff865afb"
     },
     "src/openai/resources/models.py": {
       "mode": "100644",
@@ -615,7 +647,7 @@
     },
     "src/openai/resources/realtime/realtime.py": {
       "mode": "100644",
-      "sha256": "056b17ed3e8ea92f687280c000f56929ff3b2f36d36eb740e9063960b323332f"
+      "sha256": "1a8ac360e0aa2d884f16aa1c80e2a587f013efe5c63397dab388279da33511dd"
     },
     "src/openai/resources/realtime/translations/__init__.py": {
       "mode": "100644",
@@ -627,7 +659,7 @@
     },
     "src/openai/resources/realtime/translations/translations.py": {
       "mode": "100644",
-      "sha256": "413e20cef0842397fb48e11a0a104d47f4c6d2e1211825288bc2e065c7c30485"
+      "sha256": "32e7fa83d169ee3a66773b541bbff4bb9e1c623087c7908afde3e40c5b4011a8"
     },
     "src/openai/resources/responses/__init__.py": {
       "mode": "100644",
@@ -727,7 +759,7 @@
     },
     "src/openai/resources/webhooks/api.md": {
       "mode": "100644",
-      "sha256": "28439bfcdeaf9b2f33a184d0cc4c088d9e917dba515826523544942aef2c9b3b"
+      "sha256": "6c53dd7016af002824101c895ca8fe273396cd4bc30d20a6ccfdbeda9e213066"
     },
     "src/openai/resources/webhooks/event_types.py": {
       "mode": "100644",
@@ -735,7 +767,7 @@
     },
     "src/openai/resources/webhooks/webhooks.py": {
       "mode": "100644",
-      "sha256": "f730653c5937f4c723f5519c7e86823fcba0ee088c270ecbd8e02fd10e49c654"
+      "sha256": "1935ef3fa07a55e29ee0f83f38ca75eeda00dc85b9ff3391b0a026f7f627e233"
     },
     "src/openai/types/__init__.py": {
       "mode": "100644",
@@ -949,6 +981,38 @@
       "mode": "100644",
       "sha256": "c037bd05c197c53a2d9f3becb23d3b3d8612ad69346e80669cb5093905d9c76c"
     },
+    "src/openai/types/admin/organization/health/__init__.py": {
+      "mode": "100644",
+      "sha256": "5f6fa86724137b0b1dc26322e9b0c442829f58a7269753af98c45ba2a91bd2de"
+    },
+    "src/openai/types/admin/organization/health/alert_rule_create_params.py": {
+      "mode": "100644",
+      "sha256": "2ceff6c99354a1addbe1d193c96e282279a7954218a18de01f9082d4cc0ff938"
+    },
+    "src/openai/types/admin/organization/health/alert_rule_delete_params.py": {
+      "mode": "100644",
+      "sha256": "681220f5d0697354f480fc3b03e2be2f2e9a08d5a4e7661f610d8777b6c6d8a3"
+    },
+    "src/openai/types/admin/organization/health/alert_rule_list_params.py": {
+      "mode": "100644",
+      "sha256": "f164521fe8c21adc919faaa81297cbe6041b8cf55681aa53fd494b4c2ccdf854"
+    },
+    "src/openai/types/admin/organization/health/alert_rule_update_params.py": {
+      "mode": "100644",
+      "sha256": "a1285b7faabfb9a5b73dc3b7420dd16d1200994e4402d930e81c7b100497c49d"
+    },
+    "src/openai/types/admin/organization/health/deleted_health_alert_rule.py": {
+      "mode": "100644",
+      "sha256": "7d5de66ec552066031f9424553360cd086c6dde9dd88cef3041b2ef6e33215e5"
+    },
+    "src/openai/types/admin/organization/health/health_alert.py": {
+      "mode": "100644",
+      "sha256": "e4293e3e7d08e9b42082ef76e1b0ce39a49e84f0f56bb8a4ac71350f41ba5c3b"
+    },
+    "src/openai/types/admin/organization/health/health_alert_rule.py": {
+      "mode": "100644",
+      "sha256": "ddb1041fcb5957736bbeffaf65534e5510abdb3d0170a1ac6941df9b92e0f413"
+    },
     "src/openai/types/admin/organization/invite.py": {
       "mode": "100644",
       "sha256": "7c55cb08c74e93a0566c6d28b6b904bae68c1770c7e043b8dbe6a126c846dcbe"
@@ -1100,6 +1164,26 @@
     "src/openai/types/admin/organization/projects/groups/role_retrieve_response.py": {
       "mode": "100644",
       "sha256": "c787f96be74bc9cee0a4266c2ea0653180dadd5a36c9dde044b9cc8dd660c38c"
+    },
+    "src/openai/types/admin/organization/projects/health/__init__.py": {
+      "mode": "100644",
+      "sha256": "8f05d3a252dceca26cced2b8017088304bcf84a8772361e951e883ff3afe030d"
+    },
+    "src/openai/types/admin/organization/projects/health/alert_rule_create_params.py": {
+      "mode": "100644",
+      "sha256": "50118d8d93df1e3719621f0989f97f5095d7ed2a0029c5514c36745b556060ad"
+    },
+    "src/openai/types/admin/organization/projects/health/alert_rule_delete_params.py": {
+      "mode": "100644",
+      "sha256": "662834a7a37904a4e342adf622fdc5d78bc38c302537283fa26ae3a88cb5be6a"
+    },
+    "src/openai/types/admin/organization/projects/health/alert_rule_list_params.py": {
+      "mode": "100644",
+      "sha256": "f164521fe8c21adc919faaa81297cbe6041b8cf55681aa53fd494b4c2ccdf854"
+    },
+    "src/openai/types/admin/organization/projects/health/alert_rule_update_params.py": {
+      "mode": "100644",
+      "sha256": "93bc0467993c386c6128d0a1df92ad017452173ea715efe8c758e159d92d3653"
     },
     "src/openai/types/admin/organization/projects/hosted_tool_permission_update_params.py": {
       "mode": "100644",
@@ -5427,7 +5511,7 @@
     },
     "src/openai/types/realtime/realtime_audio_config_input_param.py": {
       "mode": "100644",
-      "sha256": "92fcc9a66e58152dcfac8ff124e1172d9cb7260a95cb38caf373a3ca43d14984"
+      "sha256": "f75f327d0a71e997baeea2dddccf180cbf995fdacc1e02d3d2729d9a379c802f"
     },
     "src/openai/types/realtime/realtime_audio_config_output.py": {
       "mode": "100644",
@@ -5699,7 +5783,7 @@
     },
     "src/openai/types/realtime/realtime_transcription_session_audio_input_param.py": {
       "mode": "100644",
-      "sha256": "589b9fa9dae6585a1f935fd7192cb920a4aadb03f7afe195bc05f2d940bb56e4"
+      "sha256": "f4340ae6011e9a7403214e240cb89278ff11b7723a40e83d8f2716a5327d2861"
     },
     "src/openai/types/realtime/realtime_transcription_session_audio_input_turn_detection.py": {
       "mode": "100644",
@@ -7339,7 +7423,7 @@
     },
     "src/openai/types/webhooks/__init__.py": {
       "mode": "100644",
-      "sha256": "56158d2987a58b2253ab1197eb7f26bd92d0c1449392b966707a5d0eae1c5b2a"
+      "sha256": "0049f7612fd3089b1698483b6a22d854dda5e02fe0b0ba302e76be3b2f165ec4"
     },
     "src/openai/types/webhooks/agent_environment_expired_webhook_event.py": {
       "mode": "100644",
@@ -7421,6 +7505,14 @@
       "mode": "100644",
       "sha256": "89737dc2f5dc55c304b5d7e41a3fb191d8a65d7e0d96342fbe61f0ef1617e3ca"
     },
+    "src/openai/types/webhooks/health_alert_resolved_webhook_event.py": {
+      "mode": "100644",
+      "sha256": "35acc513383c4bfe800c86d7074f302cc3499181a934cb8d6fd997b700e25819"
+    },
+    "src/openai/types/webhooks/health_alert_triggered_webhook_event.py": {
+      "mode": "100644",
+      "sha256": "047c2e3c5ed63c48a09a4670cd596c584e1d907aef5eaac6c1fb0acb14205f68"
+    },
     "src/openai/types/webhooks/live_call_incoming_webhook_event.py": {
       "mode": "100644",
       "sha256": "98c0194038495649ea8f61edad0fffe95e1ce9b100ce6303b96a2ca37e7fab98"
@@ -7471,11 +7563,11 @@
     },
     "src/openai/types/webhooks/unwrap_webhook_event.py": {
       "mode": "100644",
-      "sha256": "4fb92b2c9df327486a7e2c496dd2f5663a3e5097ea6e9c05cb4757841153bb3c"
+      "sha256": "1b82972405a54dd62dc01c387f33e2904ff1e83157298deb24e58fdb6698b30e"
     },
     "src/openai/types/webhooks/webhook_create_params.py": {
       "mode": "100644",
-      "sha256": "3c3672d0a6b1e611676c46179a93c2369120babaa2cd269e4d3aaa3d2bd26372"
+      "sha256": "20559814dc21f30155e30cc8a2a4ae20942d48d19a41f2483926d91b892e4707"
     },
     "src/openai/types/webhooks/webhook_endpoint.py": {
       "mode": "100644",
@@ -7507,11 +7599,11 @@
     },
     "src/openai/types/webhooks/webhook_test_params.py": {
       "mode": "100644",
-      "sha256": "76f3f24438edf9173f2ae024dd374339a8faee66a88d64d6873188d59c5bc610"
+      "sha256": "ba7a37368b1d678302ece02713cc0634fa66ffaa21199b3f1685154c61cab7b7"
     },
     "src/openai/types/webhooks/webhook_update_params.py": {
       "mode": "100644",
-      "sha256": "c1018806145f7e45ef18dd3e759f248b177c99ce738c71b468fd989ec40732eb"
+      "sha256": "19937e63948129082e1727469b999913b8f10b52b6f314ce02fb4c1004d8ad15"
     },
     "tests/api_resources/__init__.py": {
       "mode": "100644",
@@ -7541,6 +7633,18 @@
       "mode": "100644",
       "sha256": "e4e36dad08bed9ce4b09f8245327ceef0cb39096229d579c289fd4c1c6be1306"
     },
+    "tests/api_resources/admin/organization/health/__init__.py": {
+      "mode": "100644",
+      "sha256": "0ee742b76cb44e9e0eb921dca08a89091274455a50e995ba2769688f10a097de"
+    },
+    "tests/api_resources/admin/organization/health/test_alert_rules.py": {
+      "mode": "100644",
+      "sha256": "5c764db5f29a91a520e213b98d703458c0876644b69962d54fca214ec68727e7"
+    },
+    "tests/api_resources/admin/organization/health/test_alerts.py": {
+      "mode": "100644",
+      "sha256": "c7bc74b22e3e2ac309dbd63134617064cada2862e3aed67fc61017b847a7e43d"
+    },
     "tests/api_resources/admin/organization/projects/__init__.py": {
       "mode": "100644",
       "sha256": "0ee742b76cb44e9e0eb921dca08a89091274455a50e995ba2769688f10a097de"
@@ -7552,6 +7656,18 @@
     "tests/api_resources/admin/organization/projects/groups/test_roles.py": {
       "mode": "100644",
       "sha256": "38e0ea820c77dc097daac43440d5043160557ac462751654753a78c7776cc6e1"
+    },
+    "tests/api_resources/admin/organization/projects/health/__init__.py": {
+      "mode": "100644",
+      "sha256": "0ee742b76cb44e9e0eb921dca08a89091274455a50e995ba2769688f10a097de"
+    },
+    "tests/api_resources/admin/organization/projects/health/test_alert_rules.py": {
+      "mode": "100644",
+      "sha256": "f8166f07d68cc06d98d8e2701bca88ffef4dede0359ece9687ca4d0a97c2a206"
+    },
+    "tests/api_resources/admin/organization/projects/health/test_alerts.py": {
+      "mode": "100644",
+      "sha256": "87d4b714d52d55aacd2b0d2bec30a487fb430b68f65e92c14f47b36b1e2720ae"
     },
     "tests/api_resources/admin/organization/projects/service_accounts/__init__.py": {
       "mode": "100644",
@@ -8139,7 +8255,7 @@
     },
     "tests/api_resources/test_webhooks.py": {
       "mode": "100644",
-      "sha256": "9fed66898df8ba7566516742a25d2a4bbba3706f1c396c43345636cd8cfa5999"
+      "sha256": "aa83098fe5c75d869a5627ec19673cabc768c077a1f3f3d6ef7d3280cc03378e"
     },
     "tests/api_resources/uploads/__init__.py": {
       "mode": "100644",

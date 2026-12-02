@@ -55,7 +55,7 @@ def test_manager_keeps_queue_limit_during_reconnect(monkeypatch: pytest.MonkeyPa
     wire_event = json.dumps(event)
     opened, replacement = MagicMock(), MagicMock()
     connect = MagicMock(return_value=opened)
-    monkeypatch.setattr("websockets.sync.client.connect", connect)
+    monkeypatch.setattr("openai.lib._websocket._connect_sync", connect)
     with OpenAI(
         api_key="fake-key",
         websocket_base_url="wss://origin.test",

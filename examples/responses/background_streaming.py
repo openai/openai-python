@@ -18,16 +18,18 @@ class MathResponse(BaseModel):
 
 
 client = OpenAI()
-id = None
+response_id = None
+last_sequence = -1
 with client.responses.stream(
     input="solve 8x + 31 = 2",
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     text_format=MathResponse,
     background=True,
 ) as stream:
     for event in stream:
+        last_sequence = event.sequence_number
         if event.type == "response.created":
-            id = event.response.id
+            response_id = event.response.id
         if "output_text" in event.type:
             rich.print(event)
         if event.sequence_number == 10:
@@ -35,10 +37,10 @@ with client.responses.stream(
 
 print("Interrupted. Continuing...")
 
-assert id is not None
+assert response_id is not None
 with client.responses.stream(
-    response_id=id,
-    starting_after=10,
+    response_id=response_id,
+    starting_after=last_sequence,
     text_format=MathResponse,
 ) as stream:
     for event in stream:

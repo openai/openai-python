@@ -58,7 +58,8 @@ class Query(BaseModel):
 client = OpenAI()
 
 completion = client.chat.completions.parse(
-    model="gpt-4o-2024-08-06",
+    model="gpt-6-luna",
+    reasoning_effort="none",
     messages=[
         {
             "role": "system",
@@ -69,6 +70,7 @@ completion = client.chat.completions.parse(
             "content": "look up all my orders in november of last year that were fulfilled but not delivered on time",
         },
     ],
+    tool_choice={"type": "function", "function": {"name": "Query"}},
     tools=[
         openai.pydantic_function_tool(Query),
     ],

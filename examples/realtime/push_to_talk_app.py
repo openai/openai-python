@@ -1,31 +1,18 @@
 #!/usr/bin/env -S uv run
-
-# Sample TUI app with a push to talk interface to the Realtime API #
-# If you have `uv` installed and the `OPENAI_API_KEY`              #
-# environment variable set, you can run this example with just     #
-
-# `./examples/realtime/push_to_talk_app.py`                        #
-
-# On Mac, you'll also need `brew install portaudio ffmpeg`           #
-
-
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
 #     "textual",
 #     "numpy",
-#     "pyaudio",
-#     "pydub",
 #     "sounddevice",
-#     "openai[realtime]",
+#     "openai[realtime]>=3.36.1",
 # ]
 #
 # [tool.uv]
 # exclude-newer = "P8D"
-#
-# [tool.uv.sources]
-# openai = { path = "../../", editable = true }
 # ///
+"""Microphone/speaker TUI. See README.md for installation and controls."""
+
 from __future__ import annotations
 
 import base64
@@ -178,7 +165,7 @@ class RealtimeApp(App[None]):
         self.exit(return_code=1, message="The Realtime connection closed.")
 
     async def _receive_realtime_events(self) -> None:
-        async with self.client.realtime.connect(model="gpt-realtime") as conn:
+        async with self.client.realtime.connect(model="gpt-realtime-2.1") as conn:
             self.connection = conn
             self.connected.set()
 
@@ -189,7 +176,7 @@ class RealtimeApp(App[None]):
                     "audio": {
                         "input": {"turn_detection": {"type": "server_vad"}},
                     },
-                    "model": "gpt-realtime",
+                    "model": "gpt-realtime-2.1",
                     "type": "realtime",
                 }
             )

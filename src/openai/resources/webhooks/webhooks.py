@@ -72,6 +72,8 @@ class Webhooks(SyncAPIResource):
         *,
         event_types: List[
             Literal[
+                "health.alert.triggered",
+                "health.alert.resolved",
                 "batch.completed",
                 "batch.failed",
                 "batch.expired",
@@ -193,6 +195,8 @@ class Webhooks(SyncAPIResource):
         *,
         event_types: List[
             Literal[
+                "health.alert.triggered",
+                "health.alert.resolved",
                 "batch.completed",
                 "batch.failed",
                 "batch.expired",
@@ -415,6 +419,8 @@ class Webhooks(SyncAPIResource):
         webhook_endpoint_id: str,
         *,
         event_type: Literal[
+            "health.alert.triggered",
+            "health.alert.resolved",
             "batch.completed",
             "batch.failed",
             "batch.expired",
@@ -562,6 +568,8 @@ class AsyncWebhooks(AsyncAPIResource):
         *,
         event_types: List[
             Literal[
+                "health.alert.triggered",
+                "health.alert.resolved",
                 "batch.completed",
                 "batch.failed",
                 "batch.expired",
@@ -683,6 +691,8 @@ class AsyncWebhooks(AsyncAPIResource):
         *,
         event_types: List[
             Literal[
+                "health.alert.triggered",
+                "health.alert.resolved",
                 "batch.completed",
                 "batch.failed",
                 "batch.expired",
@@ -905,6 +915,8 @@ class AsyncWebhooks(AsyncAPIResource):
         webhook_endpoint_id: str,
         *,
         event_type: Literal[
+            "health.alert.triggered",
+            "health.alert.resolved",
             "batch.completed",
             "batch.failed",
             "batch.expired",

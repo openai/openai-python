@@ -58,8 +58,9 @@ class Query(BaseModel):
 client = OpenAI()
 
 response = client.responses.parse(
-    model="gpt-4o-2024-08-06",
+    model="gpt-6.2-sol",
     input="look up all my orders in november of last year that were fulfilled but not delivered on time",
+    tool_choice={"type": "function", "name": "Query"},
     tools=[
         openai.pydantic_function_tool(Query),
     ],
@@ -67,7 +68,6 @@ response = client.responses.parse(
 
 rich.print(response)
 
-function_call = response.output[0]
-assert function_call.type == "function_call"
+function_call = next(output for output in response.output if output.type == "function_call")
 assert isinstance(function_call.parsed_arguments, Query)
 print("table name:", function_call.parsed_arguments.table_name)

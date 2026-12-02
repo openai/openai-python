@@ -541,7 +541,7 @@ class RealtimeConnectionManager:
 
         _validate_beta_realtime_auth(self.__client, self.__extra_headers)
         try:
-            from websockets.sync.client import connect
+            from ....lib._websocket import _connect_sync as connect
         except ImportError as exc:
             raise OpenAIError("You need to install `openai[realtime]` to use this method") from exc
 

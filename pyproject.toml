@@ -1,6 +1,6 @@
 [project]
 name = "openai"
-version = "3.61.0"
+version = "3.62.2"
 description = "The official Python library for the openai API"
 dynamic = ["readme"]
 license = "Apache-2.0"
@@ -45,7 +45,7 @@ aiohttp = [
   "multidict>=6.9.1",
   "yarl>=1.25.1",
 ]
-realtime = ["websockets>=13,<17"]
+realtime = ["websockets>=13,<18"]
 datalib = ["numpy >= 1", "pandas >= 1.2.3"]
 voice_helpers = ["sounddevice>=0.5.1", "numpy>=2.0.2"]
 bedrock = [
@@ -56,7 +56,7 @@ vertex = ["google-auth[requests]>=2.36,<3"]
 
 [dependency-groups]
 dev = [
-    "ty==0.0.107",
+    "ty==1.0.0",
     "pytest>=9.0.3",
     "pytest-asyncio>=1.4.0",
     "Pillow==12.3.0",
@@ -90,6 +90,8 @@ build = [
 # Keep the minimum compatible with Dependabot's uv updater; CI pins its version.
 required-version = ">=0.12.1"
 exclude-newer = "8 days"
+# Explicit ty 1.0 adoption; remove after 2026-12-09 once the eight-day cooldown clears.
+exclude-newer-package = { ty = "2026-12-01T16:47:32Z" }
 default-groups = ["dev", "pydantic-v2"]
 conflicts = [
     [{ group = "pydantic-v1" }, { group = "pydantic-v2" }],

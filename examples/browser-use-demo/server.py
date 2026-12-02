@@ -9,7 +9,7 @@ import asyncio
 import secrets
 import argparse
 import threading
-from typing import Any, cast
+from typing import Any, Literal, cast
 from pathlib import Path
 from contextlib import asynccontextmanager
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -19,14 +19,16 @@ from collections.abc import Mapping, AsyncGenerator
 from typing_extensions import override
 
 import httpx2 as httpx
-from playwright.async_api import Page, Browser, Playwright, BrowserContext, async_playwright
-
-sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "browser"))
 from runner import TASKS, Run, Reply, now, as_json, failure
-from read_only import example_browser_channel
+from playwright.async_api import Page, Browser, Playwright, BrowserContext, async_playwright
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = {name: (ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "fixture.html")}
+
+
+def example_browser_channel() -> Literal["chrome"] | None:
+    # Use "chrome" here to select an installed Chrome instead of bundled Chromium.
+    return None
 
 
 class Fieldwork:
@@ -430,12 +432,9 @@ async def serve(
 
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=int(os.environ.get("DEMO_PORT", 0)))
+    parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
-    models = {
-        name: os.environ.get(f"OPENAI_{name.upper()}_MODEL", os.environ.get("OPENAI_MODEL"))
-        for name in ("responses", "decisions")
-    }
+    models = {"responses": "gpt-6.2-sol", "decisions": "gpt-6.2-sol"}
     api_key = os.environ.get("OPENAI_API_KEY")
     async with serve(args.port, api_key, models) as app:
         print(

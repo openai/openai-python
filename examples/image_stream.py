@@ -11,7 +11,7 @@ client = OpenAI()
 def main() -> None:
     """Example of OpenAI image streaming with partial images."""
     stream = client.images.generate(
-        model="gpt-image-1",
+        model="gpt-image-2.6-flare",
         prompt="A cute baby sea otter",
         n=1,
         size="1024x1024",
@@ -19,6 +19,7 @@ def main() -> None:
         partial_images=3,
     )
 
+    completed = False
     for event in stream:
         if event.type == "image_generation.partial_image":
             print(f"  Partial image {event.partial_image_index + 1}/3 received")
@@ -32,7 +33,8 @@ def main() -> None:
             print(f"   💾 Saved to: {Path(filename).resolve()}")
 
         elif event.type == "image_generation.completed":
-            print(f"\n✅ Final image completed!")
+            completed = True
+            print("\n✅ Final image completed!")
             print(f"   Size: {len(event.b64_json)} characters (base64)")
 
             # Save final image to file
@@ -45,9 +47,9 @@ def main() -> None:
         else:
             print(f"❓ Unknown event: {event}")
 
+    if not completed:
+        raise RuntimeError("Image stream ended before the final image")
+
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as error:
-        print(f"Error generating image: {error}")
+    main()

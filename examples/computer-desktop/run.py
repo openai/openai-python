@@ -26,9 +26,9 @@ def main() -> None:
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--runtime-dir", type=Path, required=True)
     args = parser.parse_args()
-    model = os.environ.get("OPENAI_MODEL")
-    if not args.live or not model or not os.environ.get("OPENAI_API_KEY"):
-        parser.error("Set OPENAI_API_KEY and OPENAI_MODEL and pass --live. Use exercise.py without API calls.")
+    model = "gpt-6.2-sol"
+    if not args.live or not os.environ.get("OPENAI_API_KEY"):
+        parser.error("Set OPENAI_API_KEY and pass --live. Use exercise.py without API calls.")
     if not approve("Use only this disposable browser/editor and the fixed local receipt? Type yes to start: "):
         raise SystemExit("Desktop task declined.")
 
