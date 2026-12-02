@@ -41,7 +41,7 @@ class RealtimeAudioConfigInputParam(TypedDict, total=False):
     format: RealtimeAudioFormatsParam
     """The format of the input audio."""
 
-    noise_reduction: NoiseReduction
+    noise_reduction: Optional[NoiseReduction]
     """
     When you supply a `noise_reduction` object, you must set `type` to `near_field`
     or `far_field`. Set `noise_reduction` to `null` to turn off input audio noise

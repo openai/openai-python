@@ -5511,7 +5511,7 @@
     },
     "src/openai/types/realtime/realtime_audio_config_input_param.py": {
       "mode": "100644",
-      "sha256": "92fcc9a66e58152dcfac8ff124e1172d9cb7260a95cb38caf373a3ca43d14984"
+      "sha256": "f75f327d0a71e997baeea2dddccf180cbf995fdacc1e02d3d2729d9a379c802f"
     },
     "src/openai/types/realtime/realtime_audio_config_output.py": {
       "mode": "100644",
@@ -5783,7 +5783,7 @@
     },
     "src/openai/types/realtime/realtime_transcription_session_audio_input_param.py": {
       "mode": "100644",
-      "sha256": "589b9fa9dae6585a1f935fd7192cb920a4aadb03f7afe195bc05f2d940bb56e4"
+      "sha256": "f4340ae6011e9a7403214e240cb89278ff11b7723a40e83d8f2716a5327d2861"
     },
     "src/openai/types/realtime/realtime_transcription_session_audio_input_turn_detection.py": {
       "mode": "100644",
