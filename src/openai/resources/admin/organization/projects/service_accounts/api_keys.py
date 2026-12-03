@@ -47,6 +47,7 @@ class APIKeys(SyncAPIResource):
         expires_in_seconds: Optional[int] | Omit = omit,
         name: str | Omit = omit,
         scopes: SequenceNotStr[str] | Omit = omit,
+        spend_limit: Optional[api_key_create_params.SpendLimit] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
         extra_headers: Headers | None = None,
@@ -67,6 +68,8 @@ class APIKeys(SyncAPIResource):
           name: API key name.
 
           scopes: API key scopes.
+
+          spend_limit: The monthly hard spend limit for the new API key.
 
           extra_headers: Send extra headers
 
@@ -91,6 +94,7 @@ class APIKeys(SyncAPIResource):
                     "expires_in_seconds": expires_in_seconds,
                     "name": name,
                     "scopes": scopes,
+                    "spend_limit": spend_limit,
                 },
                 api_key_create_params.APIKeyCreateParams,
             ),
@@ -133,6 +137,7 @@ class AsyncAPIKeys(AsyncAPIResource):
         expires_in_seconds: Optional[int] | Omit = omit,
         name: str | Omit = omit,
         scopes: SequenceNotStr[str] | Omit = omit,
+        spend_limit: Optional[api_key_create_params.SpendLimit] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
         extra_headers: Headers | None = None,
@@ -153,6 +158,8 @@ class AsyncAPIKeys(AsyncAPIResource):
           name: API key name.
 
           scopes: API key scopes.
+
+          spend_limit: The monthly hard spend limit for the new API key.
 
           extra_headers: Send extra headers
 
@@ -177,6 +184,7 @@ class AsyncAPIKeys(AsyncAPIResource):
                     "expires_in_seconds": expires_in_seconds,
                     "name": name,
                     "scopes": scopes,
+                    "spend_limit": spend_limit,
                 },
                 api_key_create_params.APIKeyCreateParams,
             ),

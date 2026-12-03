@@ -8,7 +8,7 @@ __all__ = ["EnvironmentFile"]
 
 
 class EnvironmentFile(BaseModel):
-    """A live file in an execution environment."""
+    """A file accepted for or present in an execution environment."""
 
     environment_id: str
     """The ID of the environment containing this file."""

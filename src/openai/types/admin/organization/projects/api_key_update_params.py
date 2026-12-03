@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing_extensions import Required, TypedDict
+from typing import Optional
+from typing_extensions import Literal, Required, TypedDict
 
 from ....._types import SequenceNotStr
 
-__all__ = ["APIKeyUpdateParams"]
+__all__ = ["APIKeyUpdateParams", "SpendLimit"]
 
 
 class APIKeyUpdateParams(TypedDict, total=False):
@@ -28,3 +29,28 @@ class APIKeyUpdateParams(TypedDict, total=False):
     for read-only access. Scopes do not change the owner's roles or grant
     administrative permissions.
     """
+
+    spend_limit: Optional[SpendLimit]
+    """The monthly hard spend limit for this API key.
+
+    Set to `null` to remove the limit.
+    """
+
+
+class SpendLimit(TypedDict, total=False):
+    """The monthly hard spend limit for this API key.
+
+    Set to `null` to remove the limit.
+    """
+
+    currency: Required[Literal["USD"]]
+    """The currency for the threshold amount. Currently, only `USD` is supported."""
+
+    interval: Required[Literal["month"]]
+    """The time interval for evaluating spend against the threshold.
+
+    Currently, only `month` is supported.
+    """
+
+    threshold_amount: Required[int]
+    """The monthly hard spend limit amount, in USD cents."""

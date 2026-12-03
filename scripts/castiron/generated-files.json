@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "2d8e68c3ebf64a2276fdb0ddf993baf95ccf089a76c27019db8d688479752125"
+      "sha256": "b39761d9a28a009e155bca1d2ffe6f2692f56e297101edbb85c1df52dbc0066b"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -111,7 +111,7 @@
     },
     "src/openai/resources/admin/organization/projects/api_keys.py": {
       "mode": "100644",
-      "sha256": "6b916777096940e6ba31445cd42be1aee77b9e9201d950a58a8c93232fb715be"
+      "sha256": "a7604a47d36f00779ce3490301f28d180c59784febaa162d9468c22446ef8753"
     },
     "src/openai/resources/admin/organization/projects/certificates.py": {
       "mode": "100644",
@@ -175,11 +175,11 @@
     },
     "src/openai/resources/admin/organization/projects/service_accounts/api_keys.py": {
       "mode": "100644",
-      "sha256": "fda5fa88a9030a72cdbad2be9bd67656bf65116ec1e491911128a780c006763b"
+      "sha256": "56d1f9870cb119eb068c3d3f36801ab6b5f3b51a59b1f1b4ed350e9cadaff660"
     },
     "src/openai/resources/admin/organization/projects/service_accounts/service_accounts.py": {
       "mode": "100644",
-      "sha256": "b9e31226b664754a5796e40f10e6c8a914c663107cd8a260aac4908acdae150c"
+      "sha256": "717820ac50143305bef60385ac7a948e90af72116a45488e3429f3b90fa2f800"
     },
     "src/openai/resources/admin/organization/projects/service_tier_settings.py": {
       "mode": "100644",
@@ -287,7 +287,7 @@
     },
     "src/openai/resources/beta/agents/agents.py": {
       "mode": "100644",
-      "sha256": "b84aae02ff113ba2d482cca25983f05c810af5d47c33b27baed46f5a39a32b44"
+      "sha256": "8b75829c492b050a9ef3f714523626d70d2ad363ab1f8d79e0cbaaf3174f1e58"
     },
     "src/openai/resources/beta/agents/automations/__init__.py": {
       "mode": "100644",
@@ -311,7 +311,7 @@
     },
     "src/openai/resources/beta/agents/environments/files.py": {
       "mode": "100644",
-      "sha256": "80794856126bd21246130cd64f3935f5a07b0e2d5fa5ae3a2de1afbf80d8eee0"
+      "sha256": "869a3e5294fb7a2d0cb451494b5581adda4423f8a0b7f68c10be3ced3a53a091"
     },
     "src/openai/resources/beta/agents/environments/templates.py": {
       "mode": "100644",
@@ -779,7 +779,7 @@
     },
     "src/openai/types/admin/organization/__init__.py": {
       "mode": "100644",
-      "sha256": "5b0c4f86a58e2fb7e19a6b7d205faed0865c90bf725ec7bfc55b2ce812d57d08"
+      "sha256": "97265ba357ef2dd607105e2e69ac27fbbf8b61cfaa80fe9c06c9364a74ae6c73"
     },
     "src/openai/types/admin/organization/admin_api_key.py": {
       "mode": "100644",
@@ -1061,6 +1061,10 @@
       "mode": "100644",
       "sha256": "29adb90d658dc38ae8440103cb8c4965e8542ea59ad0f2c27ea9c52dd7cc1649"
     },
+    "src/openai/types/admin/organization/project_api_key_spend_limit.py": {
+      "mode": "100644",
+      "sha256": "6989cb55a7b6d860f19cfb87680665c201c29848988fc300379d7ecae2d7b1e5"
+    },
     "src/openai/types/admin/organization/project_create_params.py": {
       "mode": "100644",
       "sha256": "a85faaee00fdc395e3198662de1ee6cd49551e2ec03d69e869b21897a98807e9"
@@ -1091,7 +1095,7 @@
     },
     "src/openai/types/admin/organization/projects/api_key_update_params.py": {
       "mode": "100644",
-      "sha256": "f5c5226edce73de84c6833a49ad1ec1a39331156c3aca0048fb5ce3855f61ba3"
+      "sha256": "b336587c98af486f109b2c46ed1c11be020d8c019c466d7a2b93de7072565e7f"
     },
     "src/openai/types/admin/organization/projects/certificate_activate_params.py": {
       "mode": "100644",
@@ -1195,7 +1199,7 @@
     },
     "src/openai/types/admin/organization/projects/project_api_key.py": {
       "mode": "100644",
-      "sha256": "8cc78d295829f51ac6f3b8ef123618618311393ff0fd61fb18948dc820d34e8c"
+      "sha256": "1c69e69513f420f3ee516c991135e3d3934c235c5b90a09c8b3b72672743a7c8"
     },
     "src/openai/types/admin/organization/projects/project_data_retention.py": {
       "mode": "100644",
@@ -1279,11 +1283,11 @@
     },
     "src/openai/types/admin/organization/projects/service_account_create_params.py": {
       "mode": "100644",
-      "sha256": "5ed70087ef6f7165015469ad2a255db06c233c3b85cd1bb851a1028535a828b8"
+      "sha256": "ca16ecd93ae70b868270127bdd5e0e93328e63bcdc30f2499ef67a8090e9a408"
     },
     "src/openai/types/admin/organization/projects/service_account_create_response.py": {
       "mode": "100644",
-      "sha256": "71080548c5d5f1a1e094dca989518672070a111ad5df159eac63afd54d5166d0"
+      "sha256": "d9589a9b6553969e6253b5bcd99210dbb91dd3d4eecc401b5acc6d88cdb118c7"
     },
     "src/openai/types/admin/organization/projects/service_account_delete_response.py": {
       "mode": "100644",
@@ -1303,11 +1307,11 @@
     },
     "src/openai/types/admin/organization/projects/service_accounts/api_key_create_params.py": {
       "mode": "100644",
-      "sha256": "d3584d90d32f5ff8301aff753d103fe89ec3f10c5061e730b04b37211da38252"
+      "sha256": "e76a6742528e5f61a6f21ba872a22bd9ebe4af14968b3413e9ef82f7681b4736"
     },
     "src/openai/types/admin/organization/projects/service_accounts/api_key_create_response.py": {
       "mode": "100644",
-      "sha256": "207a023026cc45e618a0c509b5edd982d0992c4d10ea92d57273363e3f53f21a"
+      "sha256": "5f5414fb8c3d47df1e57754bda338fc52b9a8b4d207d54de971b14629537c692"
     },
     "src/openai/types/admin/organization/projects/service_tier_setting_update_params.py": {
       "mode": "100644",
@@ -1747,7 +1751,7 @@
     },
     "src/openai/types/beta/agent.py": {
       "mode": "100644",
-      "sha256": "e11286399ff0b20801205249034bb13f688c31415d7077897374cd2dbda4dade"
+      "sha256": "035011fe90bf1f380849d69c307ff567167f050cf5b69c961de188f0617fff4c"
     },
     "src/openai/types/beta/agent_browser_authentication_cancel_param.py": {
       "mode": "100644",
@@ -1787,7 +1791,7 @@
     },
     "src/openai/types/beta/agent_create_params.py": {
       "mode": "100644",
-      "sha256": "e63a5fd9b330b98b0c43195fc67d2932abdaff0d8f4221335dd648ee60f9a852"
+      "sha256": "8e543a0cc4edf260fc712ac3c1c226e469e6677e09ce0d591a243b26464b458f"
     },
     "src/openai/types/beta/agent_create_subagent_call_item.py": {
       "mode": "100644",
@@ -1859,7 +1863,7 @@
     },
     "src/openai/types/beta/agent_session.py": {
       "mode": "100644",
-      "sha256": "524bd4ed6bc83747a6199379e82911b46b7aba6bd0668e339aeb12c013054130"
+      "sha256": "03ba34e1d398eff589652979a9454d95a9a43478e6a44a35a2adb33d02cacb09"
     },
     "src/openai/types/beta/agent_session_assistant_message.py": {
       "mode": "100644",
@@ -2047,7 +2051,7 @@
     },
     "src/openai/types/beta/agent_update_params.py": {
       "mode": "100644",
-      "sha256": "42a9c87d0d2402dec6d2635a4bf8009464a050a6b979871acc7f7a618ec69bf6"
+      "sha256": "ade103f4f13b1403d83eeb0fd57a4b0a303af4a4fbdebbaec4e242dc476caf53"
     },
     "src/openai/types/beta/agent_wait_for_subagents_call_item.py": {
       "mode": "100644",
@@ -2067,7 +2071,7 @@
     },
     "src/openai/types/beta/agents/automation_agent_config.py": {
       "mode": "100644",
-      "sha256": "22ed682c5a43da1cb83402614ee68b58f9f17a9a67c24734bcb6e68c87394c09"
+      "sha256": "a290e04a21efac5d7ec889d161fa763e82f382877bcfd2efb28cd349bcc25a7a"
     },
     "src/openai/types/beta/agents/automation_create_params.py": {
       "mode": "100644",
@@ -2099,7 +2103,7 @@
     },
     "src/openai/types/beta/agents/automation_target_param.py": {
       "mode": "100644",
-      "sha256": "dc4a8b566abae675e04c51a8641c3f98aa92212ec3b23a1420a03c075ed6a5f4"
+      "sha256": "59d36befc380e05ee1d50fdfecbc2386d473231701727538e976724387c747c7"
     },
     "src/openai/types/beta/agents/automation_update_params.py": {
       "mode": "100644",
@@ -2139,7 +2143,7 @@
     },
     "src/openai/types/beta/agents/environments/environment_file.py": {
       "mode": "100644",
-      "sha256": "8cc1271cabb8200f214da6a7f4009761069727fef221fcc6146fa1482fedd987"
+      "sha256": "4b8df6b01df3b48836b5d20b3b48d1bc986ca6230ff012b6b145ca46942e4d74"
     },
     "src/openai/types/beta/agents/environments/environment_template.py": {
       "mode": "100644",
@@ -2179,7 +2183,7 @@
     },
     "src/openai/types/beta/agents/session_create_params.py": {
       "mode": "100644",
-      "sha256": "605d31b557c36ae1ad5a798fd8ccbdfc6f40e9ab1ce10a22730bdac8b7b5eeeb"
+      "sha256": "60825bd43a35e729a63d8c9fdee7f3ac7191e96c48cf4584f0cedeeac01ef650"
     },
     "src/openai/types/beta/agents/session_list_params.py": {
       "mode": "100644",
@@ -7675,11 +7679,11 @@
     },
     "tests/api_resources/admin/organization/projects/service_accounts/test_api_keys.py": {
       "mode": "100644",
-      "sha256": "3f2ba68e04276a09150ae2f8914eb7565f0ac57248d793ad73e16b091a7f4825"
+      "sha256": "10e88d43969df6904e99edacf1d5f5200600df24ade39156fa66df307cf926cb"
     },
     "tests/api_resources/admin/organization/projects/test_api_keys.py": {
       "mode": "100644",
-      "sha256": "49c21791da11c49c01c26b40da8e826b37a496d8e209c4b76911be04435d5048"
+      "sha256": "3bf3488d59ae5193b997c9308ca9faf7008ac9f26b9e40212a9066380cb701d5"
     },
     "tests/api_resources/admin/organization/projects/test_certificates.py": {
       "mode": "100644",
@@ -7711,7 +7715,7 @@
     },
     "tests/api_resources/admin/organization/projects/test_service_accounts.py": {
       "mode": "100644",
-      "sha256": "30252701da0601e5fe5c7c7b0f046da2d125ce5104b23e9e7d35d497858a21ea"
+      "sha256": "bd57be9b66d7861e2d07426696d25dd9b3622be7682d8a0db33197a4c02f5045"
     },
     "tests/api_resources/admin/organization/projects/test_service_tier_settings.py": {
       "mode": "100644",

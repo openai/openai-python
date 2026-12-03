@@ -9724,6 +9724,7 @@ paths:
       x-oaiMeta:
         group: models
         examples:
+        - title: Retrieve a model
           request:
             curl: |
               curl https://api.openai.com/v1/models/gpt-6.2-astra \
@@ -9755,11 +9756,24 @@ paths:
                   apiKey: Environment.GetEnvironmentVariable("OPENAI_API_KEY")
               );
 
-              ClientResult<OpenAIModel> model = client.GetModel("babbage-002");
+              ClientResult<OpenAIModel> model = client.GetModel("gpt-6.2-astra");
               Console.WriteLine(model.Value.Id);
           response: |
             {
               "id": "gpt-6.2-astra",
+              "object": "model",
+              "created": 1686935002,
+              "owned_by": "openai",
+              "shutdown_date": null
+            }
+        - title: Before shutdown (historical example)
+          request:
+            curl: |
+              curl https://api.openai.com/v1/models/gpt-4o-2024-05-13 \
+                -H "Authorization: Bearer $OPENAI_API_KEY"
+          response: |
+            {
+              "id": "gpt-4o-2024-05-13",
               "object": "model",
               "created": 1686935002,
               "owned_by": "openai",
@@ -13150,11 +13164,12 @@ paths:
       - AdminApiKeyAuth: []
       summary: Update project API key
       description: |
-        Updates the scopes and/or expiration of an existing API key in the project, including a
-        service-account-owned key. Requires permission to write project API keys.
+        Updates the scopes, expiration, or monthly hard spend limit of an existing
+        project API key, including keys owned by service accounts. Requires
+        permission to write project API keys.
 
-        Provide at least one of `scopes` or `expires_in_seconds`. Omitted fields stay
-        unchanged; neither field accepts `null`. Both changes are saved together.
+        Provide at least one of `scopes`, `expires_in_seconds`, or `spend_limit`.
+        Omitted fields stay unchanged. Set `spend_limit` to `null` to remove the limit.
 
         `scopes` replaces the key's scope restrictions using the same scope identifiers
         as the dashboard. An empty array means All permissions, subject to the owner's
@@ -32636,7 +32651,7 @@ paths:
     post:
       operationId: createAgentEnvironmentFile
       summary: Write an agent environment file
-      description: Copies inline bytes or a Files API file into a connected execution environment, replacing an existing regular file at the same path. Upload between turns and wait for success before starting the next turn. See [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
+      description: Writes inline bytes or a Files API file, replacing an existing regular file at the same path. Uploading wakes a suspended session-owned sandbox that supports restore. Early in that restore, uploads can return success once their files are durably saved. Later uploads wait for the sandbox to connect. Upload between turns and wait for all uploads to succeed before sending input. The next turn waits for all accepted files to be installed. If installation fails after a successful upload, the session fails and its error identifies the file. See [environment files](https://developers.openai.com/api/docs/guides/agents-api/environments/files).
       tags:
       - Agents
       parameters:
@@ -32655,7 +32670,7 @@ paths:
               $ref: '#/components/schemas/HostedEnvironmentFileParam'
       responses:
         '201':
-          description: The written live environment file.
+          description: The file accepted for this environment.
           content:
             application/json:
               schema:
@@ -54751,7 +54766,7 @@ components:
         name: The model object
         example: |
           {
-            "id": "gpt-6.2-astra",
+            "id": "gpt-4o-2024-05-13",
             "object": "model",
             "created": 1686935002,
             "owned_by": "openai",
@@ -55718,6 +55733,8 @@ components:
               $ref: '#/components/schemas/ProjectApiKeyOwnerUser'
             service_account:
               $ref: '#/components/schemas/ProjectApiKeyOwnerServiceAccount'
+        spend_limit:
+          $ref: '#/components/schemas/spend_limit'
       required:
       - object
       - redacted_value
@@ -56331,6 +56348,8 @@ components:
           description: The Unix timestamp (in seconds) when the API key expires, or null if it does not expire.
         id:
           type: string
+        spend_limit:
+          $ref: '#/components/schemas/spend_limit'
       required:
       - object
       - value
@@ -56355,6 +56374,8 @@ components:
             maximum: 31536000
           - type: 'null'
           description: Number of seconds until the initial API key expires. If omitted or null, the key does not expire unless the effective organization or project policy requires an expiration. When a policy sets a maximum lifetime, this value must be provided and must not exceed that limit. A non-null value cannot be used when `create_service_account_only` is true.
+        spend_limit:
+          $ref: '#/components/schemas/properties-spend_limit'
       required:
       - name
     ProjectServiceAccountCreateResponse:
@@ -81842,6 +81863,8 @@ components:
         - scopes
       - required:
         - expires_in_seconds
+      - required:
+        - spend_limit
       properties:
         expires_in_seconds:
           type: integer
@@ -81854,6 +81877,11 @@ components:
             type: string
           type: array
           description: Replace the API key scope restrictions. Omit to leave scopes unchanged. An empty array removes key restrictions (All permissions), subject to the owner's effective permissions. Use ["api.all.read"] for read-only access. Scopes do not change the owner's roles or grant administrative permissions.
+        spend_limit:
+          anyOf:
+          - $ref: '#/components/schemas/UpdateProjectKeySpendLimitParams'
+            description: The monthly hard spend limit for this API key. Set to `null` to remove the limit.
+          - type: 'null'
       type: object
       required: []
     SpecificProgrammaticToolCallingParam:
@@ -84064,6 +84092,11 @@ components:
             minimum: 1
             description: Number of seconds until the API key expires.
           - type: 'null'
+        spend_limit:
+          anyOf:
+          - $ref: '#/components/schemas/CreateSpendLimitParams'
+            description: The monthly hard spend limit for the new API key.
+          - type: 'null'
       type: object
       required: []
       description: The service account API key create request payload.
@@ -84095,6 +84128,11 @@ components:
         id:
           type: string
           description: The identifier of the API key.
+        spend_limit:
+          anyOf:
+          - $ref: '#/components/schemas/ApiKeySpendLimitBody'
+            description: The hard spend limit for this API key, or null if no limit is configured.
+          - type: 'null'
       type: object
       required:
       - object
@@ -87704,7 +87742,7 @@ components:
       properties:
         async:
           type: boolean
-          description: Whether context is compacted in the background. Defaults to false.
+          description: Always false. Context compaction is blocking.
       required:
       - async
       additionalProperties: false
@@ -88771,7 +88809,7 @@ components:
           type:
           - boolean
           - 'null'
-          description: Whether to compact context in the background. Omission or null defaults to false. Set to true to enable background compaction. Background compaction may increase token usage.
+          description: Accepted for compatibility and ignored. Context compaction is always blocking.
       additionalProperties: false
       description: Settings for compacting the agent's context.
     AgentToolConfigParamFunction:
@@ -89235,7 +89273,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
-          description: Context compaction settings. Omit to keep the current settings. A supplied object replaces the settings; null or an empty object uses blocking compaction.
+          description: Context compaction settings.
         tools:
           type:
           - array
@@ -90664,7 +90702,7 @@ components:
       - path
       - size_bytes
       additionalProperties: false
-      description: A live file in an execution environment.
+      description: A file accepted for or present in an execution environment.
     EnvironmentFileListResource:
       type: object
       properties:
@@ -93205,7 +93243,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
-          description: Context compaction settings. Omission or null uses blocking compaction.
+          description: Context compaction settings.
       required:
       - model
       additionalProperties: false
@@ -93253,7 +93291,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
-          description: Context compaction settings. Omit to keep the current settings. A supplied object replaces the settings; null or an empty object uses blocking compaction.
+          description: Context compaction settings.
         metadata:
           type:
           - object
@@ -115125,6 +115163,110 @@ components:
               "id": "alertnotif_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           }
+    ApiKeySpendLimitEnforcementStatus:
+      type: string
+      enum:
+      - inactive
+      - enforcing
+    ApiKeySpendLimitEnforcementBody:
+      properties:
+        status:
+          $ref: '#/components/schemas/ApiKeySpendLimitEnforcementStatus'
+          description: The status is `enforcing` while the spend limit is blocking requests made with this API key, and `inactive` otherwise.
+      type: object
+      required:
+      - status
+    ApiKeySpendLimitBody:
+      properties:
+        threshold_amount:
+          type: integer
+          description: The monthly hard spend limit amount, in USD cents.
+        currency:
+          type: string
+          enum:
+          - USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          default: USD
+          x-stainless-const: true
+        interval:
+          type: string
+          enum:
+          - month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          default: month
+          x-stainless-const: true
+        enforcement:
+          $ref: '#/components/schemas/ApiKeySpendLimitEnforcementBody'
+          description: The current enforcement state of the hard spend limit.
+      type: object
+      required:
+      - threshold_amount
+      - currency
+      - interval
+      - enforcement
+      description: Represents a hard spend limit configured for a project API key.
+    spend_limit:
+      anyOf:
+      - $ref: '#/components/schemas/ApiKeySpendLimitBody'
+        description: The hard spend limit for this API key, or null if no limit is configured.
+      - type: 'null'
+    UpdateProjectKeySpendLimitParams:
+      properties:
+        threshold_amount:
+          type: integer
+          minimum: 1
+          description: The monthly hard spend limit amount, in USD cents.
+        currency:
+          type: string
+          enum:
+          - USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          default: USD
+          x-stainless-const: true
+        interval:
+          type: string
+          enum:
+          - month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          default: month
+          x-stainless-const: true
+      type: object
+      required:
+      - threshold_amount
+      - currency
+      - interval
+      description: The monthly hard spend limit for this API key. Set to `null` to remove the limit.
+    CreateSpendLimitParams:
+      properties:
+        threshold_amount:
+          type: integer
+          minimum: 1
+          description: The monthly hard spend limit amount, in USD cents.
+        currency:
+          type: string
+          enum:
+          - USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          default: USD
+          x-stainless-const: true
+        interval:
+          type: string
+          enum:
+          - month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          default: month
+          x-stainless-const: true
+      type: object
+      required:
+      - threshold_amount
+      - currency
+      - interval
+      description: The monthly hard spend limit to set on the API key.
+    properties-spend_limit:
+      anyOf:
+      - $ref: '#/components/schemas/CreateSpendLimitParams'
+        description: The monthly hard spend limit for the initial API key. You cannot set a spend limit when `create_service_account_only` is `true`.
+      - type: 'null'
     DecisionPromptCacheBreakpoint:
       type: object
       properties:

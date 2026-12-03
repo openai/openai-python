@@ -25,17 +25,10 @@ __all__ = [
 
 
 class AutomationTargetParamNewSessionAgentCompaction(TypedDict, total=False):
-    """Context compaction settings.
-
-    Omit to keep the current settings. A supplied object replaces the settings; null or an empty object uses blocking compaction.
-    """
+    """Context compaction settings."""
 
     async_: Annotated[Optional[bool], PropertyInfo(alias="async")]
-    """Whether to compact context in the background.
-
-    Omission or null defaults to false. Set to true to enable background compaction.
-    Background compaction may increase token usage.
-    """
+    """Accepted for compatibility and ignored. Context compaction is always blocking."""
 
 
 class AutomationTargetParamNewSessionAgentExperimental(TypedDict, total=False):
@@ -55,11 +48,7 @@ class AutomationTargetParamNewSessionAgent(TypedDict, total=False):
     """Inline agent configuration. Provide exactly one of agent and agent_id."""
 
     compaction: Optional[AutomationTargetParamNewSessionAgentCompaction]
-    """Context compaction settings.
-
-    Omit to keep the current settings. A supplied object replaces the settings; null
-    or an empty object uses blocking compaction.
-    """
+    """Context compaction settings."""
 
     experimental: AutomationTargetParamNewSessionAgentExperimental
     """Experimental settings to merge by key.

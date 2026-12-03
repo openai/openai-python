@@ -4,6 +4,7 @@ from typing import Optional
 from typing_extensions import Literal
 
 from ......_models import BaseModel
+from ...project_api_key_spend_limit import ProjectAPIKeySpendLimit
 
 __all__ = ["APIKeyCreateResponse"]
 
@@ -29,3 +30,6 @@ class APIKeyCreateResponse(BaseModel):
     The Unix timestamp (in seconds) when the API key expires, or null if it does not
     expire.
     """
+
+    spend_limit: Optional[ProjectAPIKeySpendLimit] = None
+    """The hard spend limit for this API key, or null if no limit is configured."""

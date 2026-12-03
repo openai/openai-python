@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from typing import Optional
-from typing_extensions import Required, TypedDict
+from typing_extensions import Literal, Required, TypedDict
 
-__all__ = ["ServiceAccountCreateParams"]
+__all__ = ["ServiceAccountCreateParams", "SpendLimit"]
 
 
 class ServiceAccountCreateParams(TypedDict, total=False):
@@ -23,3 +23,22 @@ class ServiceAccountCreateParams(TypedDict, total=False):
     this value must be provided and must not exceed that limit. A non-null value
     cannot be used when `create_service_account_only` is true.
     """
+
+    spend_limit: Optional[SpendLimit]
+    """The monthly hard spend limit to set on the API key."""
+
+
+class SpendLimit(TypedDict, total=False):
+    """The monthly hard spend limit to set on the API key."""
+
+    currency: Required[Literal["USD"]]
+    """The currency for the threshold amount. Currently, only `USD` is supported."""
+
+    interval: Required[Literal["month"]]
+    """The time interval for evaluating spend against the threshold.
+
+    Currently, only `month` is supported.
+    """
+
+    threshold_amount: Required[int]
+    """The monthly hard spend limit amount, in USD cents."""
