@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "b39761d9a28a009e155bca1d2ffe6f2692f56e297101edbb85c1df52dbc0066b"
+      "sha256": "4afd58ab9dca50c1a2ca5543cc8d53cbd6268b72be57264f2b838eb3440d5792"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -1451,7 +1451,7 @@
     },
     "src/openai/types/admin/organization/usage_costs_response.py": {
       "mode": "100644",
-      "sha256": "18db984905da2334fde6b0edb2ae04f65b7d4ffe4bb58759f1123ce5bb0f16ff"
+      "sha256": "291441b12df73417c2c1a385c8e2492c801f3760f0bcc75338de721bdeb3552d"
     },
     "src/openai/types/admin/organization/usage_decisions_params.py": {
       "mode": "100644",
