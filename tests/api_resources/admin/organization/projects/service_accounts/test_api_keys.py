@@ -33,6 +33,11 @@ class TestAPIKeys:
             expires_in_seconds=1,
             name="name",
             scopes=["string"],
+            spend_limit={
+                "currency": "USD",
+                "interval": "month",
+                "threshold_amount": 1,
+            },
         )
         assert_matches_type(APIKeyCreateResponse, api_key, path=["response"])
 
@@ -98,6 +103,11 @@ class TestAsyncAPIKeys:
             expires_in_seconds=1,
             name="name",
             scopes=["string"],
+            spend_limit={
+                "currency": "USD",
+                "interval": "month",
+                "threshold_amount": 1,
+            },
         )
         assert_matches_type(APIKeyCreateResponse, api_key, path=["response"])
 

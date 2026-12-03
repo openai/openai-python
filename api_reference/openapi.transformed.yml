@@ -13164,11 +13164,12 @@ paths:
       - AdminApiKeyAuth: []
       summary: Update project API key
       description: |
-        Updates the scopes and/or expiration of an existing API key in the project, including a
-        service-account-owned key. Requires permission to write project API keys.
+        Updates the scopes, expiration, or monthly hard spend limit of an existing
+        project API key, including keys owned by service accounts. Requires
+        permission to write project API keys.
 
-        Provide at least one of `scopes` or `expires_in_seconds`. Omitted fields stay
-        unchanged; neither field accepts `null`. Both changes are saved together.
+        Provide at least one of `scopes`, `expires_in_seconds`, or `spend_limit`.
+        Omitted fields stay unchanged. Set `spend_limit` to `null` to remove the limit.
 
         `scopes` replaces the key's scope restrictions using the same scope identifiers
         as the dashboard. An empty array means All permissions, subject to the owner's
@@ -55732,6 +55733,8 @@ components:
               $ref: '#/components/schemas/ProjectApiKeyOwnerUser'
             service_account:
               $ref: '#/components/schemas/ProjectApiKeyOwnerServiceAccount'
+        spend_limit:
+          $ref: '#/components/schemas/spend_limit'
       required:
       - object
       - redacted_value
@@ -56345,6 +56348,8 @@ components:
           description: The Unix timestamp (in seconds) when the API key expires, or null if it does not expire.
         id:
           type: string
+        spend_limit:
+          $ref: '#/components/schemas/spend_limit'
       required:
       - object
       - value
@@ -56369,6 +56374,8 @@ components:
             maximum: 31536000
           - type: 'null'
           description: Number of seconds until the initial API key expires. If omitted or null, the key does not expire unless the effective organization or project policy requires an expiration. When a policy sets a maximum lifetime, this value must be provided and must not exceed that limit. A non-null value cannot be used when `create_service_account_only` is true.
+        spend_limit:
+          $ref: '#/components/schemas/properties-spend_limit'
       required:
       - name
     ProjectServiceAccountCreateResponse:
@@ -81856,6 +81863,8 @@ components:
         - scopes
       - required:
         - expires_in_seconds
+      - required:
+        - spend_limit
       properties:
         expires_in_seconds:
           type: integer
@@ -81868,6 +81877,11 @@ components:
             type: string
           type: array
           description: Replace the API key scope restrictions. Omit to leave scopes unchanged. An empty array removes key restrictions (All permissions), subject to the owner's effective permissions. Use ["api.all.read"] for read-only access. Scopes do not change the owner's roles or grant administrative permissions.
+        spend_limit:
+          anyOf:
+          - $ref: '#/components/schemas/UpdateProjectKeySpendLimitParams'
+            description: The monthly hard spend limit for this API key. Set to `null` to remove the limit.
+          - type: 'null'
       type: object
       required: []
     SpecificProgrammaticToolCallingParam:
@@ -84078,6 +84092,11 @@ components:
             minimum: 1
             description: Number of seconds until the API key expires.
           - type: 'null'
+        spend_limit:
+          anyOf:
+          - $ref: '#/components/schemas/CreateSpendLimitParams'
+            description: The monthly hard spend limit for the new API key.
+          - type: 'null'
       type: object
       required: []
       description: The service account API key create request payload.
@@ -84109,6 +84128,11 @@ components:
         id:
           type: string
           description: The identifier of the API key.
+        spend_limit:
+          anyOf:
+          - $ref: '#/components/schemas/ApiKeySpendLimitBody'
+            description: The hard spend limit for this API key, or null if no limit is configured.
+          - type: 'null'
       type: object
       required:
       - object
@@ -115139,6 +115163,110 @@ components:
               "id": "alertnotif_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           }
+    ApiKeySpendLimitEnforcementStatus:
+      type: string
+      enum:
+      - inactive
+      - enforcing
+    ApiKeySpendLimitEnforcementBody:
+      properties:
+        status:
+          $ref: '#/components/schemas/ApiKeySpendLimitEnforcementStatus'
+          description: The status is `enforcing` while the spend limit is blocking requests made with this API key, and `inactive` otherwise.
+      type: object
+      required:
+      - status
+    ApiKeySpendLimitBody:
+      properties:
+        threshold_amount:
+          type: integer
+          description: The monthly hard spend limit amount, in USD cents.
+        currency:
+          type: string
+          enum:
+          - USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          default: USD
+          x-stainless-const: true
+        interval:
+          type: string
+          enum:
+          - month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          default: month
+          x-stainless-const: true
+        enforcement:
+          $ref: '#/components/schemas/ApiKeySpendLimitEnforcementBody'
+          description: The current enforcement state of the hard spend limit.
+      type: object
+      required:
+      - threshold_amount
+      - currency
+      - interval
+      - enforcement
+      description: Represents a hard spend limit configured for a project API key.
+    spend_limit:
+      anyOf:
+      - $ref: '#/components/schemas/ApiKeySpendLimitBody'
+        description: The hard spend limit for this API key, or null if no limit is configured.
+      - type: 'null'
+    UpdateProjectKeySpendLimitParams:
+      properties:
+        threshold_amount:
+          type: integer
+          minimum: 1
+          description: The monthly hard spend limit amount, in USD cents.
+        currency:
+          type: string
+          enum:
+          - USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          default: USD
+          x-stainless-const: true
+        interval:
+          type: string
+          enum:
+          - month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          default: month
+          x-stainless-const: true
+      type: object
+      required:
+      - threshold_amount
+      - currency
+      - interval
+      description: The monthly hard spend limit for this API key. Set to `null` to remove the limit.
+    CreateSpendLimitParams:
+      properties:
+        threshold_amount:
+          type: integer
+          minimum: 1
+          description: The monthly hard spend limit amount, in USD cents.
+        currency:
+          type: string
+          enum:
+          - USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          default: USD
+          x-stainless-const: true
+        interval:
+          type: string
+          enum:
+          - month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          default: month
+          x-stainless-const: true
+      type: object
+      required:
+      - threshold_amount
+      - currency
+      - interval
+      description: The monthly hard spend limit to set on the API key.
+    properties-spend_limit:
+      anyOf:
+      - $ref: '#/components/schemas/CreateSpendLimitParams'
+        description: The monthly hard spend limit for the initial API key. You cannot set a spend limit when `create_service_account_only` is `true`.
+      - type: 'null'
     DecisionPromptCacheBreakpoint:
       type: object
       properties:

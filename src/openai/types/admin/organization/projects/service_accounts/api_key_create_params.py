@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from typing import Optional
-from typing_extensions import Required, TypedDict
+from typing_extensions import Literal, Required, TypedDict
 
 from ......_types import SequenceNotStr
 
-__all__ = ["APIKeyCreateParams"]
+__all__ = ["APIKeyCreateParams", "SpendLimit"]
 
 
 class APIKeyCreateParams(TypedDict, total=False):
@@ -22,3 +22,22 @@ class APIKeyCreateParams(TypedDict, total=False):
 
     scopes: SequenceNotStr[str]
     """API key scopes."""
+
+    spend_limit: Optional[SpendLimit]
+    """The monthly hard spend limit for the new API key."""
+
+
+class SpendLimit(TypedDict, total=False):
+    """The monthly hard spend limit for the new API key."""
+
+    currency: Required[Literal["USD"]]
+    """The currency for the threshold amount. Currently, only `USD` is supported."""
+
+    interval: Required[Literal["month"]]
+    """The time interval for evaluating spend against the threshold.
+
+    Currently, only `month` is supported.
+    """
+
+    threshold_amount: Required[int]
+    """The monthly hard spend limit amount, in USD cents."""
