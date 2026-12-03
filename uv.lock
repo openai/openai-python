@@ -1511,7 +1511,7 @@ wheels = [
 
 [[package]]
 name = "openai"
-version = "3.62.2" # x-release-please-version
+version = "3.63.0" # x-release-please-version
 source = { editable = "." }
 default-groups = ["dev", "pydantic-v2"]
 dependencies = [
