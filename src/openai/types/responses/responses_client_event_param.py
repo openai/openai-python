@@ -38,6 +38,7 @@ __all__ = [
     "ResponseCreateModerationPolicyInput",
     "ResponseCreateModerationPolicyOutput",
     "ResponseCreatePromptCacheOptions",
+    "ResponseCreateStorageRouting",
     "ResponseCreateStreamOptions",
     "ResponseCreateToolChoice",
     "ResponseCreateToolChoiceSpecificProgrammaticToolCallingParam",
@@ -187,6 +188,13 @@ class ResponseCreatePromptCacheOptions(TypedDict, total=False):
     written by the request. Supported values are `30m` (the default) and `12h`. The
     backend may retain cache entries for longer.
     """
+
+
+class ResponseCreateStorageRouting(TypedDict, total=False):
+    """Routing for customer-hosted PSP storage."""
+
+    routing_key: Optional[str]
+    """Customer-provided routing key for PSP storage."""
 
 
 class ResponseCreateStreamOptions(TypedDict, total=False):
@@ -458,6 +466,9 @@ class ResponseCreate(TypedDict, total=False):
     request. This response value may be different from the value set in the
     parameter.
     """
+
+    storage_routing: Optional[ResponseCreateStorageRouting]
+    """Routing for customer-hosted PSP storage."""
 
     store: Optional[bool]
     """Whether to store the generated model response for later retrieval via API.

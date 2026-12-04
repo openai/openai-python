@@ -5,7 +5,15 @@ from __future__ import annotations
 from typing import Union
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
-__all__ = ["ExternalStorageCreateParams", "Provider", "ProviderAws", "ProviderAzure", "ProviderGcp", "ProviderOci"]
+__all__ = [
+    "ExternalStorageCreateParams",
+    "Provider",
+    "ProviderAws",
+    "ProviderAzure",
+    "ProviderGcp",
+    "ProviderOci",
+    "ProviderCustomEndpoint",
+]
 
 
 class ExternalStorageCreateParams(TypedDict, total=False):
@@ -58,4 +66,22 @@ class ProviderOci(TypedDict, total=False):
     type: Required[Literal["oci"]]
 
 
-Provider: TypeAlias = Union[ProviderAws, ProviderAzure, ProviderGcp, ProviderOci]
+class ProviderCustomEndpoint(TypedDict, total=False):
+    endpoint_url: Required[str]
+    """The base URL for your storage endpoint.
+
+    Use an absolute `https://` URL of up to 2,048 characters without credentials, a
+    query string, or a fragment.
+    """
+
+    type: Required[Literal["custom_endpoint"]]
+
+    geography: str
+    """Required for a global project.
+
+    Defaults to the assigned geography for a regional project and must match it when
+    supplied.
+    """
+
+
+Provider: TypeAlias = Union[ProviderAws, ProviderAzure, ProviderGcp, ProviderOci, ProviderCustomEndpoint]

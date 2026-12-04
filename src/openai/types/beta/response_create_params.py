@@ -36,6 +36,7 @@ __all__ = [
     "MultiAgent",
     "PromptCacheOptions",
     "Reasoning",
+    "StorageRouting",
     "StreamOptions",
     "ToolChoice",
     "ToolChoiceBetaSpecificProgrammaticToolCallingParam",
@@ -462,6 +463,9 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     parameter.
     """
 
+    storage_routing: Optional[StorageRouting]
+    """Routing for customer-hosted PSP storage."""
+
     store: Optional[bool]
     """Whether to store the generated model response for later retrieval via API.
 
@@ -763,6 +767,13 @@ class Reasoning(TypedDict, total=False):
     `concise` is supported for `computer-use-preview` models and all reasoning
     models after `gpt-5`.
     """
+
+
+class StorageRouting(TypedDict, total=False):
+    """Routing for customer-hosted PSP storage."""
+
+    routing_key: Optional[str]
+    """Customer-provided routing key for PSP storage."""
 
 
 class StreamOptions(TypedDict, total=False):

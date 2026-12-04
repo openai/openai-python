@@ -38,6 +38,7 @@ __all__ = [
     "ResponseCreateMultiAgent",
     "ResponseCreatePromptCacheOptions",
     "ResponseCreateReasoning",
+    "ResponseCreateStorageRouting",
     "ResponseCreateStreamOptions",
     "ResponseCreateToolChoice",
     "ResponseCreateToolChoiceBetaSpecificProgrammaticToolCallingParam",
@@ -246,6 +247,13 @@ class ResponseCreateReasoning(BaseModel):
     `concise` is supported for `computer-use-preview` models and all reasoning
     models after `gpt-5`.
     """
+
+
+class ResponseCreateStorageRouting(BaseModel):
+    """Routing for customer-hosted PSP storage."""
+
+    routing_key: Optional[str] = None
+    """Customer-provided routing key for PSP storage."""
 
 
 class ResponseCreateStreamOptions(BaseModel):
@@ -721,6 +729,9 @@ class ResponseCreate(BaseModel):
     request. This response value may be different from the value set in the
     parameter.
     """
+
+    storage_routing: Optional[ResponseCreateStorageRouting] = None
+    """Routing for customer-hosted PSP storage."""
 
     store: Optional[bool] = None
     """Whether to store the generated model response for later retrieval via API.

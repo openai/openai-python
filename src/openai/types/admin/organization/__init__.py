@@ -40,6 +40,7 @@ from .audit_log_list_response import AuditLogListResponse as AuditLogListRespons
 from .certificate_list_params import CertificateListParams as CertificateListParams
 from .spend_alert_list_params import SpendAlertListParams as SpendAlertListParams
 from .usage_embeddings_params import UsageEmbeddingsParams as UsageEmbeddingsParams
+from .custom_endpoint_provider import CustomEndpointProvider as CustomEndpointProvider
 from .external_key_list_params import ExternalKeyListParams as ExternalKeyListParams
 from .external_storage_deleted import ExternalStorageDeleted as ExternalStorageDeleted
 from .organization_spend_alert import OrganizationSpendAlert as OrganizationSpendAlert

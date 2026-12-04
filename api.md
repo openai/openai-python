@@ -1587,6 +1587,7 @@ Types:
 from openai.types.admin.organization import (
     AwsExternalStorageProvider,
     AzureExternalStorageProvider,
+    CustomEndpointProvider,
     ExternalStorageConfiguration,
     ExternalStorageDeleted,
     GcpExternalStorageProvider,
