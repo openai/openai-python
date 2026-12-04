@@ -182,6 +182,18 @@ def test_aliases() -> None:
     assert cast(Any, m.my_field) == {"hello": False}
 
 
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 uses model_config")
+def test_construct_respects_attribute_on_dict_config_subclass(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Model(BaseModel):
+        my_field: int = Field(alias="myField")
+
+    class Config(dict[str, object]):
+        allow_population_by_field_name = True
+
+    monkeypatch.setattr(Model, "model_config", Config(populate_by_name=False))
+    assert Model.construct(my_field=7).my_field == 7
+
+
 def test_validated_alias_keeps_wire_field_and_leaves_input_unchanged() -> None:
     class Model(BaseModel):
         enabled_: bool = Field(alias="enabled")
@@ -530,6 +542,18 @@ def test_does_not_coerce_int() -> None:
     assert Model.construct(bar=10.9).bar == 10.9
     assert Model.construct(bar="19").bar == "19"
     assert Model.construct(bar=False).bar is False
+
+
+def test_construct_mixed_float_list() -> None:
+    class Model(BaseModel):
+        values: List[float]
+
+    original = [0.25, 3, 2**53 + 1]
+    values = Model.construct(values=original).values
+    assert values is not original
+    assert values == original
+    assert [type(item) for item in values] == [float, float, int]
+    assert type(original[1]) is int
 
 
 def test_int_to_float_safe_conversion() -> None:
