@@ -498,6 +498,14 @@ class DataResultOrganizationCostsResult(BaseModel):
     costs result.
     """
 
+    model: Optional[str] = None
+    """The model associated with the billed product, including purchased capacity.
+
+    This may differ from the model ID used in a request, including fine-tuned model
+    IDs. Null when line_item is null or a model association is unavailable or not
+    applicable.
+    """
+
     project_id: Optional[str] = None
     """
     When `group_by=project_id`, this field provides the project ID of the grouped
@@ -514,6 +522,16 @@ class DataResultOrganizationCostsResult(BaseModel):
     """The unit of the `quantity` value.
 
     If no single supported unit applies to the result, this field is `null`.
+    """
+
+    token_type: Optional[str] = None
+    """
+    The billed token category: `input`, `output`, `input_cached`,
+    `input_cache_write_30m`, `input_cache_write_12h`, or `total`. For inference
+    charges, `input` excludes separately billed cache reads and writes. For Scale
+    Tier purchases, these categories describe purchased capacity. Null when
+    line_item is null or when the category is unknown or inapplicable. Additional
+    values may be introduced in the future.
     """
 
     user_id: Optional[str] = None
