@@ -412,6 +412,14 @@ async def test_dictionary_items(use_async: bool) -> None:
 
 @parametrize
 @pytest.mark.asyncio
+async def test_formatted_object_values(use_async: bool) -> None:
+    annotation = Dict[str, Annotated[object, PropertyInfo(format="iso8601")]]
+    values: Dict[str, object] = {"day": date(2026, 1, 2), "tags": ["one", "two"]}
+    assert await transform(values, annotation, use_async) == {"day": "2026-01-02", "tags": ["one", "two"]}
+
+
+@parametrize
+@pytest.mark.asyncio
 async def test_bare_dict_annotation(use_async: bool) -> None:
     """Bare dictionaries still serialize their values."""
 

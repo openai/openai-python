@@ -184,7 +184,8 @@ def _transform_recursive(
         items_type = args[1] if len(args) > 1 else object
         return {key: _transform_recursive(value, annotation=items_type) for key, value in data.items()}
 
-    if (
+    # A plain object annotation cannot describe a sequence. Its value may still need formatting below.
+    if stripped_type is not object and (
         # List[T]
         (is_list_type(stripped_type) and is_list(data))
         # Iterable[T]
@@ -352,7 +353,8 @@ async def _async_transform_recursive(
         items_type = args[1] if len(args) > 1 else object
         return {key: _transform_recursive(value, annotation=items_type) for key, value in data.items()}
 
-    if (
+    # A plain object annotation cannot describe a sequence. Its value may still need formatting below.
+    if stripped_type is not object and (
         # List[T]
         (is_list_type(stripped_type) and is_list(data))
         # Iterable[T]
