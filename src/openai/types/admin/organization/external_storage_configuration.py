@@ -5,6 +5,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ...._utils import PropertyInfo
 from ...._models import BaseModel
+from .custom_endpoint_provider import CustomEndpointProvider
 from .aws_external_storage_provider import AwsExternalStorageProvider
 from .gcp_external_storage_provider import GcpExternalStorageProvider
 from .oci_external_storage_provider import OciExternalStorageProvider
@@ -14,7 +15,11 @@ __all__ = ["ExternalStorageConfiguration", "Provider"]
 
 Provider: TypeAlias = Annotated[
     Union[
-        AwsExternalStorageProvider, AzureExternalStorageProvider, GcpExternalStorageProvider, OciExternalStorageProvider
+        AwsExternalStorageProvider,
+        AzureExternalStorageProvider,
+        GcpExternalStorageProvider,
+        OciExternalStorageProvider,
+        CustomEndpointProvider,
     ],
     PropertyInfo(discriminator="type"),
 ]

@@ -40,6 +40,7 @@ __all__ = [
     "ExternalStorageRegistered",
     "ExternalStorageRegisteredData",
     "ExternalStorageRegisteredDataProvider",
+    "ExternalStorageRegisteredDataProviderCustomEndpoint",
     "ExternalStorageRemoved",
     "GroupCreated",
     "GroupCreatedData",
@@ -317,9 +318,22 @@ class ExternalKeyRemoved(BaseModel):
     """The ID of the external key configuration."""
 
 
+class ExternalStorageRegisteredDataProviderCustomEndpoint(BaseModel):
+    """Registration of a custom endpoint.
+
+    The audit event records only the provider type.
+    """
+
+    type: Literal["custom_endpoint"]
+
+
 ExternalStorageRegisteredDataProvider: TypeAlias = Annotated[
     Union[
-        AwsExternalStorageProvider, AzureExternalStorageProvider, GcpExternalStorageProvider, OciExternalStorageProvider
+        AwsExternalStorageProvider,
+        AzureExternalStorageProvider,
+        GcpExternalStorageProvider,
+        OciExternalStorageProvider,
+        ExternalStorageRegisteredDataProviderCustomEndpoint,
     ],
     PropertyInfo(discriminator="type"),
 ]

@@ -269,6 +269,7 @@ class Responses(SyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream: Optional[Literal[False]] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
@@ -540,6 +541,8 @@ class Responses(SyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
+          storage_routing: Routing for customer-hosted PSP storage.
+
           store: Whether to store the generated model response for later retrieval via API.
               Defaults to true when omitted. If set to true, response data will be stored for
               at least 30 days, subject to the
@@ -779,6 +782,7 @@ class Responses(SyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
         temperature: Optional[float] | Omit = omit,
@@ -1056,6 +1060,8 @@ class Responses(SyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
+          storage_routing: Routing for customer-hosted PSP storage.
+
           store: Whether to store the generated model response for later retrieval via API.
               Defaults to true when omitted. If set to true, response data will be stored for
               at least 30 days, subject to the
@@ -1288,6 +1294,7 @@ class Responses(SyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
         temperature: Optional[float] | Omit = omit,
@@ -1565,6 +1572,8 @@ class Responses(SyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
+          storage_routing: Routing for customer-hosted PSP storage.
+
           store: Whether to store the generated model response for later retrieval via API.
               Defaults to true when omitted. If set to true, response data will be stored for
               at least 30 days, subject to the
@@ -1795,6 +1804,7 @@ class Responses(SyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream: Optional[Literal[False]] | Literal[True] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
@@ -1847,6 +1857,7 @@ class Responses(SyncAPIResource):
                     "prompt_cache_retention": prompt_cache_retention,
                     "reasoning": reasoning,
                     "safety_identifier": safety_identifier,
+                    "storage_routing": storage_routing,
                     "store": store,
                     "stream_options": stream_options,
                     "temperature": temperature,
@@ -2693,6 +2704,7 @@ class AsyncResponses(AsyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream: Optional[Literal[False]] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
@@ -2964,6 +2976,8 @@ class AsyncResponses(AsyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
+          storage_routing: Routing for customer-hosted PSP storage.
+
           store: Whether to store the generated model response for later retrieval via API.
               Defaults to true when omitted. If set to true, response data will be stored for
               at least 30 days, subject to the
@@ -3203,6 +3217,7 @@ class AsyncResponses(AsyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
         temperature: Optional[float] | Omit = omit,
@@ -3480,6 +3495,8 @@ class AsyncResponses(AsyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
+          storage_routing: Routing for customer-hosted PSP storage.
+
           store: Whether to store the generated model response for later retrieval via API.
               Defaults to true when omitted. If set to true, response data will be stored for
               at least 30 days, subject to the
@@ -3712,6 +3729,7 @@ class AsyncResponses(AsyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
         temperature: Optional[float] | Omit = omit,
@@ -3989,6 +4007,8 @@ class AsyncResponses(AsyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
+          storage_routing: Routing for customer-hosted PSP storage.
+
           store: Whether to store the generated model response for later retrieval via API.
               Defaults to true when omitted. If set to true, response data will be stored for
               at least 30 days, subject to the
@@ -4219,6 +4239,7 @@ class AsyncResponses(AsyncAPIResource):
         reasoning: Optional[response_create_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[response_create_params.StorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream: Optional[Literal[False]] | Literal[True] | Omit = omit,
         stream_options: Optional[response_create_params.StreamOptions] | Omit = omit,
@@ -4271,6 +4292,7 @@ class AsyncResponses(AsyncAPIResource):
                     "prompt_cache_retention": prompt_cache_retention,
                     "reasoning": reasoning,
                     "safety_identifier": safety_identifier,
+                    "storage_routing": storage_routing,
                     "store": store,
                     "stream_options": stream_options,
                     "temperature": temperature,
@@ -5862,6 +5884,7 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
         reasoning: Optional[beta_responses_client_event_param.ResponseCreateReasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[beta_responses_client_event_param.ResponseCreateStorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream: Optional[bool] | Omit = omit,
         stream_id: str | Omit = omit,
@@ -5916,6 +5939,7 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
                         "reasoning": reasoning,
                         "safety_identifier": safety_identifier,
                         "service_tier": service_tier,
+                        "storage_routing": storage_routing,
                         "store": store,
                         "stream": stream,
                         "stream_id": stream_id,
@@ -6135,6 +6159,7 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
         reasoning: Optional[beta_responses_client_event_param.ResponseCreateReasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[BetaServiceTier] | Omit = omit,
+        storage_routing: Optional[beta_responses_client_event_param.ResponseCreateStorageRouting] | Omit = omit,
         store: Optional[bool] | Omit = omit,
         stream: Optional[bool] | Omit = omit,
         stream_id: str | Omit = omit,
@@ -6189,6 +6214,7 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
                         "reasoning": reasoning,
                         "safety_identifier": safety_identifier,
                         "service_tier": service_tier,
+                        "storage_routing": storage_routing,
                         "store": store,
                         "stream": stream,
                         "stream_id": stream_id,
