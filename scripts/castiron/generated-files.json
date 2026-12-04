@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "4afd58ab9dca50c1a2ca5543cc8d53cbd6268b72be57264f2b838eb3440d5792"
+      "sha256": "ab3b66827ab4be37da511c4d49c013b50dc5c9f5bb37cf24d3cfc60e103999d9"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -111,7 +111,7 @@
     },
     "src/openai/resources/admin/organization/projects/api_keys.py": {
       "mode": "100644",
-      "sha256": "a7604a47d36f00779ce3490301f28d180c59784febaa162d9468c22446ef8753"
+      "sha256": "e23de7841ff07e4fe4b3afb5b5a726c3be2847d2a5ae88bcfb1085b15ab71e5c"
     },
     "src/openai/resources/admin/organization/projects/certificates.py": {
       "mode": "100644",
@@ -1083,7 +1083,7 @@
     },
     "src/openai/types/admin/organization/projects/__init__.py": {
       "mode": "100644",
-      "sha256": "91e0832a521c9eac829ad94b17619bbe1038e4920a93f1deca94947b0093c410"
+      "sha256": "4c5ddc36c3e8087b8a4879cd6c2c62a13f51ffdf084b2f0be034377529791f44"
     },
     "src/openai/types/admin/organization/projects/api_key_delete_response.py": {
       "mode": "100644",
@@ -1091,7 +1091,11 @@
     },
     "src/openai/types/admin/organization/projects/api_key_list_params.py": {
       "mode": "100644",
-      "sha256": "e4df85365ee0be5fba74c61c6f475a545d5e3305274bd07adcbee49c02166a90"
+      "sha256": "05b7f8acf045e711fa841e4e6b8b04c67a3ec869909710e3da0ac43724742944"
+    },
+    "src/openai/types/admin/organization/projects/api_key_retrieve_params.py": {
+      "mode": "100644",
+      "sha256": "82192fedb4d8bc46d487021c8dcae444e8e5c952df155fd8849bf9921cb6e06d"
     },
     "src/openai/types/admin/organization/projects/api_key_update_params.py": {
       "mode": "100644",
@@ -1199,7 +1203,7 @@
     },
     "src/openai/types/admin/organization/projects/project_api_key.py": {
       "mode": "100644",
-      "sha256": "1c69e69513f420f3ee516c991135e3d3934c235c5b90a09c8b3b72672743a7c8"
+      "sha256": "50ec6ae9403e95c9b42d6d87d4b16ef964d865545b49dbaa0f40ade0b2f4568e"
     },
     "src/openai/types/admin/organization/projects/project_data_retention.py": {
       "mode": "100644",
@@ -7683,7 +7687,7 @@
     },
     "tests/api_resources/admin/organization/projects/test_api_keys.py": {
       "mode": "100644",
-      "sha256": "3bf3488d59ae5193b997c9308ca9faf7008ac9f26b9e40212a9066380cb701d5"
+      "sha256": "0f330ff6ac3a09bb3ab34c4e03f0450db63df4654779a315314bb6315a7c1a55"
     },
     "tests/api_resources/admin/organization/projects/test_certificates.py": {
       "mode": "100644",

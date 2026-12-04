@@ -12940,7 +12940,17 @@ paths:
       security:
       - AdminApiKeyAuth: []
       summary: List project API keys
-      description: Returns a list of API keys in the project.
+      description: |
+        Returns a list of API keys in the project. Use `status` to list active,
+        inactive, or all retained keys. Inactive keys include expired, disabled,
+        and revoked keys. Omitting `status` preserves the existing results and
+        ordering, which can include expired keys.
+
+        Status-filtered lists may take time to reflect changes, including revocations.
+        Keep filters unchanged between pages; each page is a separate read. To check
+        a known key's current retained metadata, use the retrieve endpoint with
+        `include_disabled=true`. Keys whose owner or redacted value is no longer
+        retained are omitted.
       operationId: list-project-api-keys
       tags:
       - Projects
@@ -12969,7 +12979,7 @@ paths:
       - name: owner_project_access
         in: query
         description: |
-          Filter API keys by whether the owner currently has effective access to the project. Use `active` for owners with access, `inactive` for owners without access, or `any` for all enabled project API keys. If omitted, the endpoint applies its existing membership-based visibility rules, which may exclude some enabled keys.
+          Filter API keys by whether the owner currently has effective access to the project. Use `active` for owners with access, `inactive` for owners without access, or `any` to include retained keys whose owners have lost access. This filter is independent of the key's `status`. If omitted, the endpoint applies its existing membership-based visibility rules.
         required: false
         schema:
           type: string
@@ -12977,6 +12987,13 @@ paths:
           - active
           - inactive
           - any
+      - name: status
+        in: query
+        description: |
+          Filter by the credential's status, independently of its owner's project access. Use `active` for enabled, unexpired keys, `inactive` for expired, disabled, or revoked keys, or `all` for both. If omitted, existing results and ordering are preserved, which can include expired keys.
+        required: false
+        schema:
+          $ref: '#/components/schemas/ProjectApiKeyStatusFilter'
       responses:
         '200':
           description: Project API keys listed successfully.
@@ -12985,7 +13002,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProjectApiKeyListResponse'
         '400':
-          description: The listing parameters are invalid or the project is archived.
+          description: |
+            The listing parameters are invalid, the project is archived, or `status=inactive` or `status=all` was requested when history listing is not available for the organization.
           content:
             application/json:
               schema:
@@ -13011,9 +13029,10 @@ paths:
       x-oaiMeta:
         group: administration
         examples:
+        - title: List project keys
           request:
             curl: |
-              curl https://api.openai.com/v1/organization/projects/proj_abc/api_keys?after=key_abc&limit=20&owner_project_access=any \
+              curl "https://api.openai.com/v1/organization/projects/proj_abc/api_keys?limit=20&owner_project_access=any" \
                 -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
                 -H "Content-Type: application/json"
           response: |
@@ -13025,6 +13044,9 @@ paths:
                         "redacted_value": "sk-abc...def",
                         "name": "My API Key",
                         "created_at": 1711471533,
+                        "status": "active",
+                        "deleted_at": null,
+                        "expires_at": null,
                         "last_used_at": 1711471534,
                         "id": "key_abc",
                         "owner_project_access": "active",
@@ -13041,7 +13063,44 @@ paths:
                     }
                 ],
                 "first_id": "key_abc",
-                "last_id": "key_xyz",
+                "last_id": "key_abc",
+                "has_more": false
+            }
+        - title: List inactive keys
+          request:
+            curl: |
+              curl "https://api.openai.com/v1/organization/projects/proj_abc/api_keys?status=inactive&limit=20&owner_project_access=any" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json"
+          response: |
+            {
+                "object": "list",
+                "data": [
+                    {
+                        "object": "organization.project.api_key",
+                        "redacted_value": "sk-abc...def",
+                        "name": "Revoked API Key",
+                        "created_at": 1711471533,
+                        "status": "inactive",
+                        "deleted_at": 1711557933,
+                        "expires_at": null,
+                        "last_used_at": 1711471534,
+                        "id": "key_revoked",
+                        "owner_project_access": "active",
+                        "owner": {
+                            "type": "user",
+                            "user": {
+                                "id": "user_abc",
+                                "name": "First Last",
+                                "email": "user@example.com",
+                                "role": "owner",
+                                "created_at": 1711471533
+                            }
+                        }
+                    }
+                ],
+                "first_id": "key_revoked",
+                "last_id": "key_revoked",
                 "has_more": false
             }
   /organization/projects/{project_id}/api_keys/{api_key_id}:
@@ -13049,7 +13108,14 @@ paths:
       security:
       - AdminApiKeyAuth: []
       summary: Retrieve project API key
-      description: Retrieves an API key in the project.
+      description: |
+        Retrieves an API key's current retained metadata in the project.
+
+        Set `include_disabled=true` to retrieve disabled or revoked keys, or active
+        keys whose owners have lost project access. Revoked keys return
+        `status: "inactive"`. Without this option, existing not-found responses are
+        preserved. Keys whose owner or redacted value is no longer retained return
+        `404` even when `include_disabled=true`.
       operationId: retrieve-project-api-key
       tags:
       - Projects
@@ -13066,6 +13132,14 @@ paths:
         required: true
         schema:
           type: string
+      - name: include_disabled
+        in: query
+        description: |
+          Allow retrieval of disabled or revoked keys with retained owner and redacted metadata. Also returns active keys whose owners have lost project access; their `owner_project_access` is `inactive`. Defaults to `false`, preserving existing not-found responses.
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         '200':
           description: Project API key retrieved successfully.
@@ -13074,7 +13148,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProjectApiKey'
         '400':
-          description: The project is archived.
+          description: The query parameters are invalid or the project is archived.
           content:
             application/json:
               schema:
@@ -13086,7 +13160,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PermissionErrorResponse'
         '404':
-          description: The project or API key was not found.
+          description: |
+            The project or API key was not found, the key is not visible with the requested options, or its owner or redacted value is no longer retained.
           content:
             application/json:
               schema:
@@ -13100,9 +13175,10 @@ paths:
       x-oaiMeta:
         group: administration
         examples:
+        - title: Retrieve a key
           request:
             curl: |
-              curl https://api.openai.com/v1/organization/projects/proj_abc/api_keys/key_abc \
+              curl "https://api.openai.com/v1/organization/projects/proj_abc/api_keys/key_abc" \
                 -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
                 -H "Content-Type: application/json"
           response: |
@@ -13111,8 +13187,40 @@ paths:
                 "redacted_value": "sk-abc...def",
                 "name": "My API Key",
                 "created_at": 1711471533,
+                "status": "active",
+                "deleted_at": null,
+                "expires_at": null,
                 "last_used_at": 1711471534,
                 "id": "key_abc",
+                "owner_project_access": "active",
+                "owner": {
+                    "type": "user",
+                    "user": {
+                        "id": "user_abc",
+                        "name": "First Last",
+                        "email": "user@example.com",
+                        "role": "owner",
+                        "created_at": 1711471533
+                    }
+                }
+            }
+        - title: Retrieve a revoked key
+          request:
+            curl: |
+              curl "https://api.openai.com/v1/organization/projects/proj_abc/api_keys/key_revoked?include_disabled=true" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json"
+          response: |
+            {
+                "object": "organization.project.api_key",
+                "redacted_value": "sk-abc...def",
+                "name": "Revoked API Key",
+                "created_at": 1711471533,
+                "status": "inactive",
+                "deleted_at": 1711557933,
+                "expires_at": null,
+                "last_used_at": 1711471534,
+                "id": "key_revoked",
                 "owner_project_access": "active",
                 "owner": {
                     "type": "user",
@@ -13291,6 +13399,8 @@ paths:
                 "redacted_value": "sk-abc...def",
                 "name": "My API Key",
                 "created_at": 1711471533,
+                "status": "active",
+                "deleted_at": null,
                 "expires_at": 1711557933,
                 "last_used_at": null,
                 "id": "key_abc",
@@ -55773,6 +55883,10 @@ components:
               $ref: '#/components/schemas/ProjectApiKeyOwnerServiceAccount'
         spend_limit:
           $ref: '#/components/schemas/spend_limit'
+        status:
+          $ref: '#/components/schemas/ProjectApiKeyStatus'
+        deleted_at:
+          $ref: '#/components/schemas/deleted_at'
       required:
       - object
       - redacted_value
@@ -55790,7 +55904,9 @@ components:
               "redacted_value": "sk-abc...def",
               "name": "My API Key",
               "created_at": 1711471533,
-              "expires_at": 1714063533,
+              "status": "active",
+              "deleted_at": null,
+              "expires_at": null,
               "last_used_at": 1711471534,
               "id": "key_abc",
               "owner_project_access": "active",
@@ -115429,6 +115545,23 @@ components:
       - data
       - has_more
       - next_page
+    ProjectApiKeyStatusFilter:
+      type: string
+      enum:
+      - active
+      - inactive
+      - all
+    ProjectApiKeyStatus:
+      type: string
+      enum:
+      - active
+      - inactive
+    deleted_at:
+      anyOf:
+      - type: integer
+        format: unixtime
+        description: The Unix timestamp (in seconds) when the key was revoked, or null if unavailable.
+      - type: 'null'
     CostsResultWithDimensions:
       type: object
       description: The aggregated costs details of the specific time bucket.
