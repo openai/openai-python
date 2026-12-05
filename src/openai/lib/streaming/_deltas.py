@@ -49,15 +49,15 @@ def accumulate_delta(acc: dict[object, object], delta: dict[object, object]) -> 
 
             for delta_entry in delta_value:
                 if not is_dict(delta_entry):
-                    raise TypeError(f"Unexpected list delta entry is not a dictionary: {delta_entry}")
+                    raise TypeError("Unexpected list delta entry is not a dictionary")
 
                 try:
                     index = delta_entry["index"]
                 except KeyError as exc:
-                    raise RuntimeError(f"Expected list delta entry to have an `index` key; {delta_entry}") from exc
+                    raise RuntimeError("Expected list delta entry to have an `index` key") from exc
 
                 if not isinstance(index, int):
-                    raise TypeError(f"Unexpected, list delta entry `index` value is not an integer; {index}")
+                    raise TypeError("Unexpected, list delta entry `index` value is not an integer")
 
                 try:
                     acc_entry = acc_value[index]
