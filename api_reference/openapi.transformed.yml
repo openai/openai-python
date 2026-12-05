@@ -92151,6 +92151,11 @@ components:
           - 'null'
           format: int64
           description: The Unix timestamp, in seconds, when the subagent was closed. Null while active, including after resume.
+        usage:
+          anyOf:
+          - $ref: '#/components/schemas/TokenUsageResource'
+          - type: 'null'
+          description: Best-effort token usage across this subagent's own turns, including turns after a resume. On list and retrieve, null means a subtotal is unavailable. Nested subagents have their own subtotals. Session usage already includes these tokens.
       required:
       - id
       - object
@@ -93631,7 +93636,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/TokenUsageResource'
           - type: 'null'
-          description: Best-effort token usage for the turn, or null if unknown. Recorded usage may change.
+          description: Best-effort token usage for the turn, or null if unknown. A root turn includes usage from subagent turns attributed to it. A subagent turn reports its own usage. Recorded usage may change.
       required:
       - id
       - object
@@ -95477,7 +95482,7 @@ components:
           - integer
           - 'null'
           minimum: 0
-          description: Best-effort recorded spend floored to whole USD cents, or null when unavailable.
+          description: Best-effort recorded spend for the session, including its subagents, floored to whole USD cents. Null when unavailable.
       required:
       - limit
       - consumed
@@ -95602,7 +95607,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/TokenUsageResource'
           - type: 'null'
-          description: Best-effort token usage for the session, or null if unknown. Recorded usage may change.
+          description: Best-effort token usage for the session, including its subagents, or null if unknown. Recorded usage may change.
       required:
       - spend_control
       - metadata
