@@ -318,7 +318,18 @@ class Usage(SyncAPIResource):
         batch: bool | Omit = omit,
         bucket_width: Literal["1m", "1h", "1d"] | Omit = omit,
         end_time: int | Omit = omit,
-        group_by: List[Literal["project_id", "user_id", "api_key_id", "model", "batch", "service_tier", "api_source"]]
+        group_by: List[
+            Literal[
+                "project_id",
+                "user_id",
+                "api_key_id",
+                "model",
+                "batch",
+                "service_tier",
+                "api_source",
+                "completion_window",
+            ]
+        ]
         | Omit = omit,
         limit: int | Omit = omit,
         models: SequenceNotStr[str] | Omit = omit,
@@ -348,11 +359,18 @@ class Usage(SyncAPIResource):
 
           end_time: End time (Unix seconds) of the query time range, exclusive.
 
-          group_by: Group the usage data by the specified fields. Support fields include
+          group_by: Group the usage data by the specified fields. Supported fields include
               `project_id`, `user_id`, `api_key_id`, `model`, `batch`, `service_tier`,
-              `api_source` or any combination of them. When grouped by `api_source`, results
-              use `agents_api` for attributed Agents API activity and `unlabeled` for all
-              other activity. Without source grouping, `api_source` is null.
+              `api_source`, `completion_window` or any combination of them. When grouped by
+              `api_source`, results use `agents_api` for attributed Agents API activity and
+              `unlabeled` for all other activity. Without source grouping, `api_source` is
+              null. When grouped by `completion_window`, results use `2h`, `8h`, or
+              `unlabeled` when no known or applicable window is available. Without window
+              grouping, `completion_window` is null. Unlabeled does not imply Standard
+              traffic. The field may be omitted when completion-window reporting is
+              unavailable. Completion window is separate from `service_tier`; Batch's 24h
+              window and legacy Flex scheduling are not included. Keep the same grouping and
+              filters when following `next_page`.
 
           limit: Specifies the number of buckets to return.
 
@@ -412,7 +430,8 @@ class Usage(SyncAPIResource):
         api_key_ids: SequenceNotStr[str] | Omit = omit,
         bucket_width: Literal["1d"] | Omit = omit,
         end_time: int | Omit = omit,
-        group_by: List[Literal["project_id", "user_id", "line_item", "api_key_id", "api_source"]] | Omit = omit,
+        group_by: List[Literal["project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window"]]
+        | Omit = omit,
         limit: int | Omit = omit,
         line_items: SequenceNotStr[str] | Omit = omit,
         page: str | Omit = omit,
@@ -438,12 +457,18 @@ class Usage(SyncAPIResource):
           end_time: End time (Unix seconds) of the query time range, exclusive.
 
           group_by: Group the costs by the specified fields. Supported fields include `project_id`,
-              `user_id`, `line_item`, `api_key_id`, and `api_source`. Support for combining
-              `user_id` with `project_id` grouping or the `project_ids` filter depends on the
-              organization and requested time range. Unsupported combinations return HTTP 400.
-              When grouped by `api_source`, results use `agents_api` for attributed Agents API
-              activity and `unlabeled` for all other activity. Without source grouping,
-              `api_source` is null.
+              `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`.
+              Support for combining `user_id` with `project_id` grouping or the `project_ids`
+              filter depends on the organization and requested time range. Unsupported
+              combinations return HTTP 400. When grouped by `api_source`, results use
+              `agents_api` for attributed Agents API activity and `unlabeled` for all other
+              activity. Without source grouping, `api_source` is null. When grouped by
+              `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or
+              applicable window is available. Without window grouping, `completion_window` is
+              null. Unlabeled does not imply Standard traffic. The field may be omitted when
+              completion-window reporting is unavailable. Batch's 24h window and legacy Flex
+              scheduling are not included. Existing line item names and exact-name filters are
+              unchanged. Keep the same grouping and filters when following `next_page`.
 
           limit: A limit on the number of buckets to be returned. Limit can range between 1 and
               180, and the default is 7.
@@ -1386,7 +1411,18 @@ class AsyncUsage(AsyncAPIResource):
         batch: bool | Omit = omit,
         bucket_width: Literal["1m", "1h", "1d"] | Omit = omit,
         end_time: int | Omit = omit,
-        group_by: List[Literal["project_id", "user_id", "api_key_id", "model", "batch", "service_tier", "api_source"]]
+        group_by: List[
+            Literal[
+                "project_id",
+                "user_id",
+                "api_key_id",
+                "model",
+                "batch",
+                "service_tier",
+                "api_source",
+                "completion_window",
+            ]
+        ]
         | Omit = omit,
         limit: int | Omit = omit,
         models: SequenceNotStr[str] | Omit = omit,
@@ -1416,11 +1452,18 @@ class AsyncUsage(AsyncAPIResource):
 
           end_time: End time (Unix seconds) of the query time range, exclusive.
 
-          group_by: Group the usage data by the specified fields. Support fields include
+          group_by: Group the usage data by the specified fields. Supported fields include
               `project_id`, `user_id`, `api_key_id`, `model`, `batch`, `service_tier`,
-              `api_source` or any combination of them. When grouped by `api_source`, results
-              use `agents_api` for attributed Agents API activity and `unlabeled` for all
-              other activity. Without source grouping, `api_source` is null.
+              `api_source`, `completion_window` or any combination of them. When grouped by
+              `api_source`, results use `agents_api` for attributed Agents API activity and
+              `unlabeled` for all other activity. Without source grouping, `api_source` is
+              null. When grouped by `completion_window`, results use `2h`, `8h`, or
+              `unlabeled` when no known or applicable window is available. Without window
+              grouping, `completion_window` is null. Unlabeled does not imply Standard
+              traffic. The field may be omitted when completion-window reporting is
+              unavailable. Completion window is separate from `service_tier`; Batch's 24h
+              window and legacy Flex scheduling are not included. Keep the same grouping and
+              filters when following `next_page`.
 
           limit: Specifies the number of buckets to return.
 
@@ -1480,7 +1523,8 @@ class AsyncUsage(AsyncAPIResource):
         api_key_ids: SequenceNotStr[str] | Omit = omit,
         bucket_width: Literal["1d"] | Omit = omit,
         end_time: int | Omit = omit,
-        group_by: List[Literal["project_id", "user_id", "line_item", "api_key_id", "api_source"]] | Omit = omit,
+        group_by: List[Literal["project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window"]]
+        | Omit = omit,
         limit: int | Omit = omit,
         line_items: SequenceNotStr[str] | Omit = omit,
         page: str | Omit = omit,
@@ -1506,12 +1550,18 @@ class AsyncUsage(AsyncAPIResource):
           end_time: End time (Unix seconds) of the query time range, exclusive.
 
           group_by: Group the costs by the specified fields. Supported fields include `project_id`,
-              `user_id`, `line_item`, `api_key_id`, and `api_source`. Support for combining
-              `user_id` with `project_id` grouping or the `project_ids` filter depends on the
-              organization and requested time range. Unsupported combinations return HTTP 400.
-              When grouped by `api_source`, results use `agents_api` for attributed Agents API
-              activity and `unlabeled` for all other activity. Without source grouping,
-              `api_source` is null.
+              `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`.
+              Support for combining `user_id` with `project_id` grouping or the `project_ids`
+              filter depends on the organization and requested time range. Unsupported
+              combinations return HTTP 400. When grouped by `api_source`, results use
+              `agents_api` for attributed Agents API activity and `unlabeled` for all other
+              activity. Without source grouping, `api_source` is null. When grouped by
+              `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or
+              applicable window is available. Without window grouping, `completion_window` is
+              null. Unlabeled does not imply Standard traffic. The field may be omitted when
+              completion-window reporting is unavailable. Batch's 24h window and legacy Flex
+              scheduling are not included. Existing line item names and exact-name filters are
+              unchanged. Keep the same grouping and filters when following `next_page`.
 
           limit: A limit on the number of buckets to be returned. Limit can range between 1 and
               180, and the default is 7.

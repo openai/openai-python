@@ -68,6 +68,8 @@ class DataResultOrganizationUsageCompletionsResult(BaseModel):
     batch or not.
     """
 
+    completion_window: Optional[Literal["2h", "8h", "unlabeled"]] = None
+
     input_audio_tokens: Optional[int] = None
     """The aggregated number of uncached audio input tokens used."""
 
@@ -490,6 +492,13 @@ class DataResultOrganizationCostsResult(BaseModel):
     activity and `unlabeled` includes all records without published source
     attribution, including historical and unknown origins. Unlabeled does not imply
     direct API usage. Without source grouping, this field is null.
+    """
+
+    completion_window: Optional[Literal["2h", "8h", "unlabeled"]] = None
+    """The background completion window for this result.
+
+    When group_by includes completion_window, the value is 2h, 8h, or unlabeled if
+    the window is unknown or does not apply. Otherwise, the value is null.
     """
 
     line_item: Optional[str] = None

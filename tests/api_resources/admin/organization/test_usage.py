@@ -219,17 +219,17 @@ class TestUsage:
     @parametrize
     def test_method_costs(self, client: OpenAI) -> None:
         usage = client.admin.organization.usage.costs(
-            start_time=0,
+            start_time=1796256000,
         )
         assert_matches_type(UsageCostsResponse, usage, path=["response"])
 
     @parametrize
     def test_method_costs_with_all_params(self, client: OpenAI) -> None:
         usage = client.admin.organization.usage.costs(
-            start_time=0,
+            start_time=1796256000,
             api_key_ids=["string"],
             bucket_width="1d",
-            end_time=0,
+            end_time=1796342400,
             group_by=["project_id"],
             limit=0,
             line_items=["string"],
@@ -241,7 +241,7 @@ class TestUsage:
     @parametrize
     def test_raw_response_costs(self, client: OpenAI) -> None:
         response = client.admin.organization.usage.with_raw_response.costs(
-            start_time=0,
+            start_time=1796256000,
         )
 
         assert response.is_closed is True
@@ -252,7 +252,7 @@ class TestUsage:
     @parametrize
     def test_streaming_response_costs(self, client: OpenAI) -> None:
         with client.admin.organization.usage.with_streaming_response.costs(
-            start_time=0,
+            start_time=1796256000,
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -787,17 +787,17 @@ class TestAsyncUsage:
     @parametrize
     async def test_method_costs(self, async_client: AsyncOpenAI) -> None:
         usage = await async_client.admin.organization.usage.costs(
-            start_time=0,
+            start_time=1796256000,
         )
         assert_matches_type(UsageCostsResponse, usage, path=["response"])
 
     @parametrize
     async def test_method_costs_with_all_params(self, async_client: AsyncOpenAI) -> None:
         usage = await async_client.admin.organization.usage.costs(
-            start_time=0,
+            start_time=1796256000,
             api_key_ids=["string"],
             bucket_width="1d",
-            end_time=0,
+            end_time=1796342400,
             group_by=["project_id"],
             limit=0,
             line_items=["string"],
@@ -809,7 +809,7 @@ class TestAsyncUsage:
     @parametrize
     async def test_raw_response_costs(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.admin.organization.usage.with_raw_response.costs(
-            start_time=0,
+            start_time=1796256000,
         )
 
         assert response.is_closed is True
@@ -820,7 +820,7 @@ class TestAsyncUsage:
     @parametrize
     async def test_streaming_response_costs(self, async_client: AsyncOpenAI) -> None:
         async with async_client.admin.organization.usage.with_streaming_response.costs(
-            start_time=0,
+            start_time=1796256000,
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"

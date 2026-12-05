@@ -11106,12 +11106,14 @@ paths:
         required: true
         schema:
           type: integer
+          example: 1796256000
       - name: end_time
         in: query
         description: End time (Unix seconds) of the query time range, exclusive.
         required: false
         schema:
           type: integer
+          example: 1796342400
       - name: bucket_width
         in: query
         description: Width of each time bucket in response. Currently only `1d` is supported, default to `1d`.
@@ -11147,7 +11149,7 @@ paths:
             type: string
       - name: group_by
         in: query
-        description: Group the costs by the specified fields. Supported fields include `project_id`, `user_id`, `line_item`, `api_key_id`, and `api_source`. Support for combining `user_id` with `project_id` grouping or the `project_ids` filter depends on the organization and requested time range. Unsupported combinations return HTTP 400. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null.
+        description: Group the costs by the specified fields. Supported fields include `project_id`, `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`. Support for combining `user_id` with `project_id` grouping or the `project_ids` filter depends on the organization and requested time range. Unsupported combinations return HTTP 400. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null. When grouped by `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or applicable window is available. Without window grouping, `completion_window` is null. Unlabeled does not imply Standard traffic. The field may be omitted when completion-window reporting is unavailable. Batch's 24h window and legacy Flex scheduling are not included. Existing line item names and exact-name filters are unchanged. Keep the same grouping and filters when following `next_page`.
         required: false
         schema:
           type: array
@@ -11159,6 +11161,7 @@ paths:
             - line_item
             - api_key_id
             - api_source
+            - completion_window
       - name: limit
         in: query
         description: |
@@ -11178,7 +11181,26 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CostsResponseWithDimensions'
+                allOf:
+                - $ref: '#/components/schemas/CostsResponseWithDimensions'
+              example:
+                object: page
+                data:
+                - object: bucket
+                  start_time: 1796256000
+                  end_time: 1796342400
+                  results:
+                  - object: organization.costs.result
+                    amount:
+                      value: 0.06
+                      currency: usd
+                    line_item: null
+                    model: null
+                    token_type: null
+                    completion_window: null
+                    project_id: null
+                has_more: false
+                next_page: null
         '400':
           description: The request parameters are invalid or the requested operation cannot be performed.
           content:
@@ -11199,7 +11221,7 @@ paths:
         - title: Total costs
           request:
             curl: |
-              curl "https://api.openai.com/v1/organization/costs?start_time=1730419200&limit=1" \
+              curl "https://api.openai.com/v1/organization/costs?start_time=1796256000&end_time=1796342400" \
               -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
               -H "Content-Type: application/json"
           response: |
@@ -11208,8 +11230,8 @@ paths:
                 "data": [
                     {
                         "object": "bucket",
-                        "start_time": 1730419200,
-                        "end_time": 1730505600,
+                        "start_time": 1796256000,
+                        "end_time": 1796342400,
                         "results": [
                             {
                                 "object": "organization.costs.result",
@@ -11220,6 +11242,7 @@ paths:
                                 "line_item": null,
                                 "model": null,
                                 "token_type": null,
+                                "completion_window": null,
                                 "project_id": null,
                                 "api_key_id": null,
                                 "quantity": null,
@@ -11231,10 +11254,10 @@ paths:
                 "has_more": false,
                 "next_page": null
             }
-        - title: Costs by line item
+        - title: Costs by line item and completion window
           request:
             curl: |
-              curl "https://api.openai.com/v1/organization/costs?start_time=1730419200&limit=1&group_by=line_item" \
+              curl "https://api.openai.com/v1/organization/costs?start_time=1796256000&end_time=1796342400&group_by=line_item&group_by=completion_window" \
                 -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
                 -H "Content-Type: application/json"
           response: |
@@ -11243,8 +11266,8 @@ paths:
                 "data": [
                     {
                         "object": "bucket",
-                        "start_time": 1730419200,
-                        "end_time": 1730505600,
+                        "start_time": 1796256000,
+                        "end_time": 1796342400,
                         "results": [
                             {
                                 "object": "organization.costs.result",
@@ -11255,6 +11278,7 @@ paths:
                                 "line_item": "gpt-6.2-astra, input_tokens",
                                 "model": "gpt-6.2-astra",
                                 "token_type": "input",
+                                "completion_window": "2h",
                                 "project_id": null,
                                 "api_key_id": null,
                                 "quantity": 10000,
@@ -17073,7 +17097,7 @@ paths:
           type: boolean
       - name: group_by
         in: query
-        description: Group the usage data by the specified fields. Support fields include `project_id`, `user_id`, `api_key_id`, `model`, `batch`, `service_tier`, `api_source` or any combination of them. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null.
+        description: Group the usage data by the specified fields. Supported fields include `project_id`, `user_id`, `api_key_id`, `model`, `batch`, `service_tier`, `api_source`, `completion_window` or any combination of them. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null. When grouped by `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or applicable window is available. Without window grouping, `completion_window` is null. Unlabeled does not imply Standard traffic. The field may be omitted when completion-window reporting is unavailable. Completion window is separate from `service_tier`; Batch's 24h window and legacy Flex scheduling are not included. Keep the same grouping and filters when following `next_page`.
         required: false
         schema:
           type: array
@@ -17087,6 +17111,7 @@ paths:
             - batch
             - service_tier
             - api_source
+            - completion_window
       - name: limit
         in: query
         description: |
@@ -74322,6 +74347,8 @@ components:
       type: object
       description: The aggregated completions usage details of the specific time bucket.
       properties:
+        completion_window:
+          $ref: '#/components/schemas/completion_window'
         api_source:
           description: When grouped by `api_source`, `agents_api` identifies attributed Agents API activity and `unlabeled` includes all records without published source attribution, including historical and unknown origins. Unlabeled does not imply direct API usage. Without source grouping, this field is null.
           anyOf:
@@ -74448,7 +74475,8 @@ components:
               "api_key_id": "key_abc",
               "model": "gpt-6.2-astra",
               "batch": false,
-              "service_tier": "default"
+              "service_tier": "default",
+              "completion_window": null
           }
     UsageEmbeddingsResult:
       type: object
@@ -116606,6 +116634,11 @@ components:
       - results
     PublicOrganizationCostResultModel:
       properties:
+        completion_window:
+          anyOf:
+          - description: The background completion window for this result. When group_by includes completion_window, the value is 2h, 8h, or unlabeled if the window is unknown or does not apply. Otherwise, the value is null.
+            $ref: '#/components/schemas/ReportedCompletionWindow'
+          - type: 'null'
         api_source:
           anyOf:
           - type: string
@@ -117365,6 +117398,17 @@ components:
       - next
       - has_more
       additionalProperties: false
+    ReportedCompletionWindow:
+      type: string
+      enum:
+      - 2h
+      - 8h
+      - unlabeled
+    completion_window:
+      anyOf:
+      - description: The background completion window for this result. When group_by includes completion_window, the value is 2h, 8h, or unlabeled if the window is unknown or does not apply. Otherwise, the value is null.
+        $ref: '#/components/schemas/ReportedCompletionWindow'
+      - type: 'null'
     CostsResultWithDimensions:
       type: object
       description: The aggregated costs details of the specific time bucket.
@@ -117426,6 +117470,11 @@ components:
           anyOf:
           - type: string
             description: 'The billed token category: `input`, `output`, `input_cached`, `input_cache_write_30m`, `input_cache_write_12h`, or `total`. For inference charges, `input` excludes separately billed cache reads and writes. For Scale Tier purchases, these categories describe purchased capacity. Null when line_item is null or when the category is unknown or inapplicable. Additional values may be introduced in the future.'
+          - type: 'null'
+        completion_window:
+          anyOf:
+          - description: The background completion window for this result. When group_by includes completion_window, the value is 2h, 8h, or unlabeled if the window is unknown or does not apply. Otherwise, the value is null.
+            $ref: '#/components/schemas/ReportedCompletionWindow'
           - type: 'null'
       required:
       - object
