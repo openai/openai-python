@@ -1895,7 +1895,7 @@
     },
     "src/openai/types/beta/agent_session.py": {
       "mode": "100644",
-      "sha256": "03ba34e1d398eff589652979a9454d95a9a43478e6a44a35a2adb33d02cacb09"
+      "sha256": "aad058844c2b5344fa81675d877a4b0425161a19c572b5d7a728f7652298a594"
     },
     "src/openai/types/beta/agent_session_assistant_message.py": {
       "mode": "100644",
@@ -2363,7 +2363,7 @@
     },
     "src/openai/types/beta/agents/sessions/turn.py": {
       "mode": "100644",
-      "sha256": "761ca9a889e858764e75aa56d624a329a9cc5bf6c4ff877bc5d232d827460357"
+      "sha256": "bc3d28085e2923e509f6d18685c7449e524fa97092a5fa005f7a22f88ee3c323"
     },
     "src/openai/types/beta/agents/sessions/turn_list_params.py": {
       "mode": "100644",
@@ -3739,7 +3739,7 @@
     },
     "src/openai/types/beta/subagent.py": {
       "mode": "100644",
-      "sha256": "ff5ff857b79d55cc03953cca15a3569bff17bf36be1353abc0ae8f569d14b4b6"
+      "sha256": "429c282486fa6d5a1599e81b7287bbab119485e1b304bb40d140eae645292abc"
     },
     "src/openai/types/beta/summary_text.py": {
       "mode": "100644",
