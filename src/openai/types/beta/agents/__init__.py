@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from .vault import Vault as Vault
 from .automation import Automation as Automation
+from .memory_store import MemoryStore as MemoryStore
 from .vault_status import VaultStatus as VaultStatus
+from .history_store import HistoryStore as HistoryStore
 from .vault_deleted import VaultDeleted as VaultDeleted
 from .environment_info import EnvironmentInfo as EnvironmentInfo
 from .automation_target import AutomationTarget as AutomationTarget
@@ -16,6 +18,7 @@ from .session_list_params import SessionListParams as SessionListParams
 from .vault_create_params import VaultCreateParams as VaultCreateParams
 from .vault_update_params import VaultUpdateParams as VaultUpdateParams
 from .automation_created_by import AutomationCreatedBy as AutomationCreatedBy
+from .history_store_deleted import HistoryStoreDeleted as HistoryStoreDeleted
 from .session_create_params import SessionCreateParams as SessionCreateParams
 from .session_update_params import SessionUpdateParams as SessionUpdateParams
 from .automation_environment import AutomationEnvironment as AutomationEnvironment
@@ -25,6 +28,12 @@ from .automation_target_param import AutomationTargetParam as AutomationTargetPa
 from .environment_list_params import EnvironmentListParams as EnvironmentListParams
 from .automation_create_params import AutomationCreateParams as AutomationCreateParams
 from .automation_update_params import AutomationUpdateParams as AutomationUpdateParams
+from .memory_store_list_params import MemoryStoreListParams as MemoryStoreListParams
 from .automation_metadata_param import AutomationMetadataParam as AutomationMetadataParam
 from .environment_create_params import EnvironmentCreateParams as EnvironmentCreateParams
+from .history_store_list_params import HistoryStoreListParams as HistoryStoreListParams
 from .vault_status_filter_param import VaultStatusFilterParam as VaultStatusFilterParam
+from .memory_store_create_params import MemoryStoreCreateParams as MemoryStoreCreateParams
+from .memory_store_update_params import MemoryStoreUpdateParams as MemoryStoreUpdateParams
+from .history_store_create_params import HistoryStoreCreateParams as HistoryStoreCreateParams
+from .history_store_update_params import HistoryStoreUpdateParams as HistoryStoreUpdateParams
