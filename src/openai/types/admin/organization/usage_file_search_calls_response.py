@@ -68,6 +68,8 @@ class DataResultOrganizationUsageCompletionsResult(BaseModel):
     batch or not.
     """
 
+    completion_window: Optional[Literal["2h", "8h", "unlabeled"]] = None
+
     input_audio_tokens: Optional[int] = None
     """The aggregated number of uncached audio input tokens used."""
 
