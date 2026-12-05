@@ -65,13 +65,14 @@ def test_existing_delta_semantics(
 
 
 @pytest.mark.parametrize(
-    "entry,error,match",
+    "entry,error,message",
     [
-        ("invalid", TypeError, "not a dictionary"),
-        ({"text": "invalid"}, RuntimeError, "an `index` key"),
-        ({"index": "0"}, TypeError, "not an integer"),
+        ("invalid", TypeError, "Unexpected list delta entry is not a dictionary"),
+        ({"function": {"arguments": "invalid"}}, RuntimeError, "Expected list delta entry to have an `index` key"),
+        ({"index": "0"}, TypeError, "Unexpected, list delta entry `index` value is not an integer"),
     ],
 )
-def test_invalid_indexed_delta(entry: object, error: type[Exception], match: str) -> None:
-    with pytest.raises(error, match=match):
+def test_invalid_indexed_delta(entry: object, error: type[Exception], message: str) -> None:
+    with pytest.raises(error) as exc_info:
         accumulate_delta({"content": [{"index": 0, "text": "a"}]}, {"content": [entry]})
+    assert str(exc_info.value) == message
