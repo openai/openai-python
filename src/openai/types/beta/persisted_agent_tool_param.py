@@ -18,6 +18,8 @@ __all__ = [
     "PersistedAgentToolConfigParamWebSearchLocation",
     "PersistedAgentToolConfigParamComputerUse",
     "PersistedAgentToolConfigParamAutomations",
+    "PersistedAgentToolConfigParamMemory",
+    "PersistedAgentToolConfigParamHistory",
 ]
 
 _PersistedAgentToolConfigParamFunctionReservedKeywords = TypedDict(
@@ -163,6 +165,32 @@ class PersistedAgentToolConfigParamAutomations(TypedDict, total=False):
     """The type of the object. Always `automations`."""
 
 
+class PersistedAgentToolConfigParamMemory(TypedDict, total=False):
+    """Enables notes in a project-owned memory store."""
+
+    type: Required[Literal["memory"]]
+    """The type of the object. Always `memory`."""
+
+    instructions: Optional[str]
+    """Additional instructions for this memory store."""
+
+    store_id: Optional[str]
+    """
+    Share an existing store in this project, or omit to create a store for the
+    session.
+    """
+
+
+class PersistedAgentToolConfigParamHistory(TypedDict, total=False):
+    """Search, list, and read indexed session history."""
+
+    type: Required[Literal["history"]]
+    """The type of the object. Always `history`."""
+
+    store_id: Optional[str]
+    """Reuse a project-owned history store, or omit to create one."""
+
+
 PersistedAgentToolParam: TypeAlias = Union[
     PersistedAgentToolConfigParamFunction,
     PersistedAgentToolConfigParamToolSearch,
@@ -171,4 +199,6 @@ PersistedAgentToolParam: TypeAlias = Union[
     PersistedAgentToolConfigParamWebSearch,
     PersistedAgentToolConfigParamComputerUse,
     PersistedAgentToolConfigParamAutomations,
+    PersistedAgentToolConfigParamMemory,
+    PersistedAgentToolConfigParamHistory,
 ]

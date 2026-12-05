@@ -39465,6 +39465,1079 @@ paths:
             }
       security:
       - AdminApiKeyAuth: []
+  /agents/history_stores:
+    post:
+      operationId: createHistoryStore
+      summary: Create a history store
+      description: Create a history store.
+      tags:
+      - Agents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreParams'
+        required: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    get:
+      operationId: listHistoryStores
+      summary: List history stores
+      description: List history stores.
+      tags:
+      - Agents
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: page
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+        description: Pass the next cursor from the previous page, even if that page was empty.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryStoreList'
+                description: A page of history stores.
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/history_stores/{store_id}:
+    get:
+      operationId: retrieveHistoryStore
+      summary: Retrieve a history store
+      description: Retrieve a history store.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    post:
+      operationId: updateHistoryStore
+      summary: Update a history store
+      description: Update a history store name or metadata.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreParams'
+        required: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    delete:
+      operationId: deleteHistoryStore
+      summary: Delete a history store
+      description: Delete a history store without deleting its source sessions.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedHistoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/history_stores/{store_id}/sessions:
+    get:
+      operationId: listHistoryStoreSessions
+      summary: List history store sessions
+      description: List sessions enrolled in a history store.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: page
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+        description: Pass the next cursor from the previous page, even if that page was empty.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryStoreSessionList'
+                description: A page of member sessions.
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/memory_stores:
+    post:
+      operationId: createMemoryStore
+      summary: Create a memory store
+      description: Create a memory store.
+      tags:
+      - Agents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreParams'
+        required: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    get:
+      operationId: listMemoryStores
+      summary: List memory stores
+      description: List memory stores.
+      tags:
+      - Agents
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: page
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+        description: Pass the next cursor from the previous page, even if that page was empty.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryStoreList'
+                description: A page of memory stores.
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/memory_stores/{store_id}:
+    get:
+      operationId: retrieveMemoryStore
+      summary: Retrieve a memory store
+      description: Retrieve a memory store.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    post:
+      operationId: updateMemoryStore
+      summary: Update a memory store
+      description: Update a memory store.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreParams'
+        required: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryStoreResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/memory_stores/{store_id}/notes:
+    post:
+      operationId: createMemoryNote
+      summary: Create a memory note
+      description: Create a memory note.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNoteParams'
+        required: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryNoteResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    get:
+      operationId: listMemoryNotes
+      summary: List memory notes
+      description: List memory notes.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: after
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryNoteList'
+                description: A page of memory note metadata.
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/memory_stores/{store_id}/notes/{note_id}:
+    get:
+      operationId: retrieveMemoryNote
+      summary: Retrieve a memory note
+      description: Retrieve a memory note.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: note_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryNoteResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    post:
+      operationId: updateMemoryNote
+      summary: Update a memory note
+      description: Update a memory note.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: note_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNoteParams'
+        required: true
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryNoteResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+    delete:
+      operationId: deleteMemoryNote
+      summary: Delete a memory note
+      description: Delete a memory note.
+      tags:
+      - Agents
+      parameters:
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: note_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: expected_revision
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedMemoryResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
 webhooks:
   agent_environment_expired:
     post:
@@ -87897,6 +88970,8 @@ components:
           web_search: '#/components/schemas/AgentToolResourceWebSearch'
           computer_use: '#/components/schemas/AgentToolResourceComputerUse'
           automations: '#/components/schemas/AgentToolResourceAutomations'
+          memory: '#/components/schemas/AgentToolResourceMemory'
+          history: '#/components/schemas/AgentToolResourceHistory'
       x-oai-discriminator-values:
       - function
       - programmatic_tool_calling
@@ -87904,6 +88979,8 @@ components:
       - web_search
       - computer_use
       - automations
+      - memory
+      - history
       anyOf:
       - $ref: '#/components/schemas/AgentToolResourceFunction'
       - $ref: '#/components/schemas/AgentToolResourceProgrammaticToolCalling'
@@ -87911,6 +88988,8 @@ components:
       - $ref: '#/components/schemas/AgentToolResourceWebSearch'
       - $ref: '#/components/schemas/AgentToolResourceComputerUse'
       - $ref: '#/components/schemas/AgentToolResourceAutomations'
+      - $ref: '#/components/schemas/AgentToolResourceMemory'
+      - $ref: '#/components/schemas/AgentToolResourceHistory'
     MultiAgentConfigResource:
       type: object
       properties:
@@ -89407,6 +90486,8 @@ components:
           web_search: '#/components/schemas/AgentToolConfigParamWebSearch'
           computer_use: '#/components/schemas/AgentToolConfigParamComputerUse'
           automations: '#/components/schemas/AgentToolConfigParamAutomations'
+          memory: '#/components/schemas/AgentToolConfigParamMemory'
+          history: '#/components/schemas/AgentToolConfigParamHistory'
       x-oai-discriminator-values:
       - function
       - tool_search
@@ -89415,6 +90496,8 @@ components:
       - web_search
       - computer_use
       - automations
+      - memory
+      - history
       anyOf:
       - $ref: '#/components/schemas/AgentToolConfigParamFunction'
       - $ref: '#/components/schemas/AgentToolConfigParamToolSearch'
@@ -89423,6 +90506,8 @@ components:
       - $ref: '#/components/schemas/AgentToolConfigParamWebSearch'
       - $ref: '#/components/schemas/AgentToolConfigParamComputerUse'
       - $ref: '#/components/schemas/AgentToolConfigParamAutomations'
+      - $ref: '#/components/schemas/AgentToolConfigParamMemory'
+      - $ref: '#/components/schemas/AgentToolConfigParamHistory'
     SessionAgentConfigParam:
       type: object
       properties:
@@ -92871,6 +93956,8 @@ components:
           web_search: '#/components/schemas/PersistedAgentToolResourceWebSearch'
           computer_use: '#/components/schemas/PersistedAgentToolResourceComputerUse'
           automations: '#/components/schemas/PersistedAgentToolResourceAutomations'
+          memory: '#/components/schemas/PersistedAgentToolResourceMemory'
+          history: '#/components/schemas/PersistedAgentToolResourceHistory'
       x-oai-discriminator-values:
       - function
       - tool_search
@@ -92879,6 +93966,8 @@ components:
       - web_search
       - computer_use
       - automations
+      - memory
+      - history
       anyOf:
       - $ref: '#/components/schemas/PersistedAgentToolResourceFunction'
       - $ref: '#/components/schemas/PersistedAgentToolResourceToolSearch'
@@ -92887,6 +93976,8 @@ components:
       - $ref: '#/components/schemas/PersistedAgentToolResourceWebSearch'
       - $ref: '#/components/schemas/PersistedAgentToolResourceComputerUse'
       - $ref: '#/components/schemas/PersistedAgentToolResourceAutomations'
+      - $ref: '#/components/schemas/PersistedAgentToolResourceMemory'
+      - $ref: '#/components/schemas/PersistedAgentToolResourceHistory'
     AgentResource:
       type: object
       properties:
@@ -93345,6 +94436,8 @@ components:
           web_search: '#/components/schemas/PersistedAgentToolConfigParamWebSearch'
           computer_use: '#/components/schemas/PersistedAgentToolConfigParamComputerUse'
           automations: '#/components/schemas/PersistedAgentToolConfigParamAutomations'
+          memory: '#/components/schemas/PersistedAgentToolConfigParamMemory'
+          history: '#/components/schemas/PersistedAgentToolConfigParamHistory'
       x-oai-discriminator-values:
       - function
       - tool_search
@@ -93353,6 +94446,8 @@ components:
       - web_search
       - computer_use
       - automations
+      - memory
+      - history
       anyOf:
       - $ref: '#/components/schemas/PersistedAgentToolConfigParamFunction'
       - $ref: '#/components/schemas/PersistedAgentToolConfigParamToolSearch'
@@ -93361,6 +94456,8 @@ components:
       - $ref: '#/components/schemas/PersistedAgentToolConfigParamWebSearch'
       - $ref: '#/components/schemas/PersistedAgentToolConfigParamComputerUse'
       - $ref: '#/components/schemas/PersistedAgentToolConfigParamAutomations'
+      - $ref: '#/components/schemas/PersistedAgentToolConfigParamMemory'
+      - $ref: '#/components/schemas/PersistedAgentToolConfigParamHistory'
     CreateAgentParams:
       type: object
       properties:
@@ -115738,6 +116835,536 @@ components:
       type: object
       required: []
       description: Routing for customer-hosted PSP storage.
+    StoreParams:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 0
+            maxLength: 1048576
+          propertyNames:
+            type: string
+            minLength: 1
+            maxLength: 256
+          minProperties: 0
+          maxProperties: 1024
+      additionalProperties: false
+    HistoryStoreResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        created_at:
+          type: integer
+          format: int64
+        name:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+        metadata:
+          type:
+          - object
+          - 'null'
+          additionalProperties:
+            type: string
+            minLength: 0
+          propertyNames:
+            type: string
+            minLength: 0
+          minProperties: 0
+      required:
+      - id
+      - created_at
+      - name
+      - metadata
+      additionalProperties: false
+    DeletedHistoryStoreResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        deleted:
+          type: boolean
+      required:
+      - id
+      - deleted
+      additionalProperties: false
+    HistoryStoreSessionList:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - page
+          default: page
+          x-stainless-const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionResource'
+          minItems: 0
+          maxItems: 2000
+        next:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Pass this cursor as page to continue scanning. Null means the scan is complete.
+        has_more:
+          type: boolean
+          description: More candidates remain to check. A page can contain fewer than limit results or be empty.
+      required:
+      - object
+      - data
+      - next
+      - has_more
+      additionalProperties: false
+    MemoryStoreResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        created_at:
+          type: integer
+          format: int64
+        name:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+        metadata:
+          type:
+          - object
+          - 'null'
+          additionalProperties:
+            type: string
+            minLength: 0
+          propertyNames:
+            type: string
+            minLength: 0
+          minProperties: 0
+      required:
+      - id
+      - created_at
+      - name
+      - metadata
+      additionalProperties: false
+    CreateNoteParams:
+      type: object
+      properties:
+        path:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        content:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      required:
+      - path
+      - content
+      additionalProperties: false
+    MemoryNoteResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        path:
+          type: string
+          minLength: 0
+        content:
+          type: string
+          minLength: 0
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+        created_at:
+          type: integer
+          format: int64
+        updated_at:
+          type: integer
+          format: int64
+      required:
+      - id
+      - path
+      - content
+      - revision
+      - created_at
+      - updated_at
+      additionalProperties: false
+    MemoryNoteList:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - list
+          default: list
+          x-stainless-const: true
+          description: The object type, which is always `list`.
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemoryNoteMetadataResource'
+          minItems: 0
+          maxItems: 2000
+          description: The resources returned in this page, in the requested sort order.
+        first_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: The ID of the first resource in `data`, or `null` if the page is empty.
+        last_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: The ID of the last resource in `data`, or `null` if the page is empty. Pass this as `after` with the same order and filters.
+        has_more:
+          type: boolean
+          description: Whether there are more resources to retrieve after this page.
+      required:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+      additionalProperties: false
+      description: A page of Agents API resources, with IDs for retrieving additional pages.
+    UpdateNoteParams:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        expected_revision:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - content
+      - expected_revision
+      additionalProperties: false
+    DeletedMemoryResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        deleted:
+          type: boolean
+      required:
+      - id
+      - deleted
+      additionalProperties: false
+    AgentToolConfigParamMemory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - memory
+          default: memory
+          x-stainless-const: true
+          description: The type of the object. Always `memory`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Share an existing store in this project, or omit to create a store for the session.
+        instructions:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Additional instructions for this memory store.
+      required:
+      - type
+      additionalProperties: false
+      description: Enables notes in a project-owned memory store.
+    AgentToolConfigParamHistory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - history
+          default: history
+          x-stainless-const: true
+          description: The type of the object. Always `history`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Reuse a project-owned history store, or omit to create one.
+      required:
+      - type
+      additionalProperties: false
+      description: Search, list, and read indexed session history.
+    AgentToolResourceMemory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - memory
+          default: memory
+          x-stainless-const: true
+          description: The type of the object. Always `memory`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Share an existing store in this project, or omit to create a store for the session.
+        memory_store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Deprecated response alias for `store_id`.
+          deprecated: true
+        instructions:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Additional instructions for this memory store.
+      required:
+      - type
+      - store_id
+      - instructions
+      additionalProperties: false
+      description: Enables notes in a project-owned memory store.
+    AgentToolResourceHistory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - history
+          default: history
+          x-stainless-const: true
+          description: The type of the object. Always `history`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+      required:
+      - type
+      - store_id
+      additionalProperties: false
+      description: Search, list, and read indexed session history.
+    PersistedAgentToolConfigParamMemory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - memory
+          default: memory
+          x-stainless-const: true
+          description: The type of the object. Always `memory`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Share an existing store in this project, or omit to create a store for the session.
+        instructions:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Additional instructions for this memory store.
+      required:
+      - type
+      additionalProperties: false
+      description: Enables notes in a project-owned memory store.
+    PersistedAgentToolConfigParamHistory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - history
+          default: history
+          x-stainless-const: true
+          description: The type of the object. Always `history`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Reuse a project-owned history store, or omit to create one.
+      required:
+      - type
+      additionalProperties: false
+      description: Search, list, and read indexed session history.
+    PersistedAgentToolResourceMemory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - memory
+          default: memory
+          x-stainless-const: true
+          description: The type of the object. Always `memory`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Share an existing store in this project, or omit to create a store for the session.
+        memory_store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Deprecated response alias for `store_id`.
+          deprecated: true
+        instructions:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Additional instructions for this memory store.
+      required:
+      - type
+      - store_id
+      - instructions
+      additionalProperties: false
+      description: Enables notes in a project-owned memory store.
+    PersistedAgentToolResourceHistory:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - history
+          default: history
+          x-stainless-const: true
+          description: The type of the object. Always `history`.
+        store_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+      required:
+      - type
+      - store_id
+      additionalProperties: false
+      description: Search, list, and read indexed session history.
+    MemoryNoteMetadataResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        path:
+          type: string
+          minLength: 0
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+        created_at:
+          type: integer
+          format: int64
+        updated_at:
+          type: integer
+          format: int64
+      required:
+      - id
+      - path
+      - revision
+      - created_at
+      - updated_at
+      additionalProperties: false
+    MemoryStoreList:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - page
+          default: page
+          x-stainless-const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemoryStoreResource'
+          minItems: 0
+          maxItems: 2000
+        next:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Pass this cursor as page to continue scanning. Null means the scan is complete.
+        has_more:
+          type: boolean
+          description: More candidates remain to check. A page can contain fewer than limit results or be empty.
+      required:
+      - object
+      - data
+      - next
+      - has_more
+      additionalProperties: false
+    HistoryStoreList:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - page
+          default: page
+          x-stainless-const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryStoreResource'
+          minItems: 0
+          maxItems: 2000
+        next:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: Pass this cursor as page to continue scanning. Null means the scan is complete.
+        has_more:
+          type: boolean
+          description: More candidates remain to check. A page can contain fewer than limit results or be empty.
+      required:
+      - object
+      - data
+      - next
+      - has_more
+      additionalProperties: false
     CostsResultWithDimensions:
       type: object
       description: The aggregated costs details of the specific time bucket.

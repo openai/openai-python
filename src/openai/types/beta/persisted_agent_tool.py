@@ -19,6 +19,8 @@ __all__ = [
     "PersistedAgentToolResourceWebSearchLocation",
     "PersistedAgentToolResourceComputerUse",
     "PersistedAgentToolResourceAutomations",
+    "PersistedAgentToolResourceMemory",
+    "PersistedAgentToolResourceHistory",
 ]
 
 
@@ -141,6 +143,34 @@ class PersistedAgentToolResourceAutomations(BaseModel):
     """The type of the object. Always `automations`."""
 
 
+class PersistedAgentToolResourceMemory(BaseModel):
+    """Enables notes in a project-owned memory store."""
+
+    instructions: Optional[str] = None
+    """Additional instructions for this memory store."""
+
+    store_id: Optional[str] = None
+    """
+    Share an existing store in this project, or omit to create a store for the
+    session.
+    """
+
+    type: Literal["memory"]
+    """The type of the object. Always `memory`."""
+
+    memory_store_id: Optional[str] = None
+    """Deprecated response alias for `store_id`."""
+
+
+class PersistedAgentToolResourceHistory(BaseModel):
+    """Search, list, and read indexed session history."""
+
+    store_id: Optional[str] = None
+
+    type: Literal["history"]
+    """The type of the object. Always `history`."""
+
+
 PersistedAgentTool: TypeAlias = Annotated[
     Union[
         PersistedAgentToolResourceFunction,
@@ -150,6 +180,8 @@ PersistedAgentTool: TypeAlias = Annotated[
         PersistedAgentToolResourceWebSearch,
         PersistedAgentToolResourceComputerUse,
         PersistedAgentToolResourceAutomations,
+        PersistedAgentToolResourceMemory,
+        PersistedAgentToolResourceHistory,
     ],
     PropertyInfo(discriminator="type"),
 ]

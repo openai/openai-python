@@ -18,6 +18,8 @@ __all__ = [
     "AgentToolResourceWebSearchLocation",
     "AgentToolResourceComputerUse",
     "AgentToolResourceAutomations",
+    "AgentToolResourceMemory",
+    "AgentToolResourceHistory",
 ]
 
 
@@ -136,6 +138,34 @@ class AgentToolResourceAutomations(BaseModel):
     """The type of the object. Always `automations`."""
 
 
+class AgentToolResourceMemory(BaseModel):
+    """Enables notes in a project-owned memory store."""
+
+    instructions: Optional[str] = None
+    """Additional instructions for this memory store."""
+
+    store_id: Optional[str] = None
+    """
+    Share an existing store in this project, or omit to create a store for the
+    session.
+    """
+
+    type: Literal["memory"]
+    """The type of the object. Always `memory`."""
+
+    memory_store_id: Optional[str] = None
+    """Deprecated response alias for `store_id`."""
+
+
+class AgentToolResourceHistory(BaseModel):
+    """Search, list, and read indexed session history."""
+
+    store_id: Optional[str] = None
+
+    type: Literal["history"]
+    """The type of the object. Always `history`."""
+
+
 AgentTool: TypeAlias = Annotated[
     Union[
         AgentToolResourceFunction,
@@ -144,6 +174,8 @@ AgentTool: TypeAlias = Annotated[
         AgentToolResourceWebSearch,
         AgentToolResourceComputerUse,
         AgentToolResourceAutomations,
+        AgentToolResourceMemory,
+        AgentToolResourceHistory,
     ],
     PropertyInfo(discriminator="type"),
 ]
