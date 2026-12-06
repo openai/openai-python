@@ -268,7 +268,8 @@ class SpendControl(BaseModel):
 
     consumed: Optional[int] = None
     """
-    Best-effort recorded spend floored to whole USD cents, or null when unavailable.
+    Best-effort recorded spend for the session, including its subagents, floored to
+    whole USD cents. Null when unavailable.
     """
 
     limit: Optional[int] = None
@@ -331,9 +332,9 @@ class AgentSession(BaseModel):
     """
 
     usage: Optional[TokenUsage] = None
-    """Best-effort token usage for the session, or null if unknown.
-
-    Recorded usage may change.
+    """
+    Best-effort token usage for the session, including its subagents, or null if
+    unknown. Recorded usage may change.
     """
 
     vault_ids: List[str]

@@ -4,6 +4,7 @@ from typing import List, Optional
 from typing_extensions import Literal
 
 from ..._models import BaseModel
+from .token_usage import TokenUsage
 from .agent_content import AgentContent
 
 __all__ = ["Subagent"]
@@ -51,4 +52,11 @@ class Subagent(BaseModel):
 
     - `active` - The subagent remains available, including while idle between turns.
     - `closed` - The subagent is closed.
+    """
+
+    usage: Optional[TokenUsage] = None
+    """
+    Best-effort token usage across this subagent's own turns, including turns after
+    a resume. On list and retrieve, null means a subtotal is unavailable. Nested
+    subagents have their own subtotals. Session usage already includes these tokens.
     """
