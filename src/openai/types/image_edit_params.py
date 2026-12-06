@@ -110,6 +110,12 @@ class ImageEditParamsBase(TypedDict, total=False):
       image model instead.
     """
 
+    moderation: Literal["auto", "low"]
+    """Controls content filtering for GPT Image edits.
+
+    Use `auto` for standard filtering or `low` for less restrictive filtering.
+    """
+
     n: Optional[int]
     """The number of images to generate. Must be between 1 and 10."""
 

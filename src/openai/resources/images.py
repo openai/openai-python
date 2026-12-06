@@ -150,6 +150,7 @@ class Images(SyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -240,6 +241,9 @@ class Images(SyncAPIResource):
                 gpt-image-2.5-sunburst or gpt-image-2.5-flare instead.
               - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
                 image model instead.
+
+          moderation: Controls content filtering for GPT Image edits. Use `auto` for standard
+              filtering or `low` for less restrictive filtering.
 
           n: The number of images to generate. Must be between 1 and 10.
 
@@ -334,6 +338,7 @@ class Images(SyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -428,6 +433,9 @@ class Images(SyncAPIResource):
               - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
                 image model instead.
 
+          moderation: Controls content filtering for GPT Image edits. Use `auto` for standard
+              filtering or `low` for less restrictive filtering.
+
           n: The number of images to generate. Must be between 1 and 10.
 
           output_compression: The compression level (0-100%) for the generated images. This parameter is only
@@ -517,6 +525,7 @@ class Images(SyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -611,6 +620,9 @@ class Images(SyncAPIResource):
               - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
                 image model instead.
 
+          moderation: Controls content filtering for GPT Image edits. Use `auto` for standard
+              filtering or `low` for less restrictive filtering.
+
           n: The number of images to generate. Must be between 1 and 10.
 
           output_compression: The compression level (0-100%) for the generated images. This parameter is only
@@ -699,6 +711,7 @@ class Images(SyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -730,6 +743,7 @@ class Images(SyncAPIResource):
                 "markup": markup,
                 "mask": mask,
                 "model": model,
+                "moderation": moderation,
                 "n": n,
                 "output_compression": output_compression,
                 "output_format": output_format,
@@ -1489,6 +1503,7 @@ class AsyncImages(AsyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -1579,6 +1594,9 @@ class AsyncImages(AsyncAPIResource):
                 gpt-image-2.5-sunburst or gpt-image-2.5-flare instead.
               - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
                 image model instead.
+
+          moderation: Controls content filtering for GPT Image edits. Use `auto` for standard
+              filtering or `low` for less restrictive filtering.
 
           n: The number of images to generate. Must be between 1 and 10.
 
@@ -1673,6 +1691,7 @@ class AsyncImages(AsyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -1767,6 +1786,9 @@ class AsyncImages(AsyncAPIResource):
               - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
                 image model instead.
 
+          moderation: Controls content filtering for GPT Image edits. Use `auto` for standard
+              filtering or `low` for less restrictive filtering.
+
           n: The number of images to generate. Must be between 1 and 10.
 
           output_compression: The compression level (0-100%) for the generated images. This parameter is only
@@ -1856,6 +1878,7 @@ class AsyncImages(AsyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -1950,6 +1973,9 @@ class AsyncImages(AsyncAPIResource):
               - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
                 image model instead.
 
+          moderation: Controls content filtering for GPT Image edits. Use `auto` for standard
+              filtering or `low` for less restrictive filtering.
+
           n: The number of images to generate. Must be between 1 and 10.
 
           output_compression: The compression level (0-100%) for the generated images. This parameter is only
@@ -2038,6 +2064,7 @@ class AsyncImages(AsyncAPIResource):
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
         model: Union[str, ImageModel, None] | Omit = omit,
+        moderation: Literal["auto", "low"] | Omit = omit,
         n: Optional[int] | Omit = omit,
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
@@ -2069,6 +2096,7 @@ class AsyncImages(AsyncAPIResource):
                 "markup": markup,
                 "mask": mask,
                 "model": model,
+                "moderation": moderation,
                 "n": n,
                 "output_compression": output_compression,
                 "output_format": output_format,

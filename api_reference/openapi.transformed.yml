@@ -47323,6 +47323,10 @@ components:
           example: high
           description: |
             The quality of the image that will be generated for GPT image models. The GPT image models support `low`, `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including their `2026-09-08` snapshots, also support `xhigh` and `max`. Defaults to `auto`.
+        moderation:
+          $ref: '#/components/schemas/ImageModeration'
+          default: auto
+          description: Controls content filtering for GPT Image edits. Use `auto` for standard filtering or `low` for less restrictive filtering.
       required:
       - prompt
       - image
@@ -117461,6 +117465,11 @@ components:
       - description: The background completion window for this result. When group_by includes completion_window, the value is 2h, 8h, or unlabeled if the window is unknown or does not apply. Otherwise, the value is null.
         $ref: '#/components/schemas/ReportedCompletionWindow'
       - type: 'null'
+    ImageModeration:
+      type: string
+      enum:
+      - auto
+      - low
     CostsResultWithDimensions:
       type: object
       description: The aggregated costs details of the specific time bucket.
