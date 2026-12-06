@@ -8,10 +8,13 @@ from typing_extensions import Literal, Required, TypedDict
 from ...._types import SequenceNotStr
 from ..agent_tool_param import AgentToolParam
 
-__all__ = ["SessionUpdateParams", "Agent", "AgentReasoning", "PromptCacheOptions", "SpendControl"]
+__all__ = ["SessionUpdateParams", "AccessPrograms", "Agent", "AgentReasoning", "PromptCacheOptions", "SpendControl"]
 
 
 class SessionUpdateParams(TypedDict, total=False):
+    access_programs: Optional[AccessPrograms]
+    """Cyber program for subsequent turns. Send null to restore the model default."""
+
     agent: Agent
     """Agent settings to update on this session. Omitted fields stay unchanged."""
 
@@ -48,6 +51,16 @@ class SessionUpdateParams(TypedDict, total=False):
     """Replaces the session's referenced vaults.
 
     Omit to retain them; null or [] clears them.
+    """
+
+
+class AccessPrograms(TypedDict, total=False):
+    """Cyber program for subsequent turns. Send null to restore the model default."""
+
+    cyber: Optional[Literal["standard", "daybreak_blue", "daybreak_red"]]
+    """Cyber access program for subsequent turns.
+
+    Omit to keep the current selection or send null to restore the model default.
     """
 
 

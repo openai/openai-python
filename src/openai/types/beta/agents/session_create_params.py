@@ -16,6 +16,7 @@ from ..agent_session_input_message_param import AgentSessionInputMessageParam
 
 __all__ = [
     "SessionCreateParamsBase",
+    "AccessPrograms",
     "Agent",
     "AgentCompaction",
     "AgentExperimental",
@@ -30,6 +31,12 @@ __all__ = [
 class SessionCreateParamsBase(TypedDict, total=False):
     environment: Required[EnvironmentParam]
     """An inline execution environment or a reference to an environment template."""
+
+    access_programs: AccessPrograms
+    """Cyber access program for all turns in this session.
+
+    Omit to use the model default.
+    """
 
     agent: Agent
     """Agent configuration.
@@ -84,6 +91,19 @@ class SessionCreateParamsBase(TypedDict, total=False):
 
     vault_ids: Optional[SequenceNotStr[str]]
     """The IDs of vaults made available to the session."""
+
+
+class AccessPrograms(TypedDict, total=False):
+    """Cyber access program for all turns in this session.
+
+    Omit to use the model default.
+    """
+
+    cyber: Literal["standard", "daybreak_blue", "daybreak_red"]
+    """Selects a cyber access program compatible with the model.
+
+    Daybreak requires access to the selected tier. Omit to use the model default.
+    """
 
 
 class AgentCompaction(TypedDict, total=False):

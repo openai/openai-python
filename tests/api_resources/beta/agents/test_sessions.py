@@ -29,6 +29,7 @@ class TestSessions:
     def test_method_create_with_all_params_overload_1(self, client: OpenAI) -> None:
         session = client.beta.agents.sessions.create(
             environment={"type": "none"},
+            access_programs={"cyber": "standard"},
             agent={
                 "compaction": {"async_": True},
                 "experimental": {"time_awareness": True},
@@ -107,6 +108,7 @@ class TestSessions:
         session_stream = client.beta.agents.sessions.create(
             environment={"type": "none"},
             stream=True,
+            access_programs={"cyber": "standard"},
             agent={
                 "compaction": {"async_": True},
                 "experimental": {"time_awareness": True},
@@ -223,6 +225,7 @@ class TestSessions:
     def test_method_update_with_all_params(self, client: OpenAI) -> None:
         session = client.beta.agents.sessions.update(
             session_id="session_id",
+            access_programs={"cyber": "standard"},
             agent={
                 "model": "model",
                 "reasoning": {"effort": "none"},
@@ -368,6 +371,7 @@ class TestAsyncSessions:
     async def test_method_create_with_all_params_overload_1(self, async_client: AsyncOpenAI) -> None:
         session = await async_client.beta.agents.sessions.create(
             environment={"type": "none"},
+            access_programs={"cyber": "standard"},
             agent={
                 "compaction": {"async_": True},
                 "experimental": {"time_awareness": True},
@@ -446,6 +450,7 @@ class TestAsyncSessions:
         session_stream = await async_client.beta.agents.sessions.create(
             environment={"type": "none"},
             stream=True,
+            access_programs={"cyber": "standard"},
             agent={
                 "compaction": {"async_": True},
                 "experimental": {"time_awareness": True},
@@ -562,6 +567,7 @@ class TestAsyncSessions:
     async def test_method_update_with_all_params(self, async_client: AsyncOpenAI) -> None:
         session = await async_client.beta.agents.sessions.update(
             session_id="session_id",
+            access_programs={"cyber": "standard"},
             agent={
                 "model": "model",
                 "reasoning": {"effort": "none"},

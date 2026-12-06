@@ -17,6 +17,10 @@ CASES: list[SessionUpdateParams] = [
     {"agent": {"model": "gpt-5", "reasoning": {"effort": "low"}, "service_tier": "priority"}},
     {"agent": {"reasoning": {"effort": None}, "service_tier": None}},
     {"metadata": {"purpose": "test"}},
+    {"metadata": {"purpose": "test"}, "access_programs": {}},
+    {"access_programs": None},
+    {"access_programs": {"cyber": None}},
+    {"access_programs": {"cyber": "standard"}},
     {"metadata": None},
     {"metadata": {}},
 ]
@@ -54,3 +58,22 @@ async def test_async_session_update_body(respx2_mock: MockRouter, body: SessionU
 
     assert route.call_count == 1
     assert json.loads(route.calls.last.request.content) == body
+
+
+def test_copying_session_fields_does_not_clear_access_programs(respx2_mock: MockRouter) -> None:
+    sessions = "https://example.test/v1/agents/sessions"
+    source = {"metadata": {"purpose": "test"}}
+    respx2_mock.get(f"{sessions}/source").mock(return_value=httpx2.Response(200, json=source))
+    update = respx2_mock.post(f"{sessions}/destination").mock(return_value=httpx2.Response(200, json={}))
+
+    with OpenAI(
+        base_url="https://example.test/v1",
+        api_key="test-key",
+        http_client=httpx2.Client(trust_env=False),
+    ) as client:
+        session = client.beta.agents.sessions.retrieve("source")
+        fields = session.model_dump(include={"metadata", "access_programs"})
+        client.beta.agents.sessions.update("destination", extra_body=fields)
+
+    # An explicit null would clear the destination's selection.
+    assert json.loads(update.calls.last.request.content) == source

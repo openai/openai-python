@@ -95525,9 +95525,30 @@ components:
       - session
       additionalProperties: false
       description: Emitted when a session pauses because its spending limit was reached.
+    CyberAccessProgramResource:
+      type: string
+      enum:
+      - standard
+      - daybreak_blue
+      - daybreak_red
+      description: Cyber access program selected for a session.
+    AccessProgramsResource:
+      type: object
+      properties:
+        cyber:
+          $ref: '#/components/schemas/CyberAccessProgramResource'
+          description: The cyber access program explicitly selected for this session.
+      required:
+      - cyber
+      additionalProperties: false
     SessionResource:
       type: object
       properties:
+        usage:
+          anyOf:
+          - $ref: '#/components/schemas/TokenUsageResource'
+          - type: 'null'
+          description: Best-effort token usage for the session, or null if unknown. Recorded usage may change.
         prompt_cache_options:
           anyOf:
           - $ref: '#/components/schemas/PromptCacheOptionsResource'
@@ -95598,11 +95619,6 @@ components:
           minItems: 0
           maxItems: 2000
           description: The IDs of vaults made available to the session.
-        usage:
-          anyOf:
-          - $ref: '#/components/schemas/TokenUsageResource'
-          - type: 'null'
-          description: Best-effort token usage for the session, or null if unknown. Recorded usage may change.
       required:
       - spend_control
       - metadata
@@ -95702,6 +95718,20 @@ components:
           description: Whether to include obfuscation padding in events on this connection. Defaults to `true`.
       additionalProperties: false
       description: Options for a Managed Agents session event stream.
+    CyberAccessProgramParam:
+      type: string
+      enum:
+      - standard
+      - daybreak_blue
+      - daybreak_red
+      description: Cyber access program selected for a session.
+    AccessProgramsParam-2:
+      type: object
+      properties:
+        cyber:
+          $ref: '#/components/schemas/CyberAccessProgramParam'
+          description: Selects a cyber access program compatible with the model. Daybreak requires access to the selected tier. Omit to use the model default.
+      additionalProperties: false
     CreateAgentSessionParams:
       type: object
       properties:
@@ -95755,6 +95785,9 @@ components:
           - $ref: '#/components/schemas/CreateSessionInputParam'
           - type: 'null'
           description: Initial input to submit when the session is created. A string is shorthand for a single user message. Required when `environment.type` is `none`, or when `stream` is `true` for an environment that is not `self_hosted`; optional for self-hosted and non-streaming execution environments.
+        access_programs:
+          $ref: '#/components/schemas/AccessProgramsParam-2'
+          description: Cyber access program for all turns in this session. Omit to use the model default.
         prompt_cache_options:
           anyOf:
           - $ref: '#/components/schemas/PromptCacheOptionsParam-2'
@@ -97518,9 +97551,23 @@ components:
           x-openai-go-optional-enum: true
       additionalProperties: false
       description: Agent settings that can change after session creation.
+    AccessProgramsUpdateParam:
+      type: object
+      properties:
+        cyber:
+          anyOf:
+          - $ref: '#/components/schemas/CyberAccessProgramParam'
+          - type: 'null'
+          description: Cyber access program for subsequent turns. Omit to keep the current selection or send null to restore the model default.
+      additionalProperties: false
     UpdateAgentSessionParams:
       type: object
       properties:
+        access_programs:
+          anyOf:
+          - $ref: '#/components/schemas/AccessProgramsUpdateParam'
+          - type: 'null'
+          description: Cyber program for subsequent turns. Send null to restore the model default.
         prompt_cache_options:
           anyOf:
           - $ref: '#/components/schemas/PromptCacheOptionsParam-2'
