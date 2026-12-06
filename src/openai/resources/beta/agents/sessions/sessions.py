@@ -160,6 +160,7 @@ class Sessions(SyncAPIResource):
         environment: EnvironmentParam,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -184,6 +185,7 @@ class Sessions(SyncAPIResource):
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
         stream: Literal[True],
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -207,6 +209,7 @@ class Sessions(SyncAPIResource):
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
         stream: bool,
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -229,6 +232,7 @@ class Sessions(SyncAPIResource):
         environment: EnvironmentParam,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -250,6 +254,7 @@ class Sessions(SyncAPIResource):
             {
                 "stream": stream,
                 "environment": environment,
+                "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
                 "input": input,
@@ -332,6 +337,7 @@ class Sessions(SyncAPIResource):
         self,
         session_id: str,
         *,
+        access_programs: Optional[session_update_params.AccessPrograms] | Omit = omit,
         agent: session_update_params.Agent | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_update_params.PromptCacheOptions] | Omit = omit,
@@ -352,6 +358,8 @@ class Sessions(SyncAPIResource):
         [managing sessions](https://developers.openai.com/api/docs/guides/agents-api/sessions/manage).
 
         Args:
+          access_programs: Cyber program for subsequent turns. Send null to restore the model default.
+
           agent: Agent settings to update on this session. Omitted fields stay unchanged.
 
           metadata: Replaces all metadata. Omit to leave unchanged, or pass null or {} to clear it.
@@ -389,6 +397,7 @@ class Sessions(SyncAPIResource):
             path_template("/agents/sessions/{session_id}", session_id=session_id),
             body=maybe_transform(
                 {
+                    "access_programs": access_programs,
                     "agent": agent,
                     "metadata": metadata,
                     "prompt_cache_options": prompt_cache_options,
@@ -605,6 +614,7 @@ class AsyncSessions(AsyncAPIResource):
         environment: EnvironmentParam,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -629,6 +639,7 @@ class AsyncSessions(AsyncAPIResource):
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
         stream: Literal[True],
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -652,6 +663,7 @@ class AsyncSessions(AsyncAPIResource):
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
         stream: bool,
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -674,6 +686,7 @@ class AsyncSessions(AsyncAPIResource):
         environment: EnvironmentParam,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
+        access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
@@ -695,6 +708,7 @@ class AsyncSessions(AsyncAPIResource):
             {
                 "stream": stream,
                 "environment": environment,
+                "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
                 "input": input,
@@ -777,6 +791,7 @@ class AsyncSessions(AsyncAPIResource):
         self,
         session_id: str,
         *,
+        access_programs: Optional[session_update_params.AccessPrograms] | Omit = omit,
         agent: session_update_params.Agent | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_update_params.PromptCacheOptions] | Omit = omit,
@@ -797,6 +812,8 @@ class AsyncSessions(AsyncAPIResource):
         [managing sessions](https://developers.openai.com/api/docs/guides/agents-api/sessions/manage).
 
         Args:
+          access_programs: Cyber program for subsequent turns. Send null to restore the model default.
+
           agent: Agent settings to update on this session. Omitted fields stay unchanged.
 
           metadata: Replaces all metadata. Omit to leave unchanged, or pass null or {} to clear it.
@@ -834,6 +851,7 @@ class AsyncSessions(AsyncAPIResource):
             path_template("/agents/sessions/{session_id}", session_id=session_id),
             body=await async_maybe_transform(
                 {
+                    "access_programs": access_programs,
                     "agent": agent,
                     "metadata": metadata,
                     "prompt_cache_options": prompt_cache_options,

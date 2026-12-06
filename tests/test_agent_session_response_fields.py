@@ -4,6 +4,8 @@ import httpx2
 import pytest
 
 from openai import OpenAI
+from openai._compat import PYDANTIC_V1
+from openai.lib.beta.agents import session_cyber_access_program
 from openai.types.beta.agent_session import RequiredActionSessionRequiredActionResourceMcpApprovalRequest
 
 
@@ -53,3 +55,37 @@ def test_agent_session_response_fields(mode: str) -> None:
     else:
         assert actual_session.prompt_cache_options is None
         assert actual_turn.prompt_cache_options is None
+
+
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        ({}, None),
+        ({"access_programs": None}, None),
+        ({"access_programs": {}}, None),
+        ({"access_programs": {"cyber": "daybreak_blue"}}, "daybreak_blue"),
+        ({"access_programs": {"cyber": "future_program", "other": True}}, "future_program"),
+    ],
+)
+def test_session_access_programs_preserve_raw_response(fields: dict[str, object], expected: str | None) -> None:
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/agents/sessions/session_test"
+        return httpx2.Response(200, json={"id": "session_test", **fields})
+
+    with OpenAI(
+        api_key="test-key",
+        base_url="https://example.test",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(respond), trust_env=False),
+    ) as client:
+        session = client.beta.agents.sessions.retrieve("session_test")
+
+    assert session_cyber_access_program(session) == expected
+    assert session.model_dump(include={"access_programs"}) == fields
+    assert hasattr(session, "access_programs") == ("access_programs" in fields)
+    if expected is not None:
+        raw = getattr(session, "access_programs", None)
+        assert isinstance(raw, dict)
+        assert raw["cyber"] == expected
+        if not PYDANTIC_V1:
+            assert session.model_extra is not None
+            assert session.model_extra["access_programs"] is raw
