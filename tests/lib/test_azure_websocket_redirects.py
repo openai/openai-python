@@ -62,7 +62,7 @@ async def test_async_azure_websocket_redirects(beta: bool, bearer: bool, redirec
             source_headers.append(request.headers)
             if redirect != "none" and request.path.startswith("/realtime?"):
                 location = "/final" if redirect == "same-origin" else target_url
-                return Response(302, "Found", Headers({"Location": location}))
+                return Response(302, "Found", Headers({"Location": location, "Content-Length": "0"}))
             return None
 
         async with serve(connected, "127.0.0.1", 0, process_request=process_source) as source:

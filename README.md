@@ -417,7 +417,9 @@ However the real magic of the Realtime API is handling audio inputs / outputs, s
 
 ### Realtime error handling
 
-Whenever an error occurs, the Realtime API will send an [`error` event](https://platform.openai.com/docs/guides/realtime-model-capabilities#error-handling) and the connection will stay open and remain usable. This means you need to handle it yourself, as _no errors are raised directly_ by the SDK when an `error` event comes in.
+For failures on connect, see [WebSocket connection errors](#websocket-connection-errors).
+Once connected, the SDK delivers [`error` events](https://platform.openai.com/docs/guides/realtime-model-capabilities#error-handling)
+to your event loop without raising an exception.
 
 ```py
 client = AsyncOpenAI()
@@ -651,12 +653,12 @@ if __name__ == "__main__":
 
 ## Handling errors
 
-When the library is unable to connect to the API (for example, due to network connection problems or a timeout), a subclass of `openai.APIConnectionError` is raised.
+HTTP connection failures and timeouts raise `openai.APIConnectionError` or a subclass.
 
 When the API returns a non-success status code (that is, 4xx or 5xx
 response), a subclass of `openai.APIStatusError` is raised, containing `status_code` and `response` properties.
 
-All errors inherit from `openai.APIError`.
+These exceptions inherit from `openai.APIError`.
 
 When consuming a `Stream` or `AsyncStream`, read timeouts raise `APITimeoutError`
 and other HTTPX request failures raise `APIConnectionError`. Catch these SDK
@@ -696,10 +698,17 @@ Error codes are as follows:
 | 401         | `AuthenticationError`      |
 | 403         | `PermissionDeniedError`    |
 | 404         | `NotFoundError`            |
+| 409         | `ConflictError`            |
 | 422         | `UnprocessableEntityError` |
 | 429         | `RateLimitError`           |
 | >=500       | `InternalServerError`      |
 | N/A         | `APIConnectionError`       |
+
+### WebSocket connection errors
+
+When a WebSocket fails to open, v3 raises native exceptions by default.
+For the same `openai.APIError` subclasses as HTTP (the v4 default), pass
+`websocket_connection_options={"use_sdk_errors": True}` to `.connect()`.
 
 ## Request IDs
 
@@ -737,7 +746,7 @@ except openai.APIStatusError as exc:
 
 ## Retries
 
-Certain errors are automatically retried 2 times by default, with a short exponential backoff.
+For HTTP requests, certain errors are automatically retried 2 times by default, with a short exponential backoff.
 Connection errors (for example, due to a network connectivity problem), 408 Request Timeout, 409 Conflict,
 429 Rate Limit, and >=500 Internal errors are all retried by default.
 
