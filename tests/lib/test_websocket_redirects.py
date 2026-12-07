@@ -268,10 +268,13 @@ def wire_peer(monkeypatch: pytest.MonkeyPatch) -> WirePeer:
             requests.append(request)
             location = redirect if redirect is None or isinstance(redirect, str) else redirect()
             if location and not request.path.startswith("/final"):
-                return Response(302, "Found", Headers({"Location": location}))
+                return Response(302, "Found", Headers({"Location": location, "Content-Length": "0"}))
             return None
 
         def echo(socket: ServerConnection) -> None:
+            # websockets 13.0 also invokes the handler for rejected handshakes.
+            if socket.response is not None and socket.response.status_code != 101:
+                return
             try:
                 for message in socket:
                     socket.send(message)
@@ -294,7 +297,12 @@ def wire_peer(monkeypatch: pytest.MonkeyPatch) -> WirePeer:
 @pytest.mark.parametrize("name", RESOURCES)
 @pytest.mark.parametrize("mode", ["sync", "async"])
 @pytest.mark.parametrize("redirect", ["none", "same-origin", "cross-origin"])
-async def test_public_binding_wire_redirects(wire_peer: WirePeer, name: str, mode: str, redirect: str) -> None:
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"websocket_connection_options": {"use_sdk_errors": True}}], ids=["default", "sdk-errors"]
+)
+async def test_public_binding_wire_redirects(
+    wire_peer: WirePeer, name: str, mode: str, redirect: str, kwargs: dict[str, Any]
+) -> None:
     from websockets.exceptions import InvalidHandshake
 
     with wire_peer(None) as (target, target_requests, _):
@@ -305,12 +313,12 @@ async def test_public_binding_wire_redirects(wire_peer: WirePeer, name: str, mod
             async def run() -> None:
                 if mode == "sync":
                     with OpenAI(api_key="fake-wire-key", websocket_base_url=base) as client:
-                        with resource(client, name).connect(**options(client, name)) as connection:
+                        with resource(client, name).connect(**options(client, name), **kwargs) as connection:
                             connection.send({"type": "future.event"})
                             assert connection.recv().type == "future.event"
                 else:
                     async with AsyncOpenAI(api_key="fake-wire-key", websocket_base_url=base) as client:
-                        async with resource(client, name).connect(**options(client, name)) as connection:
+                        async with resource(client, name).connect(**options(client, name), **kwargs) as connection:
                             await connection.send({"type": "future.event"})
                             assert (await connection.recv()).type == "future.event"
 

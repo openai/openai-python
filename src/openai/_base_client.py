@@ -482,6 +482,11 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         self,
         response: httpx2.Response,
     ) -> APIStatusError:
+        err_msg, body = self._parse_status_error_response(response)
+        return self._make_status_error(err_msg, body=body, response=response)
+
+    @staticmethod
+    def _parse_status_error_response(response: httpx2.Response) -> tuple[str, object]:
         err_msg = f"Error code: {response.status_code}"
         if response.is_closed and not response.is_stream_consumed:
             # We can't read the response body as it has been closed
@@ -504,7 +509,7 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                 if isinstance(message, str) and message:
                     err_msg += f" - {message}"
 
-        return self._make_status_error(err_msg, body=body, response=response)
+        return err_msg, body
 
     def _make_status_error(
         self,

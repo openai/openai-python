@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (next minor)
+
+### Features
+
+* **websockets:** Opt in to SDK errors on connect with `websocket_connection_options={"use_sdk_errors": True}` (default in v4) ([#4384](https://github.com/openai/openai-python/issues/4384)).
+
 ## [3.65.0](https://github.com/openai/openai-python/compare/v3.64.0...v3.65.0) (2026-12-05)
 
 

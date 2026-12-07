@@ -1,4 +1,4 @@
-# Native WebSocket options are maintained by the SDK.
+# WebSocket options are maintained by the SDK.
 
 from __future__ import annotations
 
@@ -13,9 +13,15 @@ if TYPE_CHECKING:
 
 
 class SyncWebSocketConnectionOptions(TypedDict, total=False):
-    """Native options for synchronous WebSocket connections.
+    """Options for synchronous WebSocket connections.
 
     See https://websockets.readthedocs.io/en/stable/reference/sync/client.html#websockets.sync.client.connect
+    """
+
+    use_sdk_errors: bool
+    """Raise `openai.APIError` subclasses for network failures and rejected HTTP
+    upgrades while opening the WebSocket. Defaults to `False` in v3 and will
+    default to `True` in v4. This SDK option has no effect after the socket opens.
     """
 
     extensions: Sequence[ClientExtensionFactory] | None
@@ -41,7 +47,7 @@ class SyncWebSocketConnectionOptions(TypedDict, total=False):
 
 
 class WebSocketConnectionOptions(SyncWebSocketConnectionOptions, total=False):
-    """Native options for asynchronous WebSocket connections.
+    """Options for asynchronous WebSocket connections.
 
     See https://websockets.readthedocs.io/en/stable/reference/asyncio/client.html#websockets.asyncio.client.connect
     """
