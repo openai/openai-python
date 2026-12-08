@@ -60,6 +60,12 @@ class Invites(SyncAPIResource):
         The invite must be accepted by
         the user before they have access to the organization.
 
+        Admin API keys currently cannot create invites with `role=owner`, even if the
+        key has all permissions and was created by an organization owner. To invite an
+        organization owner, use the
+        [Members page](https://platform.openai.com/settings/organization/team) while
+        signed in as an organization owner.
+
         Args:
           email: Send an email to this address
 
@@ -263,6 +269,12 @@ class AsyncInvites(AsyncAPIResource):
 
         The invite must be accepted by
         the user before they have access to the organization.
+
+        Admin API keys currently cannot create invites with `role=owner`, even if the
+        key has all permissions and was created by an organization owner. To invite an
+        organization owner, use the
+        [Members page](https://platform.openai.com/settings/organization/team) while
+        signed in as an organization owner.
 
         Args:
           email: Send an email to this address

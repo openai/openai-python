@@ -12462,7 +12462,10 @@ paths:
       security:
       - AdminApiKeyAuth: []
       summary: Create invite
-      description: Create an invite for a user to the organization. The invite must be accepted by the user before they have access to the organization.
+      description: |
+        Create an invite for a user to the organization. The invite must be accepted by the user before they have access to the organization.
+
+        Admin API keys currently cannot create invites with `role=owner`, even if the key has all permissions and was created by an organization owner. To invite an organization owner, use the [Members page](https://platform.openai.com/settings/organization/team) while signed in as an organization owner.
       operationId: inviteUser
       tags:
       - Invites
@@ -83239,7 +83242,7 @@ components:
       properties:
         context_compression:
           $ref: '#/components/schemas/ImageContextCompression'
-          description: Controls image context optimization. Defaults to `auto`, which uses the model, transport, and input to select a policy. Use `enabled` to require compression support or `disabled` to turn it off.
+          description: Controls image context compression. The default, `auto`, depends on the model, transport, and input. WebSocket and HTTP requests can represent the same tool images differently, reducing prompt cache reuse. When replaying history with the same model, pass the `enabled` or `disabled` value from the earlier response's `image.context_compression` field, if present. Models that don't support compression reject `enabled`.
       additionalProperties: false
       type: object
       required: []
@@ -107716,7 +107719,7 @@ components:
       properties:
         context_compression:
           $ref: '#/components/schemas/BetaImageContextCompression'
-          description: Controls image context optimization. Defaults to `auto`, which uses the model, transport, and input to select a policy. Use `enabled` to require compression support or `disabled` to turn it off.
+          description: Controls image context compression. The default, `auto`, depends on the model, transport, and input. WebSocket and HTTP requests can represent the same tool images differently, reducing prompt cache reuse. When replaying history with the same model, pass the `enabled` or `disabled` value from the earlier response's `image.context_compression` field, if present. Models that don't support compression reject `enabled`.
       additionalProperties: false
       type: object
       required: []

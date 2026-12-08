@@ -619,11 +619,13 @@ class Image(TypedDict, total=False):
     """Request level image options."""
 
     context_compression: Literal["auto", "enabled", "disabled"]
-    """Controls image context optimization.
+    """Controls image context compression.
 
-    Defaults to `auto`, which uses the model, transport, and input to select a
-    policy. Use `enabled` to require compression support or `disabled` to turn it
-    off.
+    The default, `auto`, depends on the model, transport, and input. WebSocket and
+    HTTP requests can represent the same tool images differently, reducing prompt
+    cache reuse. When replaying history with the same model, pass the `enabled` or
+    `disabled` value from the earlier response's `image.context_compression` field,
+    if present. Models that don't support compression reject `enabled`.
     """
 
 
