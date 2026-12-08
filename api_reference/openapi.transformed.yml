@@ -31774,11 +31774,9 @@ paths:
                 properties:
                   object:
                     type: string
-                    enum:
-                    - list
                     default: list
-                    x-stainless-const: true
                     description: The object type, which is always `list`.
+                    const: list
                   data:
                     type: array
                     items:
@@ -32336,11 +32334,9 @@ paths:
                 properties:
                   object:
                     type: string
-                    enum:
-                    - list
                     default: list
-                    x-stainless-const: true
                     description: The object type, which is always `list`.
+                    const: list
                   data:
                     type: array
                     items:
@@ -32976,11 +32972,9 @@ paths:
                 properties:
                   object:
                     type: string
-                    enum:
-                    - list
                     default: list
-                    x-stainless-const: true
                     description: The object type, which is always `list`.
+                    const: list
                   data:
                     type: array
                     items:
@@ -88600,11 +88594,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - text
           default: text
-          x-stainless-const: true
           description: The type of the object. Always `text`.
+          const: text
       required:
       - type
       additionalProperties: false
@@ -88614,11 +88606,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - json_schema
           default: json_schema
-          x-stainless-const: true
           description: The type of the object. Always `json_schema`.
+          const: json_schema
         schema:
           type: object
           additionalProperties: {}
@@ -88681,11 +88671,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - function
           default: function
-          x-stainless-const: true
           description: The type of the object. Always `function`.
+          const: function
         name:
           type: string
           minLength: 0
@@ -88721,11 +88709,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - programmatic_tool_calling
           default: programmatic_tool_calling
-          x-stainless-const: true
           description: The type of the object. Always `programmatic_tool_calling`.
+          const: programmatic_tool_calling
         enabled:
           type: boolean
           description: Whether tools can be called from model-generated code.
@@ -88739,11 +88725,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - http
           default: http
-          x-stainless-const: true
           description: The type of the object. Always `http`.
+          const: http
         server_url:
           type: string
           minLength: 0
@@ -88758,11 +88742,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - stdio
           default: stdio
-          x-stainless-const: true
           description: The type of the object. Always `stdio`.
+          const: stdio
         command:
           type: string
           minLength: 0
@@ -88819,11 +88801,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp
           default: mcp
-          x-stainless-const: true
           description: The type of the object. Always `mcp`.
+          const: mcp
         server_label:
           type: string
           minLength: 0
@@ -88925,11 +88905,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - web_search
           default: web_search
-          x-stainless-const: true
           description: The type of the object. Always `web_search`.
+          const: web_search
         mode:
           $ref: '#/components/schemas/WebSearchModeResource'
           description: The source used for web search results.
@@ -88964,11 +88942,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_use
           default: computer_use
-          x-stainless-const: true
           description: The type of the object. Always `computer_use`.
+          const: computer_use
         include_screenshots:
           type: boolean
           description: Whether computer tool outputs include screenshots.
@@ -88982,11 +88958,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - automations
           default: automations
-          x-stainless-const: true
           description: The type of the object. Always `automations`.
+          const: automations
       required:
       - type
       additionalProperties: false
@@ -89114,11 +89088,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - none
           default: none
-          x-stainless-const: true
           description: The type of the object. Always `none`.
+          const: none
       required:
       - type
       additionalProperties: false
@@ -89210,11 +89182,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - skill_reference
           default: skill_reference
-          x-stainless-const: true
           description: The type of the object. Always `skill_reference`.
+          const: skill_reference
         skill_id:
           type: string
           minLength: 0
@@ -89236,11 +89206,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         name:
           type: string
           minLength: 0
@@ -89273,11 +89241,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         name:
           type: string
           minLength: 0
@@ -89307,11 +89273,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - file_id
           default: file_id
-          x-stainless-const: true
           description: The type of the object. Always `file_id`.
+          const: file_id
         file_id:
           type: string
           minLength: 0
@@ -89331,11 +89295,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         path:
           type: string
           minLength: 0
@@ -89369,11 +89331,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - openai_hosted
           default: openai_hosted
-          x-stainless-const: true
           description: The type of the object. Always `openai_hosted`.
+          const: openai_hosted
         environment_id:
           type:
           - string
@@ -89462,11 +89422,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - self_hosted
           default: self_hosted
-          x-stainless-const: true
           description: The type of the object. Always `self_hosted`.
+          const: self_hosted
         environment_id:
           type:
           - string
@@ -89512,11 +89470,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - input_text
           default: input_text
-          x-stainless-const: true
           description: The type of the object. Always `input_text`.
+          const: input_text
         text:
           type: string
           minLength: 0
@@ -89531,11 +89487,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - input_image
           default: input_image
-          x-stainless-const: true
           description: The type of the object. Always `input_image`.
+          const: input_image
         image_url:
           type: string
           minLength: 0
@@ -89563,18 +89517,14 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - message
           default: message
-          x-stainless-const: true
           description: The type of the input item. Always `message`.
+          const: message
         role:
           type: string
-          enum:
-          - user
           default: user
-          x-stainless-const: true
           description: The role of the message author. Always `user`.
+          const: user
         content:
           type: array
           items:
@@ -89593,11 +89543,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - new_session
           default: new_session
-          x-stainless-const: true
           description: The type of the object. Always `new_session`.
+          const: new_session
         agent_id:
           type:
           - string
@@ -89651,11 +89599,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - existing_session
           default: existing_session
-          x-stainless-const: true
           description: The type of the object. Always `existing_session`.
+          const: existing_session
         session_id:
           type: string
           minLength: 0
@@ -89687,11 +89633,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - developer
           default: developer
-          x-stainless-const: true
           description: The type of the object. Always `developer`.
+          const: developer
       required:
       - type
       additionalProperties: false
@@ -89700,11 +89644,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent
           default: agent
-          x-stainless-const: true
           description: The type of the object. Always `agent`.
+          const: agent
         session_id:
           type: string
           minLength: 0
@@ -89741,22 +89683,18 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - periodic
           default: periodic
-          x-stainless-const: true
           description: The type of the object. Always `periodic`.
+          const: periodic
         id:
           type: string
           minLength: 0
           description: The automation ID.
         object:
           type: string
-          enum:
-          - agent.automation
           default: agent.automation
-          x-stainless-const: true
           description: Always `agent.automation`.
+          const: agent.automation
         created_at:
           type: integer
           format: int64
@@ -89782,15 +89720,12 @@ components:
           $ref: '#/components/schemas/AutomationCreatedByResource'
           description: Service-recorded provenance; callers cannot supply this field.
         pause_reason:
-          type:
-          - string
-          - 'null'
-          enum:
-          - target_session_failed
-          - null
-          default: target_session_failed
-          x-stainless-const: true
           description: Why the service paused this schedule, or null for other schedules.
+          anyOf:
+          - type: string
+            const: target_session_failed
+            default: target_session_failed
+          - type: 'null'
         expression:
           type: string
           minLength: 0
@@ -89827,22 +89762,18 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - once
           default: once
-          x-stainless-const: true
           description: The type of the object. Always `once`.
+          const: once
         id:
           type: string
           minLength: 0
           description: The automation ID.
         object:
           type: string
-          enum:
-          - agent.automation
           default: agent.automation
-          x-stainless-const: true
           description: Always `agent.automation`.
+          const: agent.automation
         created_at:
           type: integer
           format: int64
@@ -89868,15 +89799,12 @@ components:
           $ref: '#/components/schemas/AutomationCreatedByResource'
           description: Service-recorded provenance; callers cannot supply this field.
         pause_reason:
-          type:
-          - string
-          - 'null'
-          enum:
-          - target_session_failed
-          - null
-          default: target_session_failed
-          x-stainless-const: true
           description: Why the service paused this schedule, or null for other schedules.
+          anyOf:
+          - type: string
+            const: target_session_failed
+            default: target_session_failed
+          - type: 'null'
         run_at:
           type: integer
           format: int64
@@ -89998,11 +89926,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - text
           default: text
-          x-stainless-const: true
           description: The type of the object. Always `text`.
+          const: text
       required:
       - type
       additionalProperties: false
@@ -90012,11 +89938,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - json_schema
           default: json_schema
-          x-stainless-const: true
           description: The type of the object. Always `json_schema`.
+          const: json_schema
         schema:
           type: object
           additionalProperties: {}
@@ -90121,11 +90045,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - function
           default: function
-          x-stainless-const: true
           description: The type of the object. Always `function`.
+          const: function
         name:
           type: string
           minLength: 0
@@ -90166,11 +90088,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - tool_search
           default: tool_search
-          x-stainless-const: true
           description: The type of the object. Always `tool_search`.
+          const: tool_search
       required:
       - type
       additionalProperties: false
@@ -90180,11 +90100,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - programmatic_tool_calling
           default: programmatic_tool_calling
-          x-stainless-const: true
           description: The type of the object. Always `programmatic_tool_calling`.
+          const: programmatic_tool_calling
         enabled:
           type: boolean
           default: true
@@ -90198,11 +90116,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - http
           default: http
-          x-stainless-const: true
           description: The type of the object. Always `http`.
+          const: http
         server_url:
           type: string
           minLength: 0
@@ -90240,11 +90156,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - stdio
           default: stdio
-          x-stainless-const: true
           description: The type of the object. Always `stdio`.
+          const: stdio
         command:
           type: string
           minLength: 0
@@ -90325,11 +90239,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp
           default: mcp
-          x-stainless-const: true
           description: The type of the object. Always `mcp`.
+          const: mcp
         server_label:
           type: string
           minLength: 0
@@ -90439,11 +90351,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - web_search
           default: web_search
-          x-stainless-const: true
           description: The type of the object. Always `web_search`.
+          const: web_search
         mode:
           anyOf:
           - $ref: '#/components/schemas/WebSearchModeParam'
@@ -90479,11 +90389,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_use
           default: computer_use
-          x-stainless-const: true
           description: The type of the object. Always `computer_use`.
+          const: computer_use
         include_screenshots:
           type: boolean
           default: false
@@ -90497,11 +90405,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - automations
           default: automations
-          x-stainless-const: true
           description: The type of the object. Always `automations`.
+          const: automations
       required:
       - type
       additionalProperties: false
@@ -90600,11 +90506,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - none
           default: none
-          x-stainless-const: true
           description: The type of the object. Always `none`.
+          const: none
       required:
       - type
       additionalProperties: false
@@ -90729,11 +90633,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - skill_reference
           default: skill_reference
-          x-stainless-const: true
           description: The type of the object. Always `skill_reference`.
+          const: skill_reference
         skill_id:
           type: string
           minLength: 1
@@ -90756,18 +90658,14 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - base64
           default: base64
-          x-stainless-const: true
           description: The type of the object. Always `base64`.
+          const: base64
         media_type:
           type: string
-          enum:
-          - application/zip
           default: application/zip
-          x-stainless-const: true
           description: The archive media type, always `application/zip`.
+          const: application/zip
         data:
           type: string
           minLength: 1
@@ -90794,11 +90692,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         name:
           type: string
           minLength: 1
@@ -90838,11 +90734,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         name:
           type: string
           minLength: 1
@@ -90879,11 +90773,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - file_id
           default: file_id
-          x-stainless-const: true
           description: The type of the object. Always `file_id`.
+          const: file_id
         file_id:
           type: string
           minLength: 1
@@ -90905,11 +90797,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         data:
           type: string
           minLength: 0
@@ -90951,11 +90841,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - openai_hosted
           default: openai_hosted
-          x-stainless-const: true
           description: The type of the object. Always `openai_hosted`.
+          const: openai_hosted
         packages:
           anyOf:
           - $ref: '#/components/schemas/EnvironmentPackagesParam'
@@ -91085,11 +90973,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - self_hosted
           default: self_hosted
-          x-stainless-const: true
           description: The type of the object. Always `self_hosted`.
+          const: self_hosted
         capability_directories:
           type:
           - array
@@ -91132,11 +91018,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - input_text
           default: input_text
-          x-stainless-const: true
           description: The type of the object. Always `input_text`.
+          const: input_text
         text:
           type: string
           minLength: 0
@@ -91152,11 +91036,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - input_image
           default: input_image
-          x-stainless-const: true
           description: The type of the object. Always `input_image`.
+          const: input_image
         image_url:
           type: string
           minLength: 0
@@ -91185,18 +91067,14 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - message
           default: message
-          x-stainless-const: true
           description: The type of the input item. Always `message`.
+          const: message
         role:
           type: string
-          enum:
-          - user
           default: user
-          x-stainless-const: true
           description: The role of the message author. Always `user`.
+          const: user
         content:
           type: array
           items:
@@ -91214,11 +91092,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - new_session
           default: new_session
-          x-stainless-const: true
           description: The type of the object. Always `new_session`.
+          const: new_session
         agent:
           $ref: '#/components/schemas/SessionAgentConfigParam'
           description: Inline agent configuration. Provide exactly one of agent and agent_id.
@@ -91274,11 +91150,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - existing_session
           default: existing_session
-          x-stainless-const: true
           description: The type of the object. Always `existing_session`.
+          const: existing_session
         session_id:
           type: string
           minLength: 0
@@ -91313,11 +91187,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - periodic
           default: periodic
-          x-stainless-const: true
           description: The type of the object. Always `periodic`.
+          const: periodic
         name:
           type: string
           minLength: 1
@@ -91349,11 +91221,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - once
           default: once
-          x-stainless-const: true
           description: The type of the object. Always `once`.
+          const: once
         name:
           type: string
           minLength: 1
@@ -91434,11 +91304,9 @@ components:
           description: The deleted automation ID.
         object:
           type: string
-          enum:
-          - agent.automation.deleted
           default: agent.automation.deleted
-          x-stainless-const: true
           description: Always `agent.automation.deleted`.
+          const: agent.automation.deleted
         deleted:
           type: boolean
           description: Always true.
@@ -91452,11 +91320,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - manual
           default: manual
-          x-stainless-const: true
           description: The type of the object. Always `manual`.
+          const: manual
       required:
       - type
       additionalProperties: false
@@ -91465,11 +91331,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - automation
           default: automation
-          x-stainless-const: true
           description: The type of the object. Always `automation`.
+          const: automation
         automation:
           $ref: '#/components/schemas/AutomationResource'
           description: The automation snapshot for this occurrence, excluding confidential values.
@@ -91520,11 +91384,9 @@ components:
           description: The invocation ID.
         object:
           type: string
-          enum:
-          - agent.automation.invocation
           default: agent.automation.invocation
-          x-stainless-const: true
           description: Always `agent.automation.invocation`.
+          const: agent.automation.invocation
         automation_id:
           type: string
           minLength: 0
@@ -91552,15 +91414,12 @@ components:
           $ref: '#/components/schemas/AutomationInvocationStatusResource'
           description: Delivery status; completed does not mean the agent's work has finished.
         skip_reason:
-          type:
-          - string
-          - 'null'
-          enum:
-          - pending_delivery
-          - null
-          default: pending_delivery
-          x-stainless-const: true
           description: Why an occurrence was skipped, or null when it was not skipped.
+          anyOf:
+          - type: string
+            const: pending_delivery
+            default: pending_delivery
+          - type: 'null'
         error:
           anyOf:
           - $ref: '#/components/schemas/AutomationInvocationErrorResource'
@@ -91614,11 +91473,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - file_id
           default: file_id
-          x-stainless-const: true
           description: The type of the object. Always `file_id`.
+          const: file_id
         id:
           type: string
           minLength: 0
@@ -91649,11 +91506,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         id:
           type: string
           minLength: 0
@@ -91692,11 +91547,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - skill_reference
           default: skill_reference
-          x-stainless-const: true
           description: The type of the object. Always `skill_reference`.
+          const: skill_reference
         skill_id:
           type: string
           minLength: 0
@@ -91726,11 +91579,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - inline
           default: inline
-          x-stainless-const: true
           description: The type of the object. Always `inline`.
+          const: inline
         name:
           type: string
           minLength: 0
@@ -91770,11 +91621,9 @@ components:
           description: The ID of the environment.
         object:
           type: string
-          enum:
-          - agent.environment
           default: agent.environment
-          x-stainless-const: true
           description: The object type. Always `agent.environment`.
+          const: agent.environment
         status:
           $ref: '#/components/schemas/EnvironmentStatusResource'
           description: The current environment connection status.
@@ -91814,11 +91663,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -91854,11 +91701,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - openai_hosted
           default: openai_hosted
-          x-stainless-const: true
           description: The type of the object. Always `openai_hosted`.
+          const: openai_hosted
         packages:
           anyOf:
           - $ref: '#/components/schemas/EnvironmentPackagesParam'
@@ -91978,21 +91823,17 @@ components:
       description: Parameters for creating an execution environment before its sessions.
     EnvironmentFilePageObjectResource:
       type: string
-      enum:
-      - page
       default: page
-      x-stainless-const: true
       description: The object type for a page of files in an execution environment.
+      const: page
     EnvironmentFileResource:
       type: object
       properties:
         object:
           type: string
-          enum:
-          - agent.environment.file
           default: agent.environment.file
-          x-stainless-const: true
           description: The object type. Always `agent.environment.file`.
+          const: agent.environment.file
         environment_id:
           type: string
           minLength: 0
@@ -92044,21 +91885,17 @@ components:
       description: A paginated list of live execution environment files.
     SubagentObjectResource:
       type: string
-      enum:
-      - agent.session.subagent
       default: agent.session.subagent
-      x-stainless-const: true
       description: The object type for a subagent.
+      const: agent.session.subagent
     OutputTextResource:
       type: object
       properties:
         type:
           type: string
-          enum:
-          - output_text
           default: output_text
-          x-stainless-const: true
           description: The content type. Always `output_text`.
+          const: output_text
         text:
           type: string
           minLength: 0
@@ -92073,11 +91910,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - encrypted_content
           default: encrypted_content
-          x-stainless-const: true
           description: The content type. Always `encrypted_content`.
+          const: encrypted_content
         encrypted_content:
           type: string
           minLength: 0
@@ -92183,11 +92018,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - input_text
           default: input_text
-          x-stainless-const: true
           description: The type of the object. Always `input_text`.
+          const: input_text
         text:
           type: string
           minLength: 0
@@ -92202,11 +92035,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - input_image
           default: input_image
-          x-stainless-const: true
           description: The type of the object. Always `input_image`.
+          const: input_image
         image_url:
           type: string
           minLength: 0
@@ -92221,11 +92052,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - output_text
           default: output_text
-          x-stainless-const: true
           description: The type of the object. Always `output_text`.
+          const: output_text
         text:
           type: string
           minLength: 0
@@ -92276,11 +92105,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - message
           default: message
-          x-stainless-const: true
           description: The item type. Always `message`.
+          const: message
         id:
           type:
           - string
@@ -92324,11 +92151,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - summary_text
           default: summary_text
-          x-stainless-const: true
           description: The content type. Always `summary_text`.
+          const: summary_text
         text:
           type: string
           minLength: 0
@@ -92343,11 +92168,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - reasoning
           default: reasoning
-          x-stainless-const: true
           description: The item type. Always `reasoning`.
+          const: reasoning
         id:
           type: string
           minLength: 0
@@ -92394,11 +92217,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - function_call
           default: function_call
-          x-stainless-const: true
           description: The item type. Always `function_call`.
+          const: function_call
         id:
           type: string
           minLength: 0
@@ -92453,11 +92274,9 @@ components:
           description: The ID of the turn that contains this item.
         type:
           type: string
-          enum:
-          - function_call_output
           default: function_call_output
-          x-stainless-const: true
           description: The item type. Always `function_call_output`.
+          const: function_call_output
         call_id:
           type: string
           minLength: 0
@@ -92499,11 +92318,9 @@ components:
           description: The ID of the turn that contains this item.
         type:
           type: string
-          enum:
-          - agent_message
           default: agent_message
-          x-stainless-const: true
           description: The item type. Always `agent_message`.
+          const: agent_message
         sender_agent_id:
           type: string
           minLength: 0
@@ -92533,11 +92350,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_call
           default: mcp_call
-          x-stainless-const: true
           description: The item type. Always `mcp_call`.
+          const: mcp_call
         id:
           type: string
           minLength: 0
@@ -92586,11 +92401,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_screenshot
           default: computer_screenshot
-          x-stainless-const: true
           description: The content type. Always `computer_screenshot`.
+          const: computer_screenshot
         image_url:
           type: string
           minLength: 0
@@ -92605,11 +92418,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_use_call
           default: computer_use_call
-          x-stainless-const: true
           description: The item type. Always `computer_use_call`.
+          const: computer_use_call
         id:
           type: string
           minLength: 0
@@ -92696,11 +92507,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_authentication
           default: browser_authentication
-          x-stainless-const: true
           description: The type of the object. Always `browser_authentication`.
+          const: browser_authentication
         reason:
           type:
           - string
@@ -92761,11 +92570,9 @@ components:
           description: The stable history item ID.
         type:
           type: string
-          enum:
-          - computer_use_approval_request
           default: computer_use_approval_request
-          x-stainless-const: true
           description: The item type. Always computer_use_approval_request.
+          const: computer_use_approval_request
       required:
       - turn_id
       - request_id
@@ -92779,16 +92586,12 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_authentication
           default: browser_authentication
-          x-stainless-const: true
+          const: browser_authentication
         action:
           type: string
-          enum:
-          - submit
           default: submit
-          x-stainless-const: true
+          const: submit
         selected_option:
           type:
           - string
@@ -92805,16 +92608,12 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_authentication
           default: browser_authentication
-          x-stainless-const: true
+          const: browser_authentication
         action:
           type: string
-          enum:
-          - cancel
           default: cancel
-          x-stainless-const: true
+          const: cancel
       required:
       - type
       - action
@@ -92840,10 +92639,8 @@ components:
           description: The stable history item ID.
         type:
           type: string
-          enum:
-          - computer_use_approval_request_result
           default: computer_use_approval_request_result
-          x-stainless-const: true
+          const: computer_use_approval_request_result
         turn_id:
           type: string
           minLength: 0
@@ -92868,11 +92665,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - search
           default: search
-          x-stainless-const: true
           description: The type of the object. Always `search`.
+          const: search
         query:
           type:
           - string
@@ -92900,11 +92695,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - open_page
           default: open_page
-          x-stainless-const: true
           description: The type of the object. Always `open_page`.
+          const: open_page
         url:
           type:
           - string
@@ -92921,11 +92714,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - find_in_page
           default: find_in_page
-          x-stainless-const: true
           description: The type of the object. Always `find_in_page`.
+          const: find_in_page
         url:
           type:
           - string
@@ -92949,11 +92740,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - other
           default: other
-          x-stainless-const: true
           description: The type of the object. Always `other`.
+          const: other
       required:
       - type
       additionalProperties: false
@@ -92982,11 +92771,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - web_search_call
           default: web_search_call
-          x-stainless-const: true
           description: The item type. Always `web_search_call`.
+          const: web_search_call
         id:
           type: string
           minLength: 0
@@ -93016,11 +92803,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - command_execution
           default: command_execution
-          x-stainless-const: true
           description: The item type. Always `command_execution`.
+          const: command_execution
         id:
           type: string
           minLength: 0
@@ -93077,11 +92862,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - interrupt_subagent_call
           default: interrupt_subagent_call
-          x-stainless-const: true
           description: The item type. Always `interrupt_subagent_call`.
+          const: interrupt_subagent_call
         id:
           type: string
           minLength: 0
@@ -93115,11 +92898,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - create_subagent_call
           default: create_subagent_call
-          x-stainless-const: true
           description: The item type. Always `create_subagent_call`.
+          const: create_subagent_call
         id:
           type: string
           minLength: 0
@@ -93170,11 +92951,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - send_subagent_input_call
           default: send_subagent_input_call
-          x-stainless-const: true
           description: The item type. Always `send_subagent_input_call`.
+          const: send_subagent_input_call
         id:
           type: string
           minLength: 0
@@ -93216,11 +92995,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - resume_subagent_call
           default: resume_subagent_call
-          x-stainless-const: true
           description: The item type. Always `resume_subagent_call`.
+          const: resume_subagent_call
         id:
           type: string
           minLength: 0
@@ -93254,11 +93031,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - wait_for_subagents_call
           default: wait_for_subagents_call
-          x-stainless-const: true
           description: The item type. Always `wait_for_subagents_call`.
+          const: wait_for_subagents_call
         id:
           type: string
           minLength: 0
@@ -93296,11 +93071,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - close_subagent_call
           default: close_subagent_call
-          x-stainless-const: true
           description: The item type. Always `close_subagent_call`.
+          const: close_subagent_call
         id:
           type: string
           minLength: 0
@@ -93392,11 +93165,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -93442,11 +93213,9 @@ components:
       additionalProperties: false
     TurnObjectResource:
       type: string
-      enum:
-      - agent.session.turn
       default: agent.session.turn
-      x-stainless-const: true
       description: The object type for a turn.
+      const: agent.session.turn
     TurnStatusResource:
       type: string
       enum:
@@ -93660,11 +93429,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -93700,11 +93467,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - function
           default: function
-          x-stainless-const: true
           description: The type of the object. Always `function`.
+          const: function
         name:
           type: string
           minLength: 0
@@ -93740,11 +93505,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - tool_search
           default: tool_search
-          x-stainless-const: true
           description: The type of the object. Always `tool_search`.
+          const: tool_search
       required:
       - type
       additionalProperties: false
@@ -93754,11 +93517,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - programmatic_tool_calling
           default: programmatic_tool_calling
-          x-stainless-const: true
           description: The type of the object. Always `programmatic_tool_calling`.
+          const: programmatic_tool_calling
         enabled:
           type: boolean
           description: Whether tools can be called from model-generated code.
@@ -93772,11 +93533,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - http
           default: http
-          x-stainless-const: true
           description: The type of the object. Always `http`.
+          const: http
         server_url:
           type: string
           minLength: 0
@@ -93802,11 +93561,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - stdio
           default: stdio
-          x-stainless-const: true
           description: The type of the object. Always `stdio`.
+          const: stdio
         command:
           type: string
           minLength: 0
@@ -93857,11 +93614,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp
           default: mcp
-          x-stainless-const: true
           description: The type of the object. Always `mcp`.
+          const: mcp
         server_label:
           type: string
           minLength: 0
@@ -93915,11 +93670,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - web_search
           default: web_search
-          x-stainless-const: true
           description: The type of the object. Always `web_search`.
+          const: web_search
         mode:
           $ref: '#/components/schemas/WebSearchModeResource'
           description: The source used for web search results.
@@ -93954,11 +93707,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_use
           default: computer_use
-          x-stainless-const: true
           description: The type of the object. Always `computer_use`.
+          const: computer_use
         include_screenshots:
           type: boolean
           description: Whether computer tool outputs include screenshots.
@@ -93972,11 +93723,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - automations
           default: automations
-          x-stainless-const: true
           description: The type of the object. Always `automations`.
+          const: automations
       required:
       - type
       additionalProperties: false
@@ -94024,11 +93773,9 @@ components:
           description: The ID of the reusable agent.
         object:
           type: string
-          enum:
-          - agent
           default: agent
-          x-stainless-const: true
           description: The object type. Always `agent`.
+          const: agent
         created_at:
           type: integer
           format: int64
@@ -94109,11 +93856,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -94158,11 +93903,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - function
           default: function
-          x-stainless-const: true
           description: The type of the object. Always `function`.
+          const: function
         name:
           type: string
           minLength: 0
@@ -94203,11 +93946,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - tool_search
           default: tool_search
-          x-stainless-const: true
           description: The type of the object. Always `tool_search`.
+          const: tool_search
       required:
       - type
       additionalProperties: false
@@ -94217,11 +93958,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - programmatic_tool_calling
           default: programmatic_tool_calling
-          x-stainless-const: true
           description: The type of the object. Always `programmatic_tool_calling`.
+          const: programmatic_tool_calling
         enabled:
           type: boolean
           default: true
@@ -94235,11 +93974,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - http
           default: http
-          x-stainless-const: true
           description: The type of the object. Always `http`.
+          const: http
         server_url:
           type: string
           minLength: 0
@@ -94270,11 +94007,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - stdio
           default: stdio
-          x-stainless-const: true
           description: The type of the object. Always `stdio`.
+          const: stdio
         command:
           type: string
           minLength: 0
@@ -94331,11 +94066,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp
           default: mcp
-          x-stainless-const: true
           description: The type of the object. Always `mcp`.
+          const: mcp
         server_label:
           type: string
           minLength: 0
@@ -94394,11 +94127,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - web_search
           default: web_search
-          x-stainless-const: true
           description: The type of the object. Always `web_search`.
+          const: web_search
         mode:
           anyOf:
           - $ref: '#/components/schemas/WebSearchModeParam'
@@ -94434,11 +94165,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_use
           default: computer_use
-          x-stainless-const: true
           description: The type of the object. Always `computer_use`.
+          const: computer_use
         include_screenshots:
           type: boolean
           default: false
@@ -94452,11 +94181,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - automations
           default: automations
-          x-stainless-const: true
           description: The type of the object. Always `automations`.
+          const: automations
       required:
       - type
       additionalProperties: false
@@ -94661,11 +94388,9 @@ components:
           description: The ID of the deleted agent.
         object:
           type: string
-          enum:
-          - agent.deleted
           default: agent.deleted
-          x-stainless-const: true
           description: The object type. Always `agent.deleted`.
+          const: agent.deleted
         deleted:
           type: boolean
           description: Whether the agent was deleted. Always `true`.
@@ -94690,11 +94415,9 @@ components:
           description: An optional human-readable display name for the template.
         object:
           type: string
-          enum:
-          - agent.environment.template
           default: agent.environment.template
-          x-stainless-const: true
           description: The object type. Always `agent.environment.template`.
+          const: agent.environment.template
         created_at:
           type: integer
           format: int64
@@ -94760,11 +94483,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -94986,11 +94707,9 @@ components:
           description: The ID of the deleted environment template.
         object:
           type: string
-          enum:
-          - agent.environment.template.deleted
           default: agent.environment.template.deleted
-          x-stainless-const: true
           description: The object type. Always `agent.environment.template.deleted`.
+          const: agent.environment.template.deleted
         deleted:
           type: boolean
           description: Whether the environment template was deleted. Always `true`.
@@ -95026,11 +94745,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_tool_call
           default: mcp_tool_call
-          x-stainless-const: true
           description: The type of the object. Always `mcp_tool_call`.
+          const: mcp_tool_call
         server_label:
           type: string
           minLength: 0
@@ -95070,11 +94787,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_approval_request
           default: mcp_approval_request
-          x-stainless-const: true
           description: The type of the object. Always `mcp_approval_request`.
+          const: mcp_approval_request
         turn_id:
           type: string
           minLength: 0
@@ -95097,11 +94812,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_authentication
           default: browser_authentication
-          x-stainless-const: true
           description: The type of the object. Always `browser_authentication`.
+          const: browser_authentication
         reason:
           type:
           - string
@@ -95141,11 +94854,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_origin_access
           default: browser_origin_access
-          x-stainless-const: true
           description: The type of the object. Always `browser_origin_access`.
+          const: browser_origin_access
         reason:
           type:
           - string
@@ -95179,11 +94890,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - computer_use_approval_request
           default: computer_use_approval_request
-          x-stainless-const: true
           description: The type of the object. Always `computer_use_approval_request`.
+          const: computer_use_approval_request
         turn_id:
           type: string
           minLength: 0
@@ -95207,11 +94916,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - function_call
           default: function_call
-          x-stainless-const: true
           description: The type of the object. Always `function_call`.
+          const: function_call
         turn_id:
           type: string
           minLength: 0
@@ -95239,11 +94946,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - environment_connection
           default: environment_connection
-          x-stainless-const: true
           description: The type of the object. Always `environment_connection`.
+          const: environment_connection
         environment_id:
           type: string
           minLength: 0
@@ -95337,11 +95042,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - none
           default: none
-          x-stainless-const: true
           description: The type of the object. Always `none`.
+          const: none
       required:
       - type
       additionalProperties: false
@@ -95351,11 +95054,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - openai_hosted
           default: openai_hosted
-          x-stainless-const: true
           description: The type of the object. Always `openai_hosted`.
+          const: openai_hosted
         id:
           type: string
           minLength: 0
@@ -95421,11 +95122,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - self_hosted
           default: self_hosted
-          x-stainless-const: true
           description: The type of the object. Always `self_hosted`.
+          const: self_hosted
         remote_url:
           type: string
           minLength: 0
@@ -95512,11 +95211,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.budget_reached
           default: agent.session.budget_reached
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.budget_reached`.
+          const: agent.session.budget_reached
         event_id:
           type: string
           minLength: 0
@@ -95585,11 +95282,9 @@ components:
           description: The ID of the session.
         object:
           type: string
-          enum:
-          - agent.session
           default: agent.session
-          x-stainless-const: true
           description: The object type. Always `agent.session`.
+          const: agent.session
         created_at:
           type: integer
           format: int64
@@ -95649,11 +95344,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -95818,11 +95511,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.reasoning_summary_text.delta
           default: agent.session.turn.reasoning_summary_text.delta
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.reasoning_summary_text.delta`.
+          const: agent.session.turn.reasoning_summary_text.delta
         event_id:
           type: string
           minLength: 0
@@ -95877,11 +95568,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.reasoning_summary_part.done
           default: agent.session.turn.reasoning_summary_part.done
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.reasoning_summary_part.done`.
+          const: agent.session.turn.reasoning_summary_part.done
         event_id:
           type: string
           minLength: 0
@@ -95916,14 +95605,12 @@ components:
           $ref: '#/components/schemas/SummaryTextResource'
           description: The completed summary part.
         status:
-          type:
-          - string
-          - 'null'
-          enum:
-          - incomplete
-          - null
           description: Present as `incomplete` when summary generation was interrupted.
-          x-stainless-const: true
+          anyOf:
+          - type: string
+            const: incomplete
+            description: The status of an interrupted reasoning summary part.
+          - type: 'null'
         obfuscation:
           type: string
           minLength: 0
@@ -95945,11 +95632,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.reasoning_summary_text.done
           default: agent.session.turn.reasoning_summary_text.done
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.reasoning_summary_text.done`.
+          const: agent.session.turn.reasoning_summary_text.done
         event_id:
           type: string
           minLength: 0
@@ -96034,11 +95719,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - error
           default: error
-          x-stainless-const: true
           description: The type of the object. Always `error`.
+          const: error
         event_id:
           type: string
           minLength: 0
@@ -96142,11 +95825,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.ready
           default: agent.session.environment.ready
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.ready`.
+          const: agent.session.environment.ready
         event_id:
           type: string
           minLength: 0
@@ -96181,11 +95862,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.suspended
           default: agent.session.environment.suspended
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.suspended`.
+          const: agent.session.environment.suspended
         event_id:
           type: string
           minLength: 0
@@ -96220,11 +95899,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.expired
           default: agent.session.environment.expired
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.expired`.
+          const: agent.session.environment.expired
         event_id:
           type: string
           minLength: 0
@@ -96259,11 +95936,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.reset
           default: agent.session.environment.reset
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.reset`.
+          const: agent.session.environment.reset
         event_id:
           type: string
           minLength: 0
@@ -96305,11 +95980,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.output.command_execution_output.delta
           default: agent.output.command_execution_output.delta
-          x-stainless-const: true
           description: The type of the object. Always `agent.output.command_execution_output.delta`.
+          const: agent.output.command_execution_output.delta
         event_id:
           type: string
           minLength: 0
@@ -96357,11 +96030,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.created
           default: agent.session.created
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.created`.
+          const: agent.session.created
         event_id:
           type: string
           minLength: 0
@@ -96384,11 +96055,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.created
           default: agent.session.turn.created
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.created`.
+          const: agent.session.turn.created
         event_id:
           type: string
           minLength: 0
@@ -96421,11 +96090,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.in_progress
           default: agent.session.turn.in_progress
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.in_progress`.
+          const: agent.session.turn.in_progress
         event_id:
           type: string
           minLength: 0
@@ -96458,11 +96125,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.completed
           default: agent.session.turn.completed
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.completed`.
+          const: agent.session.turn.completed
         event_id:
           type: string
           minLength: 0
@@ -96501,11 +96166,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.failed
           default: agent.session.turn.failed
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.failed`.
+          const: agent.session.turn.failed
         event_id:
           type: string
           minLength: 0
@@ -96544,11 +96207,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.cancelled
           default: agent.session.turn.cancelled
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.cancelled`.
+          const: agent.session.turn.cancelled
         event_id:
           type: string
           minLength: 0
@@ -96587,11 +96248,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.item.added
           default: agent.session.turn.item.added
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.item.added`.
+          const: agent.session.turn.item.added
         event_id:
           type: string
           minLength: 0
@@ -96635,11 +96294,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.idle
           default: agent.session.idle
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.idle`.
+          const: agent.session.idle
         event_id:
           type: string
           minLength: 0
@@ -96662,11 +96319,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.in_progress
           default: agent.session.in_progress
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.in_progress`.
+          const: agent.session.in_progress
         event_id:
           type: string
           minLength: 0
@@ -96689,11 +96344,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.requires_action
           default: agent.session.requires_action
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.requires_action`.
+          const: agent.session.requires_action
         event_id:
           type: string
           minLength: 0
@@ -96716,11 +96369,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.failed
           default: agent.session.failed
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.failed`.
+          const: agent.session.failed
         event_id:
           type: string
           minLength: 0
@@ -96743,11 +96394,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.pending
           default: agent.session.environment.pending
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.pending`.
+          const: agent.session.environment.pending
         event_id:
           type: string
           minLength: 0
@@ -96782,11 +96431,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.connected
           default: agent.session.environment.connected
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.connected`.
+          const: agent.session.environment.connected
         event_id:
           type: string
           minLength: 0
@@ -96821,11 +96468,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.disconnected
           default: agent.session.environment.disconnected
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.disconnected`.
+          const: agent.session.environment.disconnected
         event_id:
           type: string
           minLength: 0
@@ -96860,11 +96505,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.environment.failed
           default: agent.session.environment.failed
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.environment.failed`.
+          const: agent.session.environment.failed
         event_id:
           type: string
           minLength: 0
@@ -96899,11 +96542,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.subagent.created
           default: agent.session.subagent.created
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.subagent.created`.
+          const: agent.session.subagent.created
         event_id:
           type: string
           minLength: 0
@@ -96926,11 +96567,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.subagent.active
           default: agent.session.subagent.active
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.subagent.active`.
+          const: agent.session.subagent.active
         event_id:
           type: string
           minLength: 0
@@ -96953,11 +96592,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.subagent.closed
           default: agent.session.subagent.closed
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.subagent.closed`.
+          const: agent.session.subagent.closed
         event_id:
           type: string
           minLength: 0
@@ -96980,11 +96617,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - message
           default: message
-          x-stainless-const: true
           description: The item type. Always `message`.
+          const: message
         id:
           type: string
           minLength: 0
@@ -96995,11 +96630,9 @@ components:
           description: The ID of the turn that contains this item.
         role:
           type: string
-          enum:
-          - assistant
           default: assistant
-          x-stainless-const: true
           description: The role of the message author. Always `assistant`.
+          const: assistant
         status:
           $ref: '#/components/schemas/OutputItemStatusResource'
           description: The status of the message.
@@ -97079,11 +96712,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.item.done
           default: agent.session.turn.item.done
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.item.done`.
+          const: agent.session.turn.item.done
         event_id:
           type: string
           minLength: 0
@@ -97125,11 +96756,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.content_part.added
           default: agent.session.turn.content_part.added
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.content_part.added`.
+          const: agent.session.turn.content_part.added
         event_id:
           type: string
           minLength: 0
@@ -97183,11 +96812,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.content_part.done
           default: agent.session.turn.content_part.done
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.content_part.done`.
+          const: agent.session.turn.content_part.done
         event_id:
           type: string
           minLength: 0
@@ -97241,11 +96868,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.output_text.delta
           default: agent.session.turn.output_text.delta
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.output_text.delta`.
+          const: agent.session.turn.output_text.delta
         event_id:
           type: string
           minLength: 0
@@ -97300,11 +96925,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.output_text.done
           default: agent.session.turn.output_text.done
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.output_text.done`.
+          const: agent.session.turn.output_text.done
         event_id:
           type: string
           minLength: 0
@@ -97359,11 +96982,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.turn.reasoning_summary_part.added
           default: agent.session.turn.reasoning_summary_part.added
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.turn.reasoning_summary_part.added`.
+          const: agent.session.turn.reasoning_summary_part.added
         event_id:
           type: string
           minLength: 0
@@ -97630,11 +97251,9 @@ components:
           description: The ID of the deleted session.
         object:
           type: string
-          enum:
-          - agent.session.deleted
           default: agent.session.deleted
-          x-stainless-const: true
           description: The object type. Always `agent.session.deleted`.
+          const: agent.session.deleted
         deleted:
           type: boolean
           description: Whether the session has been removed from the public API. Always `true`. Physical cleanup may still be in progress.
@@ -97653,11 +97272,9 @@ components:
           description: The immutable artifact ID.
         object:
           type: string
-          enum:
-          - agent.session.artifact
           default: agent.session.artifact
-          x-stainless-const: true
           description: The object type. Always `agent.session.artifact`.
+          const: agent.session.artifact
         session_id:
           type: string
           minLength: 0
@@ -97699,11 +97316,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -97743,11 +97358,9 @@ components:
           description: The ID of the deleted session artifact.
         object:
           type: string
-          enum:
-          - agent.session.artifact.deleted
           default: agent.session.artifact.deleted
-          x-stainless-const: true
           description: The object type. Always `agent.session.artifact.deleted`.
+          const: agent.session.artifact.deleted
         deleted:
           type: boolean
           description: Whether the session artifact was deleted. Always `true`.
@@ -97768,11 +97381,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_tool_call
           default: mcp_tool_call
-          x-stainless-const: true
           description: The type of the object. Always `mcp_tool_call`.
+          const: mcp_tool_call
         decision:
           $ref: '#/components/schemas/McpApprovalDecisionParam'
           description: Cancel dismisses this request without cancelling the session or turn.
@@ -97795,11 +97406,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.input.mcp_approval_request_result
           default: agent.session.input.mcp_approval_request_result
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.input.mcp_approval_request_result`.
+          const: agent.session.input.mcp_approval_request_result
         request_id:
           type: string
           minLength: 0
@@ -97836,16 +97445,12 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_authentication
           default: browser_authentication
-          x-stainless-const: true
+          const: browser_authentication
         action:
           type: string
-          enum:
-          - submit
           default: submit
-          x-stainless-const: true
+          const: submit
         fields:
           type: array
           items:
@@ -97870,16 +97475,12 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_authentication
           default: browser_authentication
-          x-stainless-const: true
+          const: browser_authentication
         action:
           type: string
-          enum:
-          - cancel
           default: cancel
-          x-stainless-const: true
+          const: cancel
       required:
       - type
       - action
@@ -97919,10 +97520,8 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - browser_origin_access
           default: browser_origin_access
-          x-stainless-const: true
+          const: browser_origin_access
         decision:
           $ref: '#/components/schemas/BrowserOriginAccessDecisionParam'
           description: Whether to allow, deny, or cancel the requested origin access.
@@ -97947,11 +97546,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.input.computer_use_approval_request_result
           default: agent.session.input.computer_use_approval_request_result
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.input.computer_use_approval_request_result`.
+          const: agent.session.input.computer_use_approval_request_result
         request_id:
           type: string
           minLength: 0
@@ -97971,11 +97568,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.input.message
           default: agent.session.input.message
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.input.message`.
+          const: agent.session.input.message
         input:
           type: array
           items:
@@ -97993,11 +97588,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.input.cancel
           default: agent.session.input.cancel
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.input.cancel`.
+          const: agent.session.input.cancel
       required:
       - type
       additionalProperties: false
@@ -98018,11 +97611,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - agent.session.input.tool_result
           default: agent.session.input.tool_result
-          x-stainless-const: true
           description: The type of the object. Always `agent.session.input.tool_result`.
+          const: agent.session.input.tool_result
         turn_id:
           type: string
           minLength: 0
@@ -98100,11 +97691,9 @@ components:
           description: The root turn ID. Use this ID as the pagination anchor.
         object:
           type: string
-          enum:
-          - agent.session.trace
           default: agent.session.trace
-          x-stainless-const: true
           description: The object type, which is always `agent.session.trace`.
+          const: agent.session.trace
         session_id:
           type: string
           minLength: 0
@@ -98133,11 +97722,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -98192,11 +97779,9 @@ components:
           description: The ID of the vault.
         object:
           type: string
-          enum:
-          - vault
           default: vault
-          x-stainless-const: true
           description: The object type. Always `vault`.
+          const: vault
         name:
           type:
           - string
@@ -98230,11 +97815,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -98324,11 +97907,9 @@ components:
           description: The ID of the deleted vault.
         object:
           type: string
-          enum:
-          - vault.deleted
           default: vault.deleted
-          x-stainless-const: true
           description: The object type. Always `vault.deleted`.
+          const: vault.deleted
         deleted:
           type: boolean
           description: Whether the resource was deleted. Always `true`.
@@ -98343,11 +97924,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - none
           default: none
-          x-stainless-const: true
           description: The type of the object. Always `none`.
+          const: none
       required:
       - type
       additionalProperties: false
@@ -98357,11 +97936,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - client_secret_basic
           default: client_secret_basic
-          x-stainless-const: true
           description: The type of the object. Always `client_secret_basic`.
+          const: client_secret_basic
       required:
       - type
       additionalProperties: false
@@ -98371,11 +97948,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - client_secret_post
           default: client_secret_post
-          x-stainless-const: true
           description: The type of the object. Always `client_secret_post`.
+          const: client_secret_post
       required:
       - type
       additionalProperties: false
@@ -98435,11 +98010,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_oauth
           default: mcp_oauth
-          x-stainless-const: true
           description: The type of the object. Always `mcp_oauth`.
+          const: mcp_oauth
         mcp_server_url:
           type: string
           minLength: 0
@@ -98467,11 +98040,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - static_bearer
           default: static_bearer
-          x-stainless-const: true
           description: The type of the object. Always `static_bearer`.
+          const: static_bearer
         mcp_server_url:
           type: string
           minLength: 0
@@ -98486,11 +98057,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - unrestricted
           default: unrestricted
-          x-stainless-const: true
           description: The type of the object. Always `unrestricted`.
+          const: unrestricted
       required:
       - type
       additionalProperties: false
@@ -98500,11 +98069,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - limited
           default: limited
-          x-stainless-const: true
           description: The type of the object. Always `limited`.
+          const: limited
         allowed_hosts:
           type: array
           items:
@@ -98536,11 +98103,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - environment_variable
           default: environment_variable
-          x-stainless-const: true
           description: The type of the object. Always `environment_variable`.
+          const: environment_variable
         secret_name:
           type: string
           minLength: 0
@@ -98579,11 +98144,9 @@ components:
           description: The ID of the credential.
         object:
           type: string
-          enum:
-          - vault.credential
           default: vault.credential
-          x-stainless-const: true
           description: The object type. Always `vault.credential`.
+          const: vault.credential
         vault_id:
           type: string
           minLength: 0
@@ -98630,11 +98193,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -98670,11 +98231,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - none
           default: none
-          x-stainless-const: true
           description: The type of the object. Always `none`.
+          const: none
       required:
       - type
       additionalProperties: false
@@ -98684,11 +98243,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - client_secret_basic
           default: client_secret_basic
-          x-stainless-const: true
           description: The type of the object. Always `client_secret_basic`.
+          const: client_secret_basic
         client_secret:
           type: string
           minLength: 0
@@ -98704,11 +98261,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - client_secret_post
           default: client_secret_post
-          x-stainless-const: true
           description: The type of the object. Always `client_secret_post`.
+          const: client_secret_post
         client_secret:
           type: string
           minLength: 0
@@ -98782,11 +98337,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_oauth
           default: mcp_oauth
-          x-stainless-const: true
           description: The type of the object. Always `mcp_oauth`.
+          const: mcp_oauth
         mcp_server_url:
           type: string
           minLength: 0
@@ -98820,11 +98373,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - static_bearer
           default: static_bearer
-          x-stainless-const: true
           description: The type of the object. Always `static_bearer`.
+          const: static_bearer
         mcp_server_url:
           type: string
           minLength: 0
@@ -98846,11 +98397,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - unrestricted
           default: unrestricted
-          x-stainless-const: true
           description: The type of the object. Always `unrestricted`.
+          const: unrestricted
       required:
       - type
       additionalProperties: false
@@ -98860,11 +98409,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - limited
           default: limited
-          x-stainless-const: true
           description: The type of the object. Always `limited`.
+          const: limited
         allowed_hosts:
           type: array
           items:
@@ -98897,11 +98444,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - environment_variable
           default: environment_variable
-          x-stainless-const: true
           description: The type of the object. Always `environment_variable`.
+          const: environment_variable
         secret_name:
           type: string
           minLength: 1
@@ -98972,11 +98517,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - client_secret_basic
           default: client_secret_basic
-          x-stainless-const: true
           description: The type of the object. Always `client_secret_basic`.
+          const: client_secret_basic
         client_secret:
           type:
           - string
@@ -98993,11 +98536,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - client_secret_post
           default: client_secret_post
-          x-stainless-const: true
           description: The type of the object. Always `client_secret_post`.
+          const: client_secret_post
         client_secret:
           type:
           - string
@@ -99051,11 +98592,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - mcp_oauth
           default: mcp_oauth
-          x-stainless-const: true
           description: The type of the object. Always `mcp_oauth`.
+          const: mcp_oauth
         access_token:
           type:
           - string
@@ -99084,11 +98623,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - static_bearer
           default: static_bearer
-          x-stainless-const: true
           description: The type of the object. Always `static_bearer`.
+          const: static_bearer
         token:
           type: string
           minLength: 0
@@ -99104,11 +98641,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - environment_variable
           default: environment_variable
-          x-stainless-const: true
           description: The type of the object. Always `environment_variable`.
+          const: environment_variable
         secret_value:
           type: string
           minLength: 1
@@ -99168,11 +98703,9 @@ components:
           description: The ID of the deleted credential.
         object:
           type: string
-          enum:
-          - vault.credential.deleted
           default: vault.credential.deleted
-          x-stainless-const: true
           description: The object type. Always `vault.credential.deleted`.
+          const: vault.credential.deleted
         deleted:
           type: boolean
           description: Whether the resource was deleted. Always `true`.
@@ -116992,10 +116525,8 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - page
           default: page
-          x-stainless-const: true
+          const: page
         data:
           type: array
           items:
@@ -117098,11 +116629,9 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - list
           default: list
-          x-stainless-const: true
           description: The object type, which is always `list`.
+          const: list
         data:
           type: array
           items:
@@ -117165,11 +116694,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - memory
           default: memory
-          x-stainless-const: true
           description: The type of the object. Always `memory`.
+          const: memory
         store_id:
           type:
           - string
@@ -117193,11 +116720,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - history
           default: history
-          x-stainless-const: true
           description: The type of the object. Always `history`.
+          const: history
         store_id:
           type:
           - string
@@ -117214,11 +116739,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - memory
           default: memory
-          x-stainless-const: true
           description: The type of the object. Always `memory`.
+          const: memory
         store_id:
           type:
           - string
@@ -117249,11 +116772,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - history
           default: history
-          x-stainless-const: true
           description: The type of the object. Always `history`.
+          const: history
         store_id:
           type:
           - string
@@ -117269,11 +116790,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - memory
           default: memory
-          x-stainless-const: true
           description: The type of the object. Always `memory`.
+          const: memory
         store_id:
           type:
           - string
@@ -117297,11 +116816,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - history
           default: history
-          x-stainless-const: true
           description: The type of the object. Always `history`.
+          const: history
         store_id:
           type:
           - string
@@ -117318,11 +116835,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - memory
           default: memory
-          x-stainless-const: true
           description: The type of the object. Always `memory`.
+          const: memory
         store_id:
           type:
           - string
@@ -117353,11 +116868,9 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - history
           default: history
-          x-stainless-const: true
           description: The type of the object. Always `history`.
+          const: history
         store_id:
           type:
           - string
@@ -117399,10 +116912,8 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - page
           default: page
-          x-stainless-const: true
+          const: page
         data:
           type: array
           items:
@@ -117429,10 +116940,8 @@ components:
       properties:
         object:
           type: string
-          enum:
-          - page
           default: page
-          x-stainless-const: true
+          const: page
         data:
           type: array
           items:
