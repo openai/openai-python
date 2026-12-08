@@ -99,7 +99,7 @@
     },
     "src/openai/resources/admin/organization/invites.py": {
       "mode": "100644",
-      "sha256": "9494f390bc758f7d315638e7cb39db26ab29a1791dcadb6b8948622a42cacdbb"
+      "sha256": "58faea599b01ef418fc0a515fa756cd98b73a43e60a36ab340eb9254c68e9a25"
     },
     "src/openai/resources/admin/organization/organization.py": {
       "mode": "100644",
@@ -3363,11 +3363,11 @@
     },
     "src/openai/types/beta/beta_responses_client_event.py": {
       "mode": "100644",
-      "sha256": "280e0d00dc4bc3ee2c078f10cc94d0e60634267b9ec4c15ebf2e126b0fefd6a3"
+      "sha256": "d74857d4404b35e676c0ecc800074c50e2db350b8e1433567fc71b70748537e9"
     },
     "src/openai/types/beta/beta_responses_client_event_param.py": {
       "mode": "100644",
-      "sha256": "8df10c9d6ae6fa4db4a37f4831cb8f0a400b7b9ea27a71760a6fedac2d2947c0"
+      "sha256": "3b78aa0ae096706001db5f9a64f42f2c2656dad8415b06392d891164e86c308e"
     },
     "src/openai/types/beta/beta_responses_server_event.py": {
       "mode": "100644",
@@ -3695,11 +3695,11 @@
     },
     "src/openai/types/beta/response_compact_params.py": {
       "mode": "100644",
-      "sha256": "6d3af6c54cda4e2732b990e0c767b97406401bca27bc6376a857f9641af5dbca"
+      "sha256": "9488515665a93b4511e458f3710c35bd56d7a504ecadeeb075423377b026e35a"
     },
     "src/openai/types/beta/response_create_params.py": {
       "mode": "100644",
-      "sha256": "e02d2f5ac24b9f573fc3e37c353ad20920f9dd9a1dc2a12905d79628e98023bb"
+      "sha256": "73368dcb86fceb5780ba8cfdc4dd8fddf31908b5b6cc7ff7ff959fca96f2a6ab"
     },
     "src/openai/types/beta/response_retrieve_params.py": {
       "mode": "100644",
@@ -6399,7 +6399,7 @@
     },
     "src/openai/types/responses/response_compact_params.py": {
       "mode": "100644",
-      "sha256": "4e6149cbc9f60c8b1596f316a3909210fc458ede261c02826ad98be1fca4416c"
+      "sha256": "13d40f17398661c4c20a08028105b26779c35f1615c48b3e30d74b051d1dd120"
     },
     "src/openai/types/responses/response_compaction_compacting_event.py": {
       "mode": "100644",
@@ -6475,7 +6475,7 @@
     },
     "src/openai/types/responses/response_create_params.py": {
       "mode": "100644",
-      "sha256": "73c4b9e7869195866433bc89e8b5c9145803b0c6eb4286eb7c282cb87155d7d7"
+      "sha256": "ccea52d735d6669378ae0a8b7140e50ddfd1c4068b2454b6692e14c867905860"
     },
     "src/openai/types/responses/response_created_event.py": {
       "mode": "100644",
@@ -7011,11 +7011,11 @@
     },
     "src/openai/types/responses/responses_client_event.py": {
       "mode": "100644",
-      "sha256": "938c936d995f78512f682f947c6447d0991f6d00c291b43f779a6b0a40b78225"
+      "sha256": "0349f516dd293e13c3e6eaf708b932144c2b4033394918a4484b2ea8a6313c7b"
     },
     "src/openai/types/responses/responses_client_event_param.py": {
       "mode": "100644",
-      "sha256": "f8159eab16d9aa291439ed1f3a21a87c69f7118a85dc6cb4cac7f975dc496dfe"
+      "sha256": "3bd75767cfc7b3cde2b1f2c780454471540304d50a2b9edb633a6930f24f8973"
     },
     "src/openai/types/responses/responses_server_event.py": {
       "mode": "100644",
