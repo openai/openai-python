@@ -31413,7 +31413,7 @@ paths:
 
               openai = OpenAI::Client.new
 
-              thread = openai.beta.chat_kit.threads.delete("cthr_123")
+              thread = openai.beta.chatkit.threads.delete("cthr_123")
 
               puts(thread)
             java: |
