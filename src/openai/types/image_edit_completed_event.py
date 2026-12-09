@@ -66,6 +66,14 @@ class ImageEditCompletedEvent(BaseModel):
     generation.
     """
 
+    model: Optional[str] = None
+    """The image model ID for this request.
+
+    For some model names, the API returns a dated version. For example, requesting
+    `gpt-image-2` returns `gpt-image-2-2026-04-21`. Otherwise, the API returns the
+    requested model ID or the endpoint’s default model ID.
+    """
+
     safety_identifier: Optional[str] = None
     """The effective safety identifier used for safety monitoring and abuse detection.
 

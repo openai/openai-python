@@ -77,6 +77,14 @@ class ImagesResponse(BaseModel):
     data: Optional[List[Image]] = None
     """The list of generated images."""
 
+    model: Optional[str] = None
+    """The image model ID for this request.
+
+    For some model names, the API returns a dated version. For example, requesting
+    `gpt-image-2` returns `gpt-image-2-2026-04-21`. Otherwise, the API returns the
+    requested model ID or the endpoint’s default model ID.
+    """
+
     output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] = None
     """The output format of the generated or edited image."""
 
