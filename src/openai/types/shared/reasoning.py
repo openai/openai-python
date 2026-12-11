@@ -6,7 +6,31 @@ from typing_extensions import Literal
 from ..._models import BaseModel
 from .reasoning_effort import ReasoningEffort
 
-__all__ = ["Reasoning"]
+__all__ = ["Reasoning", "Experimental", "ExperimentalPersistent"]
+
+
+class ExperimentalPersistent(BaseModel):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Literal["24h"]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class Experimental(BaseModel):
+    """Experimental reasoning capabilities."""
+
+    persistent: Optional[ExperimentalPersistent] = None
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
 
 
 class Reasoning(BaseModel):
@@ -35,6 +59,9 @@ class Reasoning(BaseModel):
     [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
     model-specific support.
     """
+
+    experimental: Optional[Experimental] = None
+    """Experimental reasoning capabilities."""
 
     generate_summary: Optional[Literal["auto", "concise", "detailed"]] = None
     """**Deprecated:** use `summary` instead.

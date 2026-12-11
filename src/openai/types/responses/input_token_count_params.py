@@ -5,17 +5,17 @@ from __future__ import annotations
 from typing import Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
-from .tool_param import ToolParam
 from .tool_choice_options import ToolChoiceOptions
 from .tool_choice_mcp_param import ToolChoiceMcpParam
 from .tool_choice_shell_param import ToolChoiceShellParam
 from .tool_choice_types_param import ToolChoiceTypesParam
 from ..shared_params.reasoning import Reasoning
 from .tool_choice_custom_param import ToolChoiceCustomParam
-from .response_input_item_param import ResponseInputItemParam
 from .tool_choice_allowed_param import ToolChoiceAllowedParam
 from .tool_choice_function_param import ToolChoiceFunctionParam
+from .response_context_tool_param import ResponseContextToolParam
 from .tool_choice_apply_patch_param import ToolChoiceApplyPatchParam
+from .response_context_input_item_param import ResponseContextInputItemParam
 from .response_conversation_param_param import ResponseConversationParamParam
 from .response_format_text_config_param import ResponseFormatTextConfigParam
 
@@ -37,8 +37,8 @@ class InputTokenCountParams(TypedDict, total=False):
     to this conversation after this response completes.
     """
 
-    input: Union[str, Iterable[ResponseInputItemParam], None]
-    """Text, image, or file inputs to the model, used to generate a response"""
+    input: Union[str, Iterable[ResponseContextInputItemParam], None]
+    """The input items to count."""
 
     instructions: Optional[str]
     """
@@ -93,7 +93,7 @@ class InputTokenCountParams(TypedDict, total=False):
     tool_choice: Optional[ToolChoice]
     """Controls which tool the model should use, if any."""
 
-    tools: Optional[Iterable[ToolParam]]
+    tools: Optional[Iterable[ResponseContextToolParam]]
     """An array of tools the model may call while generating a response.
 
     You can specify which tool to use by setting the `tool_choice` parameter.

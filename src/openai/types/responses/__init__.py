@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from .tool import Tool as Tool
 from .response import Response as Response
+from .clock_tool import ClockTool as ClockTool
 from .tool_param import ToolParam as ToolParam
 from .custom_tool import CustomTool as CustomTool
 from .local_skill import LocalSkill as LocalSkill
+from .replay_tool import ReplayTool as ReplayTool
 from .image_detail import ImageDetail as ImageDetail
 from .inline_skill import InlineSkill as InlineSkill
 from .service_tier import ServiceTier as ServiceTier
@@ -33,11 +35,13 @@ from .skill_reference import SkillReference as SkillReference
 from .tool_choice_mcp import ToolChoiceMcp as ToolChoiceMcp
 from .web_search_tool import WebSearchTool as WebSearchTool
 from .apply_patch_tool import ApplyPatchTool as ApplyPatchTool
+from .clock_tool_param import ClockToolParam as ClockToolParam
 from .file_search_tool import FileSearchTool as FileSearchTool
 from .tool_search_tool import ToolSearchTool as ToolSearchTool
 from .custom_tool_param import CustomToolParam as CustomToolParam
 from .local_environment import LocalEnvironment as LocalEnvironment
 from .local_skill_param import LocalSkillParam as LocalSkillParam
+from .replay_tool_param import ReplayToolParam as ReplayToolParam
 from .tool_choice_shell import ToolChoiceShell as ToolChoiceShell
 from .tool_choice_types import ToolChoiceTypes as ToolChoiceTypes
 from .compacted_response import CompactedResponse as CompactedResponse
@@ -51,6 +55,7 @@ from .function_shell_tool import FunctionShellTool as FunctionShellTool
 from .function_tool_param import FunctionToolParam as FunctionToolParam
 from .inline_skill_source import InlineSkillSource as InlineSkillSource
 from .mcp_tool_call_error import McpToolCallError as McpToolCallError
+from .response_clock_call import ResponseClockCall as ResponseClockCall
 from .response_includable import ResponseIncludable as ResponseIncludable
 from .response_input_file import ResponseInputFile as ResponseInputFile
 from .response_input_item import ResponseInputItem as ResponseInputItem
@@ -69,6 +74,7 @@ from .response_output_text import ResponseOutputText as ResponseOutputText
 from .response_steer_event import ResponseSteerEvent as ResponseSteerEvent
 from .response_steer_input import ResponseSteerInput as ResponseSteerInput
 from .response_text_config import ResponseTextConfig as ResponseTextConfig
+from .response_video_media import ResponseVideoMedia as ResponseVideoMedia
 from .tool_choice_function import ToolChoiceFunction as ToolChoiceFunction
 from .computer_action_param import ComputerActionParam as ComputerActionParam
 from .response_failed_event import ResponseFailedEvent as ResponseFailedEvent
@@ -92,6 +98,7 @@ from .response_compact_params import ResponseCompactParams as ResponseCompactPar
 from .response_output_message import ResponseOutputMessage as ResponseOutputMessage
 from .response_output_refusal import ResponseOutputRefusal as ResponseOutputRefusal
 from .response_reasoning_item import ResponseReasoningItem as ResponseReasoningItem
+from .response_video_metadata import ResponseVideoMetadata as ResponseVideoMetadata
 from .tool_choice_apply_patch import ToolChoiceApplyPatch as ToolChoiceApplyPatch
 from .tool_choice_shell_param import ToolChoiceShellParam as ToolChoiceShellParam
 from .tool_choice_types_param import ToolChoiceTypesParam as ToolChoiceTypesParam
@@ -100,8 +107,11 @@ from .easy_input_message_param import EasyInputMessageParam as EasyInputMessageP
 from .input_token_count_params import InputTokenCountParams as InputTokenCountParams
 from .response_compaction_item import ResponseCompactionItem as ResponseCompactionItem
 from .response_completed_event import ResponseCompletedEvent as ResponseCompletedEvent
+from .response_input_audio_url import ResponseInputAudioURL as ResponseInputAudioURL
 from .response_retrieve_params import ResponseRetrieveParams as ResponseRetrieveParams
 from .response_text_done_event import ResponseTextDoneEvent as ResponseTextDoneEvent
+from .response_video_read_call import ResponseVideoReadCall as ResponseVideoReadCall
+from .response_video_read_tool import ResponseVideoReadTool as ResponseVideoReadTool
 from .tool_choice_custom_param import ToolChoiceCustomParam as ToolChoiceCustomParam
 from .computer_use_preview_tool import ComputerUsePreviewTool as ComputerUsePreviewTool
 from .container_reference_param import ContainerReferenceParam as ContainerReferenceParam
@@ -109,8 +119,10 @@ from .function_shell_tool_param import FunctionShellToolParam as FunctionShellTo
 from .inline_skill_source_param import InlineSkillSourceParam as InlineSkillSourceParam
 from .mcp_tool_call_error_param import McpToolCallErrorParam as McpToolCallErrorParam
 from .response_audio_done_event import ResponseAudioDoneEvent as ResponseAudioDoneEvent
+from .response_clock_call_param import ResponseClockCallParam as ResponseClockCallParam
 from .response_custom_tool_call import ResponseCustomToolCall as ResponseCustomToolCall
 from .response_incomplete_event import ResponseIncompleteEvent as ResponseIncompleteEvent
+from .response_input_audio_file import ResponseInputAudioFile as ResponseInputAudioFile
 from .response_input_file_param import ResponseInputFileParam as ResponseInputFileParam
 from .response_input_item_param import ResponseInputItemParam as ResponseInputItemParam
 from .response_input_text_param import ResponseInputTextParam as ResponseInputTextParam
@@ -121,6 +133,7 @@ from .tool_choice_allowed_param import ToolChoiceAllowedParam as ToolChoiceAllow
 from .computer_action_list_param import ComputerActionListParam as ComputerActionListParam
 from .input_token_count_response import InputTokenCountResponse as InputTokenCountResponse
 from .response_audio_delta_event import ResponseAudioDeltaEvent as ResponseAudioDeltaEvent
+from .response_clock_call_output import ResponseClockCallOutput as ResponseClockCallOutput
 from .response_in_progress_event import ResponseInProgressEvent as ResponseInProgressEvent
 from .response_input_audio_param import ResponseInputAudioParam as ResponseInputAudioParam
 from .response_input_image_param import ResponseInputImageParam as ResponseInputImageParam
@@ -129,79 +142,135 @@ from .response_output_text_param import ResponseOutputTextParam as ResponseOutpu
 from .response_steer_event_param import ResponseSteerEventParam as ResponseSteerEventParam
 from .response_steer_input_param import ResponseSteerInputParam as ResponseSteerInputParam
 from .response_text_config_param import ResponseTextConfigParam as ResponseTextConfigParam
+from .response_video_media_input import ResponseVideoMediaInput as ResponseVideoMediaInput
 from .tool_choice_function_param import ToolChoiceFunctionParam as ToolChoiceFunctionParam
 from .response_computer_tool_call import ResponseComputerToolCall as ResponseComputerToolCall
+from .response_context_tool_param import ResponseContextToolParam as ResponseContextToolParam
 from .response_conversation_param import ResponseConversationParam as ResponseConversationParam
 from .response_format_text_config import ResponseFormatTextConfig as ResponseFormatTextConfig
 from .response_function_tool_call import ResponseFunctionToolCall as ResponseFunctionToolCall
+from .response_input_audio_format import ResponseInputAudioFormat as ResponseInputAudioFormat
 from .response_input_file_content import ResponseInputFileContent as ResponseInputFileContent
 from .response_input_message_item import ResponseInputMessageItem as ResponseInputMessageItem
 from .response_input_text_content import ResponseInputTextContent as ResponseInputTextContent
+from .response_media_user_message import ResponseMediaUserMessage as ResponseMediaUserMessage
+from .response_reasoning_deadline import ResponseReasoningDeadline as ResponseReasoningDeadline
 from .response_refusal_done_event import ResponseRefusalDoneEvent as ResponseRefusalDoneEvent
 from .response_steer_failed_event import ResponseSteerFailedEvent as ResponseSteerFailedEvent
+from .response_user_input_content import ResponseUserInputContent as ResponseUserInputContent
 from .response_container_reference import ResponseContainerReference as ResponseContainerReference
 from .response_function_web_search import ResponseFunctionWebSearch as ResponseFunctionWebSearch
+from .response_input_audio_content import ResponseInputAudioContent as ResponseInputAudioContent
 from .response_input_content_param import ResponseInputContentParam as ResponseInputContentParam
 from .response_input_image_content import ResponseInputImageContent as ResponseInputImageContent
 from .response_refusal_delta_event import ResponseRefusalDeltaEvent as ResponseRefusalDeltaEvent
 from .response_steer_input_content import ResponseSteerInputContent as ResponseSteerInputContent
 from .response_steer_pending_event import ResponseSteerPendingEvent as ResponseSteerPendingEvent
+from .response_video_frame_options import ResponseVideoFrameOptions as ResponseVideoFrameOptions
+from .response_video_metadata_call import ResponseVideoMetadataCall as ResponseVideoMetadataCall
 from .responses_client_event_param import ResponsesClientEventParam as ResponsesClientEventParam
 from .response_output_message_param import ResponseOutputMessageParam as ResponseOutputMessageParam
 from .response_output_refusal_param import ResponseOutputRefusalParam as ResponseOutputRefusalParam
 from .response_reasoning_item_param import ResponseReasoningItemParam as ResponseReasoningItemParam
+from .response_returned_input_audio import ResponseReturnedInputAudio as ResponseReturnedInputAudio
 from .response_steer_accepted_event import ResponseSteerAcceptedEvent as ResponseSteerAcceptedEvent
 from .response_steer_pending_reason import ResponseSteerPendingReason as ResponseSteerPendingReason
 from .response_steer_required_input import ResponseSteerRequiredInput as ResponseSteerRequiredInput
+from .response_video_metadata_input import ResponseVideoMetadataInput as ResponseVideoMetadataInput
+from .response_websocket_input_item import ResponseWebsocketInputItem as ResponseWebsocketInputItem
 from .tool_choice_apply_patch_param import ToolChoiceApplyPatchParam as ToolChoiceApplyPatchParam
 from .web_search_preview_tool_param import WebSearchPreviewToolParam as WebSearchPreviewToolParam
 from .response_apply_patch_tool_call import ResponseApplyPatchToolCall as ResponseApplyPatchToolCall
 from .response_compaction_item_param import ResponseCompactionItemParam as ResponseCompactionItemParam
+from .response_current_time_reminder import ResponseCurrentTimeReminder as ResponseCurrentTimeReminder
 from .response_custom_tool_call_item import ResponseCustomToolCallItem as ResponseCustomToolCallItem
 from .response_file_search_tool_call import ResponseFileSearchToolCall as ResponseFileSearchToolCall
+from .response_input_audio_url_param import ResponseInputAudioURLParam as ResponseInputAudioURLParam
 from .response_mcp_call_failed_event import ResponseMcpCallFailedEvent as ResponseMcpCallFailedEvent
+from .response_video_read_call_input import ResponseVideoReadCallInput as ResponseVideoReadCallInput
+from .response_video_read_tool_param import ResponseVideoReadToolParam as ResponseVideoReadToolParam
 from .computer_use_preview_tool_param import ComputerUsePreviewToolParam as ComputerUsePreviewToolParam
+from .response_client_video_reference import ResponseClientVideoReference as ResponseClientVideoReference
+from .response_clock_call_param_param import ResponseClockCallParamParam as ResponseClockCallParamParam
 from .response_custom_tool_call_param import ResponseCustomToolCallParam as ResponseCustomToolCallParam
+from .response_hosted_video_reference import ResponseHostedVideoReference as ResponseHostedVideoReference
+from .response_input_audio_file_param import ResponseInputAudioFileParam as ResponseInputAudioFileParam
 from .response_output_item_done_event import ResponseOutputItemDoneEvent as ResponseOutputItemDoneEvent
+from .response_returned_input_content import ResponseReturnedInputContent as ResponseReturnedInputContent
+from .response_video_read_call_output import ResponseVideoReadCallOutput as ResponseVideoReadCallOutput
+from .response_websocket_user_message import ResponseWebsocketUserMessage as ResponseWebsocketUserMessage
+from .response_clock_call_output_param import ResponseClockCallOutputParam as ResponseClockCallOutputParam
 from .response_content_part_done_event import ResponseContentPartDoneEvent as ResponseContentPartDoneEvent
 from .response_custom_tool_call_output import ResponseCustomToolCallOutput as ResponseCustomToolCallOutput
 from .response_function_tool_call_item import ResponseFunctionToolCallItem as ResponseFunctionToolCallItem
 from .response_output_item_added_event import ResponseOutputItemAddedEvent as ResponseOutputItemAddedEvent
 from .response_tool_search_output_item import ResponseToolSearchOutputItem as ResponseToolSearchOutputItem
+from .response_video_media_input_param import ResponseVideoMediaInputParam as ResponseVideoMediaInputParam
 from .container_network_policy_disabled import ContainerNetworkPolicyDisabled as ContainerNetworkPolicyDisabled
 from .response_computer_tool_call_param import ResponseComputerToolCallParam as ResponseComputerToolCallParam
 from .response_content_part_added_event import ResponseContentPartAddedEvent as ResponseContentPartAddedEvent
+from .response_context_input_item_param import ResponseContextInputItemParam as ResponseContextInputItemParam
 from .response_conversation_param_param import ResponseConversationParamParam as ResponseConversationParamParam
 from .response_format_text_config_param import ResponseFormatTextConfigParam as ResponseFormatTextConfigParam
 from .response_function_shell_tool_call import ResponseFunctionShellToolCall as ResponseFunctionShellToolCall
 from .response_function_tool_call_param import ResponseFunctionToolCallParam as ResponseFunctionToolCallParam
+from .response_input_audio_format_param import ResponseInputAudioFormatParam as ResponseInputAudioFormatParam
 from .response_input_file_content_param import ResponseInputFileContentParam as ResponseInputFileContentParam
 from .response_input_text_content_param import ResponseInputTextContentParam as ResponseInputTextContentParam
 from .response_mcp_call_completed_event import ResponseMcpCallCompletedEvent as ResponseMcpCallCompletedEvent
+from .response_media_user_message_param import ResponseMediaUserMessageParam as ResponseMediaUserMessageParam
+from .response_reasoning_deadline_param import ResponseReasoningDeadlineParam as ResponseReasoningDeadlineParam
+from .response_returned_video_reference import ResponseReturnedVideoReference as ResponseReturnedVideoReference
+from .response_user_input_content_param import ResponseUserInputContentParam as ResponseUserInputContentParam
 from .tool_search_output_namespace_tool import ToolSearchOutputNamespaceTool as ToolSearchOutputNamespaceTool
 from .container_network_policy_allowlist import ContainerNetworkPolicyAllowlist as ContainerNetworkPolicyAllowlist
 from .response_configuration_update_item import ResponseConfigurationUpdateItem as ResponseConfigurationUpdateItem
+from .response_content_part_buffer_audio import ResponseContentPartBufferAudio as ResponseContentPartBufferAudio
 from .response_function_call_output_item import ResponseFunctionCallOutputItem as ResponseFunctionCallOutputItem
 from .response_function_web_search_param import ResponseFunctionWebSearchParam as ResponseFunctionWebSearchParam
+from .response_input_audio_content_param import ResponseInputAudioContentParam as ResponseInputAudioContentParam
 from .response_input_image_content_param import ResponseInputImageContentParam as ResponseInputImageContentParam
 from .response_reasoning_text_done_event import ResponseReasoningTextDoneEvent as ResponseReasoningTextDoneEvent
 from .response_steer_input_content_param import ResponseSteerInputContentParam as ResponseSteerInputContentParam
+from .response_video_frame_options_param import ResponseVideoFrameOptionsParam as ResponseVideoFrameOptionsParam
+from .response_video_metadata_call_input import ResponseVideoMetadataCallInput as ResponseVideoMetadataCallInput
 from .response_code_interpreter_tool_call import ResponseCodeInterpreterToolCall as ResponseCodeInterpreterToolCall
 from .response_input_message_content_list import ResponseInputMessageContentList as ResponseInputMessageContentList
 from .response_mcp_call_in_progress_event import ResponseMcpCallInProgressEvent as ResponseMcpCallInProgressEvent
 from .response_reasoning_text_delta_event import ResponseReasoningTextDeltaEvent as ResponseReasoningTextDeltaEvent
+from .response_video_metadata_call_output import ResponseVideoMetadataCallOutput as ResponseVideoMetadataCallOutput
+from .response_video_metadata_input_param import ResponseVideoMetadataInputParam as ResponseVideoMetadataInputParam
+from .response_websocket_input_item_param import ResponseWebsocketInputItemParam as ResponseWebsocketInputItemParam
 from .response_audio_transcript_done_event import ResponseAudioTranscriptDoneEvent as ResponseAudioTranscriptDoneEvent
 from .response_compaction_compacting_event import ResponseCompactionCompactingEvent as ResponseCompactionCompactingEvent
 from .response_compaction_item_param_param import ResponseCompactionItemParamParam as ResponseCompactionItemParamParam
+from .response_current_time_reminder_param import ResponseCurrentTimeReminderParam as ResponseCurrentTimeReminderParam
 from .response_file_search_tool_call_param import ResponseFileSearchToolCallParam as ResponseFileSearchToolCallParam
 from .response_mcp_list_tools_failed_event import ResponseMcpListToolsFailedEvent as ResponseMcpListToolsFailedEvent
+from .response_video_read_call_input_param import ResponseVideoReadCallInputParam as ResponseVideoReadCallInputParam
 from .response_apply_patch_tool_call_output import ResponseApplyPatchToolCallOutput as ResponseApplyPatchToolCallOutput
 from .response_audio_transcript_delta_event import (
     ResponseAudioTranscriptDeltaEvent as ResponseAudioTranscriptDeltaEvent,
 )
+from .response_client_video_reference_param import (
+    ResponseClientVideoReferenceParam as ResponseClientVideoReferenceParam,
+)
 from .response_custom_tool_call_output_item import ResponseCustomToolCallOutputItem as ResponseCustomToolCallOutputItem
+from .response_hosted_video_reference_param import (
+    ResponseHostedVideoReferenceParam as ResponseHostedVideoReferenceParam,
+)
+from .response_video_read_call_output_input import ResponseVideoReadCallOutputInput as ResponseVideoReadCallOutputInput
+from .response_websocket_user_message_param import (
+    ResponseWebsocketUserMessageParam as ResponseWebsocketUserMessageParam,
+)
 from .container_network_policy_domain_secret import (
     ContainerNetworkPolicyDomainSecret as ContainerNetworkPolicyDomainSecret,
+)
+from .response_clock_call_output_param_param import (
+    ResponseClockCallOutputParamParam as ResponseClockCallOutputParamParam,
+)
+from .response_content_part_buffer_reference import (
+    ResponseContentPartBufferReference as ResponseContentPartBufferReference,
 )
 from .response_custom_tool_call_output_param import (
     ResponseCustomToolCallOutputParam as ResponseCustomToolCallOutputParam,
@@ -239,6 +308,9 @@ from .response_mcp_call_arguments_delta_event import (
 from .response_mcp_list_tools_completed_event import (
     ResponseMcpListToolsCompletedEvent as ResponseMcpListToolsCompletedEvent,
 )
+from .response_reasoning_deadline_param_param import (
+    ResponseReasoningDeadlineParamParam as ResponseReasoningDeadlineParamParam,
+)
 from .response_shell_call_command_added_event import (
     ResponseShellCallCommandAddedEvent as ResponseShellCallCommandAddedEvent,
 )
@@ -254,6 +326,9 @@ from .container_network_policy_allowlist_param import (
 from .response_configuration_update_item_param import (
     ResponseConfigurationUpdateItemParam as ResponseConfigurationUpdateItemParam,
 )
+from .response_content_part_buffer_audio_param import (
+    ResponseContentPartBufferAudioParam as ResponseContentPartBufferAudioParam,
+)
 from .response_function_call_output_item_param import (
     ResponseFunctionCallOutputItemParam as ResponseFunctionCallOutputItemParam,
 )
@@ -263,6 +338,9 @@ from .response_function_shell_tool_call_output import (
 from .response_image_gen_call_generating_event import (
     ResponseImageGenCallGeneratingEvent as ResponseImageGenCallGeneratingEvent,
 )
+from .response_video_metadata_call_input_param import (
+    ResponseVideoMetadataCallInputParam as ResponseVideoMetadataCallInputParam,
+)
 from .response_web_search_call_completed_event import (
     ResponseWebSearchCallCompletedEvent as ResponseWebSearchCallCompletedEvent,
 )
@@ -271,6 +349,15 @@ from .response_web_search_call_searching_event import (
 )
 from .response_code_interpreter_tool_call_param import (
     ResponseCodeInterpreterToolCallParam as ResponseCodeInterpreterToolCallParam,
+)
+from .response_content_part_buffer_append_event import (
+    ResponseContentPartBufferAppendEvent as ResponseContentPartBufferAppendEvent,
+)
+from .response_content_part_buffer_create_event import (
+    ResponseContentPartBufferCreateEvent as ResponseContentPartBufferCreateEvent,
+)
+from .response_content_part_buffer_delete_event import (
+    ResponseContentPartBufferDeleteEvent as ResponseContentPartBufferDeleteEvent,
 )
 from .response_file_search_call_completed_event import (
     ResponseFileSearchCallCompletedEvent as ResponseFileSearchCallCompletedEvent,
@@ -287,6 +374,18 @@ from .response_input_message_content_list_param import (
 from .response_mcp_list_tools_in_progress_event import (
     ResponseMcpListToolsInProgressEvent as ResponseMcpListToolsInProgressEvent,
 )
+from .response_video_metadata_call_output_input import (
+    ResponseVideoMetadataCallOutputInput as ResponseVideoMetadataCallOutputInput,
+)
+from .response_content_part_buffer_created_event import (
+    ResponseContentPartBufferCreatedEvent as ResponseContentPartBufferCreatedEvent,
+)
+from .response_content_part_buffer_deleted_event import (
+    ResponseContentPartBufferDeletedEvent as ResponseContentPartBufferDeletedEvent,
+)
+from .response_current_time_reminder_param_param import (
+    ResponseCurrentTimeReminderParamParam as ResponseCurrentTimeReminderParamParam,
+)
 from .response_custom_tool_call_input_done_event import (
     ResponseCustomToolCallInputDoneEvent as ResponseCustomToolCallInputDoneEvent,
 )
@@ -298,6 +397,9 @@ from .response_reasoning_summary_text_done_event import (
 )
 from .response_web_search_call_in_progress_event import (
     ResponseWebSearchCallInProgressEvent as ResponseWebSearchCallInProgressEvent,
+)
+from .response_content_part_buffer_appended_event import (
+    ResponseContentPartBufferAppendedEvent as ResponseContentPartBufferAppendedEvent,
 )
 from .response_custom_tool_call_input_delta_event import (
     ResponseCustomToolCallInputDeltaEvent as ResponseCustomToolCallInputDeltaEvent,
@@ -323,8 +425,14 @@ from .response_reasoning_summary_part_added_event import (
 from .response_reasoning_summary_text_delta_event import (
     ResponseReasoningSummaryTextDeltaEvent as ResponseReasoningSummaryTextDeltaEvent,
 )
+from .response_video_read_call_output_input_param import (
+    ResponseVideoReadCallOutputInputParam as ResponseVideoReadCallOutputInputParam,
+)
 from .container_network_policy_domain_secret_param import (
     ContainerNetworkPolicyDomainSecretParam as ContainerNetworkPolicyDomainSecretParam,
+)
+from .response_content_part_buffer_reference_param import (
+    ResponseContentPartBufferReferenceParam as ResponseContentPartBufferReferenceParam,
 )
 from .response_function_call_arguments_delta_event import (
     ResponseFunctionCallArgumentsDeltaEvent as ResponseFunctionCallArgumentsDeltaEvent,
@@ -358,6 +466,18 @@ from .response_shell_call_output_content_delta_event import (
 )
 from .response_code_interpreter_call_code_delta_event import (
     ResponseCodeInterpreterCallCodeDeltaEvent as ResponseCodeInterpreterCallCodeDeltaEvent,
+)
+from .response_content_part_buffer_append_event_param import (
+    ResponseContentPartBufferAppendEventParam as ResponseContentPartBufferAppendEventParam,
+)
+from .response_content_part_buffer_create_event_param import (
+    ResponseContentPartBufferCreateEventParam as ResponseContentPartBufferCreateEventParam,
+)
+from .response_content_part_buffer_delete_event_param import (
+    ResponseContentPartBufferDeleteEventParam as ResponseContentPartBufferDeleteEventParam,
+)
+from .response_video_metadata_call_output_input_param import (
+    ResponseVideoMetadataCallOutputInputParam as ResponseVideoMetadataCallOutputInputParam,
 )
 from .response_code_interpreter_call_in_progress_event import (
     ResponseCodeInterpreterCallInProgressEvent as ResponseCodeInterpreterCallInProgressEvent,

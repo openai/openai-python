@@ -6,9 +6,17 @@ from typing import List, Union, Iterable, Optional
 from typing_extensions import Literal, Required, Annotated, TypedDict
 
 from ..._utils import PropertyInfo
+from .beta_tool_param import BetaToolParam
 from .beta_response_input_item_param import BetaResponseInputItemParam
 
-__all__ = ["ResponseCompactParams", "Image", "PromptCacheOptions"]
+__all__ = [
+    "ResponseCompactParams",
+    "Image",
+    "PromptCacheOptions",
+    "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
+]
 
 
 class ResponseCompactParams(TypedDict, total=False):
@@ -17,6 +25,7 @@ class ResponseCompactParams(TypedDict, total=False):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -134,12 +143,15 @@ class ResponseCompactParams(TypedDict, total=False):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
             None,
         ]
     ]
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the
@@ -228,7 +240,15 @@ class ResponseCompactParams(TypedDict, total=False):
     """Request level image options."""
 
     input: Union[str, Iterable[BetaResponseInputItemParam], None]
-    """Text, image, or file inputs to the model, used to generate a response"""
+    """Text, image, file, audio, or video inputs used to generate a response.
+
+    Audio parts are accepted only in a user message's content array. For each
+    `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+    `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+    video, set the same `execution` on `video_read` and each new
+    `input_video_reference`. Use `file_id` for server execution or `video_id` for
+    client execution.
+    """
 
     instructions: Optional[str]
     """
@@ -266,6 +286,9 @@ class ResponseCompactParams(TypedDict, total=False):
     prompt_cache_retention: Optional[Literal["in_memory", "24h"]]
     """How long to retain a prompt cache entry created by this request."""
 
+    reasoning: Optional[Reasoning]
+    """Configuration options for reasoning behavior."""
+
     safety_identifier: Optional[str]
     """A stable identifier used for safety monitoring and abuse detection."""
 
@@ -289,6 +312,9 @@ class ResponseCompactParams(TypedDict, total=False):
       request. This response value may be different from the value set in the
       parameter.
     """
+
+    tools: Optional[Iterable[BetaToolParam]]
+    """A list of tools that the model may call while generating the response."""
 
     betas: Annotated[List[Literal["responses_multi_agent=v1"]], PropertyInfo(alias="openai-beta")]
 
@@ -328,4 +354,80 @@ class PromptCacheOptions(TypedDict, total=False):
     The minimum lifetime applied to every implicit and explicit cache breakpoint
     written by the request. Defaults to `30m`, which is currently the only supported
     value. The backend may retain cache entries for longer.
+    """
+
+
+class ReasoningExperimentalPersistent(TypedDict, total=False):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Required[Literal["24h"]]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ReasoningExperimental(TypedDict, total=False):
+    """Experimental reasoning capabilities."""
+
+    persistent: ReasoningExperimentalPersistent
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
+
+
+class Reasoning(TypedDict, total=False):
+    """Configuration options for reasoning behavior."""
+
+    context: Optional[Literal["auto", "current_turn", "all_turns"]]
+    """
+    Controls which reasoning items are rendered back to the model on later turns. If
+    omitted or set to `auto`, the model determines the context mode. The `gpt-5.6`
+    model family defaults to `all_turns`; earlier models default to `current_turn`.
+
+    When returned on a response, this is the effective reasoning context mode used
+    for the response.
+    """
+
+    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]]
+    """Constrains effort on reasoning for reasoning models.
+
+    Currently supported values are `none`, `minimal`, `low`, `medium`, `high`,
+    `xhigh`, and `max`. Reducing reasoning effort can result in faster responses and
+    fewer tokens used on reasoning in a response. Not all reasoning models support
+    every value. See the
+    [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
+    model-specific support.
+    """
+
+    experimental: ReasoningExperimental
+    """Experimental reasoning capabilities."""
+
+    generate_summary: Optional[Literal["auto", "concise", "detailed"]]
+    """**Deprecated:** use `summary` instead.
+
+    A summary of the reasoning performed by the model. This can be useful for
+    debugging and understanding the model's reasoning process. One of `auto`,
+    `concise`, or `detailed`.
+    """
+
+    mode: Union[str, Literal["standard", "pro"]]
+    """Controls the reasoning execution mode for the request.
+
+    When returned on a response, this is the effective execution mode.
+    """
+
+    summary: Optional[Literal["auto", "concise", "detailed"]]
+    """A summary of the reasoning performed by the model.
+
+    This can be useful for debugging and understanding the model's reasoning
+    process. One of `auto`, `concise`, or `detailed`.
+
+    `concise` is supported for `computer-use-preview` models and all reasoning
+    models after `gpt-5`.
     """

@@ -25,7 +25,7 @@ from ._types import Query, Headers
 from ._utils import is_given
 from ._models import FinalRequestOptions
 from ._exceptions import OpenAIError, WebSocketConnectionClosedError
-from ._send_queue import SendQueue, SendReceipt
+from ._send_queue import SendQueue, SendReceipt, reconnect_queue_validator
 from ._base_client import _merge_mappings
 from .types.websocket_reconnection import ReconnectingEvent, ReconnectingOverrides, is_recoverable_close
 
@@ -200,6 +200,7 @@ class WebSocketConnectionBase:
         extra_query: Query = {},
         extra_headers: Headers = {},
         send_queue: SendQueue | None = None,
+        validate_queued_send: Callable[[str | bytes], None] | None = None,
         logger: logging.Logger,
         interruptible_reconnect: bool = True,
     ) -> None:
@@ -215,6 +216,9 @@ class WebSocketConnectionBase:
         self._intentionally_closed = False
         self._is_reconnecting = False
         self._send_queue = send_queue if send_queue is not None else SendQueue()
+        self._validate_queued_send = reconnect_queue_validator(
+            validate_queued_send, reconnect=make_ws is not None and on_reconnecting is not None, max_retries=max_retries
+        )
         self._logger = logger
         self._interruptible_reconnect = interruptible_reconnect
         self._connection_lock = threading.Lock()
@@ -244,9 +248,9 @@ class WebSocketConnectionBase:
                     raise
 
     def send_raw(self, data: bytes | str) -> None:
-        self._send(data)
+        self._send(data, expected_connection=self._connection)
 
-    def _send(self, data: bytes | str) -> None:
+    def _send(self, data: bytes | str, *, expected_connection: WebSocketConnection) -> None:
         # Admission and the empty-queue transition share this lock. Never keep
         # it across transport I/O: close must be able to interrupt a slow send.
         flush_backlog = False
@@ -254,12 +258,17 @@ class WebSocketConnectionBase:
         receipt = SendReceipt()
         try:
             with self._connection_lock:
+                # Serialization may have read a file while the reader replaced the socket.
+                if expected_connection is not self._connection and self._validate_queued_send is not None:
+                    self._validate_queued_send(data)
                 if not self._intentionally_closed:
                     if self._is_reconnecting:
-                        self._send_queue.enqueue(data)
+                        self._send_queue.enqueue(data, validate=self._validate_queued_send)
                         return
                     try:
-                        admitted = self._send_queue.enqueue(data, only_if_pending=True, receipt=receipt)
+                        admitted = self._send_queue.enqueue(
+                            data, only_if_pending=True, receipt=receipt, validate=self._validate_queued_send
+                        )
                     finally:
                         # Do not wait on an active flush: send() can be reentrant.
                         flush_backlog = not self._send_queue.is_flush_owner() and bool(self._send_queue)
@@ -433,6 +442,7 @@ class AsyncWebSocketConnectionBase:
         extra_query: Query = {},
         extra_headers: Headers = {},
         send_queue: SendQueue | None = None,
+        validate_queued_send: Callable[[str | bytes], None] | None = None,
         logger: logging.Logger,
     ) -> None:
         self._connection = connection
@@ -447,6 +457,9 @@ class AsyncWebSocketConnectionBase:
         self._intentionally_closed = False
         self._is_reconnecting = False
         self._send_queue = send_queue if send_queue is not None else SendQueue()
+        self._validate_queued_send = reconnect_queue_validator(
+            validate_queued_send, reconnect=make_ws is not None and on_reconnecting is not None, max_retries=max_retries
+        )
         self._logger = logger
 
     async def _iter_events(self) -> AsyncIterator[Any]:
@@ -472,19 +485,25 @@ class AsyncWebSocketConnectionBase:
                     raise
 
     async def send_raw(self, data: bytes | str) -> None:
-        await self._send(data)
+        await self._send(data, expected_connection=self._connection)
 
-    async def _send(self, data: bytes | str) -> None:
+    async def _send(self, data: bytes | str, *, expected_connection: AsyncWebSocketConnection) -> None:
+        # Take the same snapshot for validation and direct transmission, before any await.
+        connection = self._connection
+        if expected_connection is not connection and self._validate_queued_send is not None:
+            self._validate_queued_send(data)
         flush_backlog = False
         admitted = False
         receipt = SendReceipt()
         try:
             if not self._intentionally_closed:
                 if self._is_reconnecting:
-                    self._send_queue.enqueue(data)
+                    self._send_queue.enqueue(data, validate=self._validate_queued_send)
                     return
                 try:
-                    admitted = self._send_queue.enqueue(data, only_if_pending=True, receipt=receipt)
+                    admitted = self._send_queue.enqueue(
+                        data, only_if_pending=True, receipt=receipt, validate=self._validate_queued_send
+                    )
                 finally:
                     flush_backlog = not self._send_queue.is_flush_owner(task_id=anyio.get_current_task().id) and bool(
                         self._send_queue
@@ -500,7 +519,7 @@ class AsyncWebSocketConnectionBase:
                     raise
                 receipt.raise_if_failed()
                 receipt.raise_if_unsent()
-        await self._connection.send(data)
+        await connection.send(data)
 
     async def close(self, *, code: int = 1000, reason: str = "") -> None:
         self._intentionally_closed = True

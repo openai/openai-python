@@ -7,7 +7,16 @@ from ..._utils import PropertyInfo
 from ..._models import BaseModel
 from .beta_response_format_text_json_schema_config import BetaResponseFormatTextJSONSchemaConfig
 
-__all__ = ["BetaResponseConfigurationUpdateItem", "Agent", "Reasoning", "Text", "TextFormat", "TextFormatText"]
+__all__ = [
+    "BetaResponseConfigurationUpdateItem",
+    "Agent",
+    "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
+    "Text",
+    "TextFormat",
+    "TextFormatText",
+]
 
 
 class Agent(BaseModel):
@@ -15,6 +24,24 @@ class Agent(BaseModel):
 
     agent_name: str
     """The canonical name of the agent that produced this item."""
+
+
+class ReasoningExperimentalPersistent(BaseModel):
+    """The active deadline setting is `"24h"`.
+
+    The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+    """
+
+    deadline: Literal["24h"]
+
+
+class ReasoningExperimental(BaseModel):
+    persistent: ReasoningExperimentalPersistent
+    """The active deadline setting is `"24h"`.
+
+    The latest `reasoning_deadline` item in the conversation gives the exact UTC
+    cutoff.
+    """
 
 
 class Reasoning(BaseModel):
@@ -25,6 +52,8 @@ class Reasoning(BaseModel):
     The reasoning effort used for subsequent responses until another configuration
     update replaces it.
     """
+
+    experimental: Optional[ReasoningExperimental] = None
 
 
 class TextFormatText(BaseModel):

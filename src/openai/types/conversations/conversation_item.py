@@ -6,7 +6,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 from .message import Message
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
-from ..responses.tool import Tool
+from ..responses.replay_tool import ReplayTool
 from ..responses.mcp_tool_call_error import McpToolCallError
 from ..responses.response_reasoning_item import ResponseReasoningItem
 from ..responses.response_compaction_item import ResponseCompactionItem
@@ -137,7 +137,7 @@ class AdditionalTools(BaseModel):
     role: Literal["unknown", "user", "assistant", "system", "critic", "discriminator", "developer", "tool"]
     """The role that provided the additional tools."""
 
-    tools: List[Tool]
+    tools: List[ReplayTool]
     """The additional tool definitions made available at this item."""
 
     type: Literal["additional_tools"]

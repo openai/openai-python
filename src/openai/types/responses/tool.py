@@ -5,6 +5,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .clock_tool import ClockTool
 from .custom_tool import CustomTool
 from .computer_tool import ComputerTool
 from .function_tool import FunctionTool
@@ -19,6 +20,7 @@ from .file_search_tool import FileSearchTool
 from .tool_search_tool import ToolSearchTool
 from .function_shell_tool import FunctionShellTool
 from .web_search_preview_tool import WebSearchPreviewTool
+from .response_video_read_tool import ResponseVideoReadTool
 from .computer_use_preview_tool import ComputerUsePreviewTool
 from .container_network_policy_disabled import ContainerNetworkPolicyDisabled
 from .container_network_policy_allowlist import ContainerNetworkPolicyAllowlist
@@ -451,6 +453,7 @@ Tool: TypeAlias = Annotated[
         WebSearchTool,
         Mcp,
         CodeInterpreter,
+        ClockTool,
         ProgrammaticToolCalling,
         ImageGeneration,
         LocalShell,
@@ -460,6 +463,7 @@ Tool: TypeAlias = Annotated[
         ToolSearchTool,
         WebSearchPreviewTool,
         ApplyPatchTool,
+        ResponseVideoReadTool,
     ],
     PropertyInfo(discriminator="type"),
 ]

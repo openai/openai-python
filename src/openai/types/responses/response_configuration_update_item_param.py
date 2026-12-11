@@ -9,17 +9,48 @@ from ..shared.reasoning_effort import ReasoningEffort
 from ..shared.response_format_text import ResponseFormatText
 from .response_format_text_json_schema_config import ResponseFormatTextJSONSchemaConfig
 
-__all__ = ["ResponseConfigurationUpdateItemParam", "Reasoning", "Text", "TextFormat"]
+__all__ = [
+    "ResponseConfigurationUpdateItemParam",
+    "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
+    "Text",
+    "TextFormat",
+]
+
+
+class ReasoningExperimentalPersistent(BaseModel):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Literal["24h"]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ReasoningExperimental(BaseModel):
+    persistent: Optional[ReasoningExperimentalPersistent] = None
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
 
 
 class Reasoning(BaseModel):
-    """Updates to reasoning configuration. Only effort is supported."""
+    """Update the reasoning settings."""
 
     effort: Optional[ReasoningEffort] = None
     """
     The reasoning effort to use for subsequent responses until another configuration
     update replaces it.
     """
+
+    experimental: Optional[ReasoningExperimental] = None
 
 
 TextFormat: TypeAlias = Annotated[
@@ -48,7 +79,7 @@ class ResponseConfigurationUpdateItemParam(BaseModel):
     """The unique ID of the configuration update item."""
 
     reasoning: Optional[Reasoning] = None
-    """Updates to reasoning configuration. Only effort is supported."""
+    """Update the reasoning settings."""
 
     text: Optional[Text] = None
     """The text output configuration for subsequent responses."""

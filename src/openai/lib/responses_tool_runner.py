@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import json
 import math
 import asyncio
@@ -10,6 +11,7 @@ from copy import copy, deepcopy
 from time import monotonic
 from typing import TypeVar, Callable, Awaitable, cast
 from inspect import isawaitable, iscoroutine
+from datetime import date
 from functools import partial
 from contextvars import copy_context
 from dataclasses import field, dataclass
@@ -78,6 +80,16 @@ __all__ = [
 FunctionResult: TypeAlias = str | ResponseFunctionCallOutputItemListParam
 ToolOutput: TypeAlias = FunctionCallOutput | ComputerCallOutput | McpApprovalResponse
 _ModelT = TypeVar("_ModelT", bound=pydantic.BaseModel)
+_MAX_AUDIO_URL_LENGTH = 50 * 1024 * 1024
+_AUDIO_MIME_ALIASES = {
+    "audio/wave": "audio/wav",
+    "audio/x-wav": "audio/wav",
+    "audio/mp3": "audio/mpeg",
+    "audio/m4a": "audio/mp4",
+    "audio/x-m4a": "audio/mp4",
+}
+_AUDIO_CONTAINERS = ("audio/wav", "audio/mpeg", "audio/mp4", "audio/webm", "audio/ogg")
+_AUDIO_BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 
 
 def _ledger_tools(tools: list[ToolParam]) -> list[ToolParam]:
@@ -120,6 +132,8 @@ _SERVER_ITEMS: dict[str, frozenset[str]] = {
     "web_search_call": frozenset(
         {"web_search", "web_search_2025_08_26", "web_search_preview", "web_search_preview_2025_03_11"}
     ),
+    "clock_call": frozenset({"clock"}),
+    "clock_call_output": frozenset({"clock"}),
     "file_search_call": frozenset({"file_search"}),
     "code_interpreter_call": frozenset({"code_interpreter"}),
     "image_generation_call": frozenset({"image_generation"}),
@@ -128,6 +142,37 @@ _SERVER_ITEMS: dict[str, frozenset[str]] = {
     "mcp_approval_request": frozenset({"mcp"}),
 }
 _SERVER_TOOLS = frozenset(kind for kinds in _SERVER_ITEMS.values() for kind in kinds)
+
+
+def _timing_timestamp(value: object) -> bool:
+    if type(value) is not str or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}[Tt](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|\+00:00)", value, re.ASCII
+    ):
+        return False
+    # Python 3.14 normalizes 24:00 to midnight. Check the clock above and
+    # parse only the calendar date to preserve the original timestamp.
+    try:
+        date.fromisoformat(value[:10])
+    except ValueError:
+        return False
+    return True
+
+
+def _valid_timing_item(item: dict[str, object]) -> bool:
+    if type(item.get("id")) is not str or not item["id"]:
+        return False
+    if item.get("type") == "current_time_reminder":
+        return _timing_timestamp(item.get("current_time"))
+    return _timing_timestamp(item.get("deadline")) and item.get("reason") in ("activated", "turn_start", "updated")
+
+
+def _track_clock_item(calls: dict[str, str], kind: str, call_id: str) -> bool:
+    # Overlapping calls can finish in any order, but each result must consume one prior call.
+    expected = None if kind == "clock_call" else "clock_call"
+    if calls.get(call_id) != expected:
+        return False
+    calls[call_id] = kind
+    return True
 
 
 def _validate_server_item(item: dict[str, object], tools: list[ToolParam]) -> None:
@@ -149,7 +194,12 @@ def _validate_server_item(item: dict[str, object], tools: list[ToolParam]) -> No
     if type(item.get("id")) is not str:
         raise ValueError("A server tool requires its native ID before replay.")
     valid = True
-    if kind == "web_search_call":
+    if kind in ("clock_call", "clock_call_output"):
+        call_id = item.get("call_id")
+        valid = bool(item["id"]) and type(call_id) is str and bool(call_id)
+        if kind == "clock_call_output":
+            valid = valid and _timing_timestamp(item.get("output"))
+    elif kind == "web_search_call":
         raw_action = item.get("action")
         action = cast(dict[str, object], raw_action) if isinstance(raw_action, dict) else None
         valid = item.get("status") == "completed" and action is not None
@@ -518,6 +568,7 @@ def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budge
     names = {tool["name"] for tool in tools if tool["type"] == "function"}
     computer = any(tool["type"] in ("computer", "computer_use_preview") for tool in tools)
     calls: dict[str, str] = {}
+    clock_items: dict[str, str] = {}
     returned: set[str] = set()
     approvals: dict[str, dict[str, object]] = {}
     approved: dict[str, dict[str, object]] = {}
@@ -633,7 +684,10 @@ def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budge
                 approved[request_id] = approvals[request_id]
         elif kind in _SERVER_ITEMS:
             _validate_server_item(item, tools)
-            if kind == "mcp_approval_request":
+            if isinstance(kind, str) and kind in ("clock_call", "clock_call_output"):
+                if not _track_clock_item(clock_items, kind, cast(str, item["call_id"])):
+                    raise ValueError("Replay history contains an unmatched or duplicate clock item.")
+            elif kind == "mcp_approval_request":
                 request_id = item.get("id")
                 if type(request_id) is not str or not request_id or request_id in approvals or request_id in calls:
                     raise ValueError("Replay MCP approval request IDs must be unique.")
@@ -645,6 +699,9 @@ def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budge
                 item.get("id") is not None and type(item["id"]) is not str
             ):
                 raise ValueError("Replay compaction needs native encrypted content.")
+        elif kind in ("reasoning_deadline", "current_time_reminder"):
+            if not _valid_timing_item(item):
+                raise ValueError("Replay history requires native timing fields.")
         elif kind == "reasoning":
             if not _valid_reasoning_history(item):
                 raise ValueError("Replay history requires native reasoning fields.")
@@ -653,18 +710,24 @@ def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budge
                 raise ValueError("Replay history requires native message input fields.")
         else:
             raise ValueError("Replay history contains an unsupported item.")
+    if "clock_call" in clock_items.values():
+        raise ValueError("Replay history contains an unresolved clock call.")
     if calls.keys() != returned or approvals.keys() != answered:
         raise ValueError("Replay history contains unresolved calls.")
-    return set(calls) | set(approvals)
+    local_ids = set(calls) | set(approvals)
+    if not local_ids.isdisjoint(clock_items):
+        raise ValueError("Replay history reuses a clock ID for a local call.")
+    return local_ids
 
 
 def _valid_input_message_history(item: dict[str, object]) -> bool:
     # Pydantic 1 can coerce an input into a different union member. Replay
     # sends the saved fields, so validate those rather than the parsed copy.
-    if item.get("role") not in ("user", "assistant", "system", "developer"):
+    role = item.get("role")
+    if not isinstance(role, str) or role not in ("user", "assistant", "system", "developer"):
         return False
     content = item.get("content")
-    if (type(content) is str or item.get("role") == "assistant") and item.get("phase") not in (
+    if (type(content) is str or role == "assistant") and item.get("phase") not in (
         None,
         "commentary",
         "final_answer",
@@ -683,8 +746,7 @@ def _valid_input_message_history(item: dict[str, object]) -> bool:
     for raw in cast(list[object], content):
         if type(raw) is not dict:
             return False
-        part = cast(dict[str, object], raw)
-        if not _valid_native_input_part_history(part):
+        if not _valid_native_input_part_history(cast(dict[str, object], raw), role=role):
             return False
     return True
 
@@ -709,23 +771,72 @@ def _same_message_fields(original: object, parsed: object) -> bool:
     return original == parsed
 
 
-def _valid_native_input_part_history(part: dict[str, object]) -> bool:
-    if "prompt_cache_breakpoint" in part:
-        breakpoint = part["prompt_cache_breakpoint"]
-        if type(breakpoint) is not dict or cast(dict[str, object], breakpoint).get("mode") != "explicit":
-            return False
+def _valid_native_input_part_history(part: dict[str, object], *, role: str) -> bool:
     kind = part.get("type")
+    # User messages accept request content, whose nullable fields differ from shared history.
+    user = role == "user"
+    if "prompt_cache_breakpoint" in part and not (user and part["prompt_cache_breakpoint"] is None):
+        breakpoint = part["prompt_cache_breakpoint"]
+        if type(breakpoint) is not dict:
+            return False
+        cache = cast(dict[str, object], breakpoint)
+        if cache.get("mode") != "explicit" or ("ttl" in cache and cache["ttl"] not in ("30m", "12h")):
+            return False
+    if kind == "input_audio":
+        if not user or ("file_id" in part) == ("audio_url" in part):
+            return False
+        source = part.get("file_id", part.get("audio_url"))
+        if type(source) is not str:
+            return False
+        mime = None
+        pcm_bytes = None
+        if "audio_url" in part:
+            if len(source) > _MAX_AUDIO_URL_LENGTH:
+                return False
+            header = re.match(r"data:(audio/[a-z0-9-]+);base64,", source)
+            if not header or (len(source) - header.end()) % 4 or not _AUDIO_BASE64.fullmatch(source, header.end()):
+                return False
+            mime = _AUDIO_MIME_ALIASES.get(header[1], header[1])
+            if mime == "audio/pcm":
+                # Count bytes without decoding or copying a potentially large recording.
+                padding = 2 if source.endswith("==") else 1 if source.endswith("=") else 0
+                pcm_bytes = (len(source) - header.end()) // 4 * 3 - padding
+        elif not source.strip():
+            return False
+        if "format" not in part:
+            return mime is None or mime in _AUDIO_CONTAINERS
+        if type(part["format"]) is not dict:
+            return False
+        audio_format = cast(dict[str, object], part["format"])
+        if mime is not None and audio_format.get("type") != mime:
+            return False
+        if audio_format.get("type") == "audio/pcm":
+            if audio_format.keys() != {"type", "sample_rate"}:
+                return False
+            rate = audio_format.get("sample_rate")
+            if type(rate) is not int or not 8000 <= rate <= 48000:
+                return False
+            if pcm_bytes is None:  # Only the server can inspect a file_id.
+                return True
+            # Mono PCM16 uses two bytes per sample. Clips must span 12.5 ms to 20 minutes.
+            samples, remainder = divmod(pcm_bytes, 2)
+            return remainder == 0 and rate * 0.0125 <= samples <= rate * 1200
+        return audio_format.keys() == {"type"} and audio_format.get("type") in _AUDIO_CONTAINERS
     if kind == "input_text":
         return type(part.get("text")) is str
     if kind == "input_image":
-        return part.get("detail") in ("auto", "low", "high", "original") and all(
+        detail = part.get("detail")
+        return ((user and detail is None) or detail in ("auto", "low", "high", "original")) and all(
             part.get(field) is None or type(part[field]) is str for field in ("image_url", "file_id")
         )
     if kind == "input_file":
         return (
             ("detail" not in part or part["detail"] in ("auto", "low", "high"))
             and (part.get("file_id") is None or type(part["file_id"]) is str)
-            and all(field not in part or type(part[field]) is str for field in ("file_data", "file_url", "filename"))
+            and all(
+                field not in part or type(part[field]) is str or (user and part[field] is None)
+                for field in ("file_data", "file_url", "filename")
+            )
         )
     return False
 
@@ -760,6 +871,13 @@ def _has_observation(history: ResponseInputParam) -> bool:
             return True
         if type(content) is not list:
             continue
+        # User audio can supply a new observation. Function results still accept
+        # only text, images and files. The full history is checked before saving.
+        if any(
+            type(part) is dict and cast(dict[str, object], part).get("type") == "input_audio"
+            for part in cast(list[object], content)
+        ) and _valid_input_message_history(item):
+            return True
         try:
             blocks = _supplied_result(cast(list[object], content))
         except ValueError:
@@ -1490,7 +1608,13 @@ class _Run:
         self.last_step = last_step
         self.supplied = {}
         self.pending_items = None
+        # Hosted clock IDs reserve names for dispatch but are not local execution receipts.
         self.turn_seen = self._seen.copy()
+        self.turn_seen.update(
+            call_id
+            for prior in cast(list[dict[str, object]], self.history)
+            if prior.get("type") == "clock_call_output" and isinstance(call_id := prior.get("call_id"), str)
+        )
         self.stream_seen = self.turn_seen.copy()
         self.turn_native_ids = _history_native_ids(self.history)
         self.stream_native_ids = self.turn_native_ids.copy()
@@ -1531,6 +1655,10 @@ class _Run:
             _plain(wire)
         except ValueError:
             raise self.error("Response contains replay data that is not plain JSON.") from None
+        if item.type in ("reasoning_deadline", "current_time_reminder"):
+            if not _valid_timing_item(wire):
+                raise self.error("Response requires native timing fields before replay.")
+            return False
         if item.type in _SERVER_ITEMS:
             try:
                 _validate_server_item(wire, self.tools)
@@ -1657,15 +1785,23 @@ class _Run:
         # Already executed prefix IDs belong to this turn, not to its baseline.
         seen = self.turn_seen.copy()
         native_ids = self.turn_native_ids.copy()
+        clock_items: dict[str, str] = {}
         tools = False
         for item in response.output:
             self.validate_native_id(item, native_ids)
             tools |= self.validate(item, seen)
-            if item.type == "mcp_call":
+            if item.type == "clock_call" or item.type == "clock_call_output":
+                if not _track_clock_item(clock_items, item.type, item.call_id):
+                    raise self.error("Response contains an unmatched or duplicate clock item.")
+            elif item.type == "mcp_call":
                 try:
                     _validated_mcp_call(_wire(item), self.approved_mcp)
                 except ValueError:
                     raise self.error("Server tool did not match its approval.") from None
+        if not seen.isdisjoint(clock_items):
+            raise self.error("Response reuses a clock ID from history or a local call.")
+        if "clock_call" in clock_items.values():
+            raise self.error("Response contains a clock call without a matching result.")
         if selective:
             if not _same_stream_output(
                 [self.stream_items[index] for index in sorted(self.stream_items)],
@@ -1779,7 +1915,7 @@ class _Run:
         if not self.outputs:
             if any(
                 (item.type == "message" and item.status == "completed" and item.phase != "commentary")
-                or (item.type in _SERVER_ITEMS and item.type != "mcp_approval_request")
+                or (item.type in _SERVER_ITEMS and item.type not in ("mcp_approval_request", "clock_call"))
                 for item in response.output
             ):
                 return True

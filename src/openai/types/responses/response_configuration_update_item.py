@@ -9,7 +9,32 @@ from ..shared.reasoning_effort import ReasoningEffort
 from ..shared.response_format_text import ResponseFormatText
 from .response_format_text_json_schema_config import ResponseFormatTextJSONSchemaConfig
 
-__all__ = ["ResponseConfigurationUpdateItem", "Reasoning", "Text", "TextFormat"]
+__all__ = [
+    "ResponseConfigurationUpdateItem",
+    "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
+    "Text",
+    "TextFormat",
+]
+
+
+class ReasoningExperimentalPersistent(BaseModel):
+    """The active deadline setting is `"24h"`.
+
+    The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+    """
+
+    deadline: Literal["24h"]
+
+
+class ReasoningExperimental(BaseModel):
+    persistent: ReasoningExperimentalPersistent
+    """The active deadline setting is `"24h"`.
+
+    The latest `reasoning_deadline` item in the conversation gives the exact UTC
+    cutoff.
+    """
 
 
 class Reasoning(BaseModel):
@@ -20,6 +45,8 @@ class Reasoning(BaseModel):
     The reasoning effort used for subsequent responses until another configuration
     update replaces it.
     """
+
+    experimental: Optional[ReasoningExperimental] = None
 
 
 TextFormat: TypeAlias = Annotated[

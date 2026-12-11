@@ -22,6 +22,10 @@ from .beta_tool_choice_function_param import BetaToolChoiceFunctionParam
 from .beta_response_inject_event_param import BetaResponseInjectEventParam
 from .beta_tool_choice_apply_patch_param import BetaToolChoiceApplyPatchParam
 from .beta_response_conversation_param_param import BetaResponseConversationParamParam
+from .beta_response_websocket_input_item_param import BetaResponseWebsocketInputItemParam
+from .beta_response_content_part_buffer_append_event_param import BetaResponseContentPartBufferAppendEventParam
+from .beta_response_content_part_buffer_create_event_param import BetaResponseContentPartBufferCreateEventParam
+from .beta_response_content_part_buffer_delete_event_param import BetaResponseContentPartBufferDeleteEventParam
 
 __all__ = [
     "BetaResponsesClientEventParam",
@@ -38,6 +42,8 @@ __all__ = [
     "ResponseCreateMultiAgent",
     "ResponseCreatePromptCacheOptions",
     "ResponseCreateReasoning",
+    "ResponseCreateReasoningExperimental",
+    "ResponseCreateReasoningExperimentalPersistent",
     "ResponseCreateStorageRouting",
     "ResponseCreateStreamOptions",
     "ResponseCreateToolChoice",
@@ -199,6 +205,30 @@ class ResponseCreatePromptCacheOptions(TypedDict, total=False):
     """
 
 
+class ResponseCreateReasoningExperimentalPersistent(TypedDict, total=False):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Required[Literal["24h"]]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ResponseCreateReasoningExperimental(TypedDict, total=False):
+    """Experimental reasoning capabilities."""
+
+    persistent: ResponseCreateReasoningExperimentalPersistent
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
+
+
 class ResponseCreateReasoning(TypedDict, total=False):
     """
     Configuration options for
@@ -225,6 +255,9 @@ class ResponseCreateReasoning(TypedDict, total=False):
     [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
     model-specific support.
     """
+
+    experimental: ResponseCreateReasoningExperimental
+    """Experimental reasoning capabilities."""
 
     generate_summary: Optional[Literal["auto", "concise", "detailed"]]
     """**Deprecated:** use `summary` instead.
@@ -295,7 +328,11 @@ class ResponseCreate(TypedDict, total=False):
     """
     Client event for creating a response over a persistent WebSocket connection.
     This payload uses the same top-level fields as `POST /v1/responses`, plus
-    WebSocket-only envelope metadata.
+    WebSocket-only envelope metadata and content buffer references in user messages.
+    A referenced buffer must belong to this connection and lane. The server consumes
+    it once when accepting the request; no separate commit event is needed.
+    Do not automatically resend a request after an error or connection loss when
+    acceptance is uncertain.
 
     Notes:
     - `stream` is implicit over WebSocket and should not be sent.
@@ -366,16 +403,11 @@ class ResponseCreate(TypedDict, total=False):
       in the zero data retention program).
     """
 
-    input: Union[str, BetaResponseInputParam]
-    """Text, image, or file inputs to the model, used to generate a response.
+    input: Union[str, BetaResponseInputParam, Iterable[BetaResponseWebsocketInputItemParam]]
+    """Input for a response over WebSocket.
 
-    Learn more:
-
-    - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-    - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-    - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-    - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-    - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+    User messages may reference temporary content buffers on this connection and
+    lane.
     """
 
     instructions: Optional[str]
@@ -415,6 +447,7 @@ class ResponseCreate(TypedDict, total=False):
         Literal[
             "gpt-6-astra",
             "gpt-6.2-astra",
+            "gpt-6.3-astra",
             "gpt-6.1-sol",
             "gpt-6.2-sol",
             "gpt-6.1-terra",
@@ -532,10 +565,13 @@ class ResponseCreate(TypedDict, total=False):
             "gpt-6.1-sol-healthcare",
             "gpt-6.2-astra-healthcare",
             "gpt-6.2-sol-healthcare",
+            "gpt-6.3-astra-healthcare",
+            "gpt-6.1-terra-healthcare",
+            "gpt-6-luna-healthcare",
         ],
         str,
     ]
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the
@@ -852,5 +888,10 @@ class ResponseCreate(TypedDict, total=False):
 
 
 BetaResponsesClientEventParam: TypeAlias = Union[
-    ResponseCreate, BetaResponseSteerEventParam, BetaResponseInjectEventParam
+    ResponseCreate,
+    BetaResponseSteerEventParam,
+    BetaResponseInjectEventParam,
+    BetaResponseContentPartBufferCreateEventParam,
+    BetaResponseContentPartBufferAppendEventParam,
+    BetaResponseContentPartBufferDeleteEventParam,
 ]

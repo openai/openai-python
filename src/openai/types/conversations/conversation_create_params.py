@@ -6,13 +6,13 @@ from typing import Iterable, Optional
 from typing_extensions import TypedDict
 
 from ..shared_params.metadata import Metadata
-from ..responses.response_input_item_param import ResponseInputItemParam
+from .conversation_input_item_param import ConversationInputItemParam
 
 __all__ = ["ConversationCreateParams"]
 
 
 class ConversationCreateParams(TypedDict, total=False):
-    items: Optional[Iterable[ResponseInputItemParam]]
+    items: Optional[Iterable[ConversationInputItemParam]]
     """Initial items to include in the conversation context.
 
     You may add up to 20 items at a time.

@@ -27,11 +27,13 @@ from .session_error import SessionError as SessionError
 from .assistant_tool import AssistantTool as AssistantTool
 from .thread_deleted import ThreadDeleted as ThreadDeleted
 from .agent_reasoning import AgentReasoning as AgentReasoning
+from .beta_clock_tool import BetaClockTool as BetaClockTool
 from .beta_tool_param import BetaToolParam as BetaToolParam
 from .agent_text_param import AgentTextParam as AgentTextParam
 from .agent_tool_param import AgentToolParam as AgentToolParam
 from .beta_custom_tool import BetaCustomTool as BetaCustomTool
 from .beta_local_skill import BetaLocalSkill as BetaLocalSkill
+from .beta_replay_tool import BetaReplayTool as BetaReplayTool
 from .chatkit_workflow import ChatKitWorkflow as ChatKitWorkflow
 from .file_search_tool import FileSearchTool as FileSearchTool
 from .agent_list_params import AgentListParams as AgentListParams
@@ -81,6 +83,7 @@ from .agent_session_message import AgentSessionMessage as AgentSessionMessage
 from .assistant_list_params import AssistantListParams as AssistantListParams
 from .assistant_tool_choice import AssistantToolChoice as AssistantToolChoice
 from .beta_apply_patch_tool import BetaApplyPatchTool as BetaApplyPatchTool
+from .beta_clock_tool_param import BetaClockToolParam as BetaClockToolParam
 from .beta_file_search_tool import BetaFileSearchTool as BetaFileSearchTool
 from .beta_tool_search_tool import BetaToolSearchTool as BetaToolSearchTool
 from .code_interpreter_tool import CodeInterpreterTool as CodeInterpreterTool
@@ -88,6 +91,7 @@ from .assistant_stream_event import AssistantStreamEvent as AssistantStreamEvent
 from .beta_custom_tool_param import BetaCustomToolParam as BetaCustomToolParam
 from .beta_local_environment import BetaLocalEnvironment as BetaLocalEnvironment
 from .beta_local_skill_param import BetaLocalSkillParam as BetaLocalSkillParam
+from .beta_replay_tool_param import BetaReplayToolParam as BetaReplayToolParam
 from .beta_tool_choice_shell import BetaToolChoiceShell as BetaToolChoiceShell
 from .beta_tool_choice_types import BetaToolChoiceTypes as BetaToolChoiceTypes
 from .file_search_tool_param import FileSearchToolParam as FileSearchToolParam
@@ -111,6 +115,7 @@ from .beta_function_shell_tool import BetaFunctionShellTool as BetaFunctionShell
 from .beta_function_tool_param import BetaFunctionToolParam as BetaFunctionToolParam
 from .beta_inline_skill_source import BetaInlineSkillSource as BetaInlineSkillSource
 from .beta_mcp_tool_call_error import BetaMcpToolCallError as BetaMcpToolCallError
+from .beta_response_clock_call import BetaResponseClockCall as BetaResponseClockCall
 from .beta_response_includable import BetaResponseIncludable as BetaResponseIncludable
 from .beta_response_input_file import BetaResponseInputFile as BetaResponseInputFile
 from .beta_response_input_item import BetaResponseInputItem as BetaResponseInputItem
@@ -132,6 +137,7 @@ from .beta_response_output_text import BetaResponseOutputText as BetaResponseOut
 from .beta_response_steer_event import BetaResponseSteerEvent as BetaResponseSteerEvent
 from .beta_response_steer_input import BetaResponseSteerInput as BetaResponseSteerInput
 from .beta_response_text_config import BetaResponseTextConfig as BetaResponseTextConfig
+from .beta_response_video_media import BetaResponseVideoMedia as BetaResponseVideoMedia
 from .beta_tool_choice_function import BetaToolChoiceFunction as BetaToolChoiceFunction
 from .agent_function_call_output import AgentFunctionCallOutput as AgentFunctionCallOutput
 from .agent_function_call_status import AgentFunctionCallStatus as AgentFunctionCallStatus
@@ -164,6 +170,7 @@ from .beta_local_environment_param import BetaLocalEnvironmentParam as BetaLocal
 from .beta_response_output_message import BetaResponseOutputMessage as BetaResponseOutputMessage
 from .beta_response_output_refusal import BetaResponseOutputRefusal as BetaResponseOutputRefusal
 from .beta_response_reasoning_item import BetaResponseReasoningItem as BetaResponseReasoningItem
+from .beta_response_video_metadata import BetaResponseVideoMetadata as BetaResponseVideoMetadata
 from .beta_tool_choice_apply_patch import BetaToolChoiceApplyPatch as BetaToolChoiceApplyPatch
 from .beta_tool_choice_shell_param import BetaToolChoiceShellParam as BetaToolChoiceShellParam
 from .beta_tool_choice_types_param import BetaToolChoiceTypesParam as BetaToolChoiceTypesParam
@@ -173,7 +180,10 @@ from .agent_session_message_content import AgentSessionMessageContent as AgentSe
 from .beta_easy_input_message_param import BetaEasyInputMessageParam as BetaEasyInputMessageParam
 from .beta_response_compaction_item import BetaResponseCompactionItem as BetaResponseCompactionItem
 from .beta_response_completed_event import BetaResponseCompletedEvent as BetaResponseCompletedEvent
+from .beta_response_input_audio_url import BetaResponseInputAudioURL as BetaResponseInputAudioURL
 from .beta_response_text_done_event import BetaResponseTextDoneEvent as BetaResponseTextDoneEvent
+from .beta_response_video_read_call import BetaResponseVideoReadCall as BetaResponseVideoReadCall
+from .beta_response_video_read_tool import BetaResponseVideoReadTool as BetaResponseVideoReadTool
 from .beta_tool_choice_custom_param import BetaToolChoiceCustomParam as BetaToolChoiceCustomParam
 from .hosted_environment_file_param import HostedEnvironmentFileParam as HostedEnvironmentFileParam
 from .persisted_mcp_transport_param import PersistedMcpTransportParam as PersistedMcpTransportParam
@@ -185,8 +195,10 @@ from .beta_function_shell_tool_param import BetaFunctionShellToolParam as BetaFu
 from .beta_inline_skill_source_param import BetaInlineSkillSourceParam as BetaInlineSkillSourceParam
 from .beta_mcp_tool_call_error_param import BetaMcpToolCallErrorParam as BetaMcpToolCallErrorParam
 from .beta_response_audio_done_event import BetaResponseAudioDoneEvent as BetaResponseAudioDoneEvent
+from .beta_response_clock_call_param import BetaResponseClockCallParam as BetaResponseClockCallParam
 from .beta_response_custom_tool_call import BetaResponseCustomToolCall as BetaResponseCustomToolCall
 from .beta_response_incomplete_event import BetaResponseIncompleteEvent as BetaResponseIncompleteEvent
+from .beta_response_input_audio_file import BetaResponseInputAudioFile as BetaResponseInputAudioFile
 from .beta_response_input_file_param import BetaResponseInputFileParam as BetaResponseInputFileParam
 from .beta_response_input_item_param import BetaResponseInputItemParam as BetaResponseInputItemParam
 from .beta_response_input_text_param import BetaResponseInputTextParam as BetaResponseInputTextParam
@@ -203,6 +215,7 @@ from .agent_session_in_progress_event import AgentSessionInProgressEvent as Agen
 from .agent_session_turn_failed_event import AgentSessionTurnFailedEvent as AgentSessionTurnFailedEvent
 from .beta_computer_action_list_param import BetaComputerActionListParam as BetaComputerActionListParam
 from .beta_response_audio_delta_event import BetaResponseAudioDeltaEvent as BetaResponseAudioDeltaEvent
+from .beta_response_clock_call_output import BetaResponseClockCallOutput as BetaResponseClockCallOutput
 from .beta_response_in_progress_event import BetaResponseInProgressEvent as BetaResponseInProgressEvent
 from .beta_response_input_image_param import BetaResponseInputImageParam as BetaResponseInputImageParam
 from .beta_response_local_environment import BetaResponseLocalEnvironment as BetaResponseLocalEnvironment
@@ -210,20 +223,26 @@ from .beta_response_output_text_param import BetaResponseOutputTextParam as Beta
 from .beta_response_steer_event_param import BetaResponseSteerEventParam as BetaResponseSteerEventParam
 from .beta_response_steer_input_param import BetaResponseSteerInputParam as BetaResponseSteerInputParam
 from .beta_response_text_config_param import BetaResponseTextConfigParam as BetaResponseTextConfigParam
+from .beta_response_video_media_input import BetaResponseVideoMediaInput as BetaResponseVideoMediaInput
 from .beta_tool_choice_function_param import BetaToolChoiceFunctionParam as BetaToolChoiceFunctionParam
 from .agent_function_call_output_param import AgentFunctionCallOutputParam as AgentFunctionCallOutputParam
 from .agent_session_turn_created_event import AgentSessionTurnCreatedEvent as AgentSessionTurnCreatedEvent
 from .assistant_response_format_option import AssistantResponseFormatOption as AssistantResponseFormatOption
 from .beta_response_computer_tool_call import BetaResponseComputerToolCall as BetaResponseComputerToolCall
+from .beta_response_context_tool_param import BetaResponseContextToolParam as BetaResponseContextToolParam
 from .beta_response_conversation_param import BetaResponseConversationParam as BetaResponseConversationParam
 from .beta_response_format_text_config import BetaResponseFormatTextConfig as BetaResponseFormatTextConfig
 from .beta_response_function_tool_call import BetaResponseFunctionToolCall as BetaResponseFunctionToolCall
 from .beta_response_inject_event_param import BetaResponseInjectEventParam as BetaResponseInjectEventParam
+from .beta_response_input_audio_format import BetaResponseInputAudioFormat as BetaResponseInputAudioFormat
 from .beta_response_input_file_content import BetaResponseInputFileContent as BetaResponseInputFileContent
 from .beta_response_input_message_item import BetaResponseInputMessageItem as BetaResponseInputMessageItem
 from .beta_response_input_text_content import BetaResponseInputTextContent as BetaResponseInputTextContent
+from .beta_response_media_user_message import BetaResponseMediaUserMessage as BetaResponseMediaUserMessage
+from .beta_response_reasoning_deadline import BetaResponseReasoningDeadline as BetaResponseReasoningDeadline
 from .beta_response_refusal_done_event import BetaResponseRefusalDoneEvent as BetaResponseRefusalDoneEvent
 from .beta_response_steer_failed_event import BetaResponseSteerFailedEvent as BetaResponseSteerFailedEvent
+from .beta_response_user_input_content import BetaResponseUserInputContent as BetaResponseUserInputContent
 from .agent_browser_origin_access_param import AgentBrowserOriginAccessParam as AgentBrowserOriginAccessParam
 from .agent_session_input_message_param import AgentSessionInputMessageParam as AgentSessionInputMessageParam
 from .beta_response_container_reference import BetaResponseContainerReference as BetaResponseContainerReference
@@ -234,6 +253,8 @@ from .beta_response_input_image_content import BetaResponseInputImageContent as 
 from .beta_response_refusal_delta_event import BetaResponseRefusalDeltaEvent as BetaResponseRefusalDeltaEvent
 from .beta_response_steer_input_content import BetaResponseSteerInputContent as BetaResponseSteerInputContent
 from .beta_response_steer_pending_event import BetaResponseSteerPendingEvent as BetaResponseSteerPendingEvent
+from .beta_response_video_frame_options import BetaResponseVideoFrameOptions as BetaResponseVideoFrameOptions
+from .beta_response_video_metadata_call import BetaResponseVideoMetadataCall as BetaResponseVideoMetadataCall
 from .beta_responses_client_event_param import BetaResponsesClientEventParam as BetaResponsesClientEventParam
 from .agent_interrupt_subagent_call_item import AgentInterruptSubagentCallItem as AgentInterruptSubagentCallItem
 from .agent_session_budget_reached_event import AgentSessionBudgetReachedEvent as AgentSessionBudgetReachedEvent
@@ -246,9 +267,12 @@ from .beta_response_inject_created_event import BetaResponseInjectCreatedEvent a
 from .beta_response_output_message_param import BetaResponseOutputMessageParam as BetaResponseOutputMessageParam
 from .beta_response_output_refusal_param import BetaResponseOutputRefusalParam as BetaResponseOutputRefusalParam
 from .beta_response_reasoning_item_param import BetaResponseReasoningItemParam as BetaResponseReasoningItemParam
+from .beta_response_returned_input_audio import BetaResponseReturnedInputAudio as BetaResponseReturnedInputAudio
 from .beta_response_steer_accepted_event import BetaResponseSteerAcceptedEvent as BetaResponseSteerAcceptedEvent
 from .beta_response_steer_pending_reason import BetaResponseSteerPendingReason as BetaResponseSteerPendingReason
 from .beta_response_steer_required_input import BetaResponseSteerRequiredInput as BetaResponseSteerRequiredInput
+from .beta_response_video_metadata_input import BetaResponseVideoMetadataInput as BetaResponseVideoMetadataInput
+from .beta_response_websocket_input_item import BetaResponseWebsocketInputItem as BetaResponseWebsocketInputItem
 from .beta_tool_choice_apply_patch_param import BetaToolChoiceApplyPatchParam as BetaToolChoiceApplyPatchParam
 from .beta_web_search_preview_tool_param import BetaWebSearchPreviewToolParam as BetaWebSearchPreviewToolParam
 from .agent_send_subagent_input_call_item import AgentSendSubagentInputCallItem as AgentSendSubagentInputCallItem
@@ -258,26 +282,39 @@ from .agent_session_subagent_closed_event import AgentSessionSubagentClosedEvent
 from .agent_session_turn_item_added_event import AgentSessionTurnItemAddedEvent as AgentSessionTurnItemAddedEvent
 from .beta_response_apply_patch_tool_call import BetaResponseApplyPatchToolCall as BetaResponseApplyPatchToolCall
 from .beta_response_compaction_item_param import BetaResponseCompactionItemParam as BetaResponseCompactionItemParam
+from .beta_response_current_time_reminder import BetaResponseCurrentTimeReminder as BetaResponseCurrentTimeReminder
 from .beta_response_custom_tool_call_item import BetaResponseCustomToolCallItem as BetaResponseCustomToolCallItem
 from .beta_response_file_search_tool_call import BetaResponseFileSearchToolCall as BetaResponseFileSearchToolCall
+from .beta_response_input_audio_url_param import BetaResponseInputAudioURLParam as BetaResponseInputAudioURLParam
 from .beta_response_mcp_call_failed_event import BetaResponseMcpCallFailedEvent as BetaResponseMcpCallFailedEvent
+from .beta_response_video_read_call_input import BetaResponseVideoReadCallInput as BetaResponseVideoReadCallInput
+from .beta_response_video_read_tool_param import BetaResponseVideoReadToolParam as BetaResponseVideoReadToolParam
 from .agent_session_subagent_created_event import AgentSessionSubagentCreatedEvent as AgentSessionSubagentCreatedEvent
 from .agent_session_turn_in_progress_event import AgentSessionTurnInProgressEvent as AgentSessionTurnInProgressEvent
 from .assistant_tool_choice_function_param import AssistantToolChoiceFunctionParam as AssistantToolChoiceFunctionParam
 from .beta_computer_use_preview_tool_param import BetaComputerUsePreviewToolParam as BetaComputerUsePreviewToolParam
+from .beta_response_client_video_reference import BetaResponseClientVideoReference as BetaResponseClientVideoReference
+from .beta_response_clock_call_param_param import BetaResponseClockCallParamParam as BetaResponseClockCallParamParam
 from .beta_response_custom_tool_call_param import BetaResponseCustomToolCallParam as BetaResponseCustomToolCallParam
+from .beta_response_hosted_video_reference import BetaResponseHostedVideoReference as BetaResponseHostedVideoReference
+from .beta_response_input_audio_file_param import BetaResponseInputAudioFileParam as BetaResponseInputAudioFileParam
 from .beta_response_output_item_done_event import BetaResponseOutputItemDoneEvent as BetaResponseOutputItemDoneEvent
+from .beta_response_returned_input_content import BetaResponseReturnedInputContent as BetaResponseReturnedInputContent
+from .beta_response_video_read_call_output import BetaResponseVideoReadCallOutput as BetaResponseVideoReadCallOutput
+from .beta_response_websocket_user_message import BetaResponseWebsocketUserMessage as BetaResponseWebsocketUserMessage
 from .agent_session_environment_ready_event import (
     AgentSessionEnvironmentReadyEvent as AgentSessionEnvironmentReadyEvent,
 )
 from .agent_session_environment_reset_event import (
     AgentSessionEnvironmentResetEvent as AgentSessionEnvironmentResetEvent,
 )
+from .beta_response_clock_call_output_param import BetaResponseClockCallOutputParam as BetaResponseClockCallOutputParam
 from .beta_response_content_part_done_event import BetaResponseContentPartDoneEvent as BetaResponseContentPartDoneEvent
 from .beta_response_custom_tool_call_output import BetaResponseCustomToolCallOutput as BetaResponseCustomToolCallOutput
 from .beta_response_function_tool_call_item import BetaResponseFunctionToolCallItem as BetaResponseFunctionToolCallItem
 from .beta_response_output_item_added_event import BetaResponseOutputItemAddedEvent as BetaResponseOutputItemAddedEvent
 from .beta_response_tool_search_output_item import BetaResponseToolSearchOutputItem as BetaResponseToolSearchOutputItem
+from .beta_response_video_media_input_param import BetaResponseVideoMediaInputParam as BetaResponseVideoMediaInputParam
 from .agent_session_environment_failed_event import (
     AgentSessionEnvironmentFailedEvent as AgentSessionEnvironmentFailedEvent,
 )
@@ -293,6 +330,9 @@ from .beta_response_computer_tool_call_param import (
 from .beta_response_content_part_added_event import (
     BetaResponseContentPartAddedEvent as BetaResponseContentPartAddedEvent,
 )
+from .beta_response_context_input_item_param import (
+    BetaResponseContextInputItemParam as BetaResponseContextInputItemParam,
+)
 from .beta_response_conversation_param_param import (
     BetaResponseConversationParamParam as BetaResponseConversationParamParam,
 )
@@ -305,6 +345,9 @@ from .beta_response_function_shell_tool_call import (
 from .beta_response_function_tool_call_param import (
     BetaResponseFunctionToolCallParam as BetaResponseFunctionToolCallParam,
 )
+from .beta_response_input_audio_format_param import (
+    BetaResponseInputAudioFormatParam as BetaResponseInputAudioFormatParam,
+)
 from .beta_response_input_file_content_param import (
     BetaResponseInputFileContentParam as BetaResponseInputFileContentParam,
 )
@@ -313,6 +356,18 @@ from .beta_response_input_text_content_param import (
 )
 from .beta_response_mcp_call_completed_event import (
     BetaResponseMcpCallCompletedEvent as BetaResponseMcpCallCompletedEvent,
+)
+from .beta_response_media_user_message_param import (
+    BetaResponseMediaUserMessageParam as BetaResponseMediaUserMessageParam,
+)
+from .beta_response_reasoning_deadline_param import (
+    BetaResponseReasoningDeadlineParam as BetaResponseReasoningDeadlineParam,
+)
+from .beta_response_returned_video_reference import (
+    BetaResponseReturnedVideoReference as BetaResponseReturnedVideoReference,
+)
+from .beta_response_user_input_content_param import (
+    BetaResponseUserInputContentParam as BetaResponseUserInputContentParam,
 )
 from .beta_tool_search_output_namespace_tool import (
     BetaToolSearchOutputNamespaceTool as BetaToolSearchOutputNamespaceTool,
@@ -332,11 +387,17 @@ from .beta_container_network_policy_allowlist import (
 from .beta_response_configuration_update_item import (
     BetaResponseConfigurationUpdateItem as BetaResponseConfigurationUpdateItem,
 )
+from .beta_response_content_part_buffer_audio import (
+    BetaResponseContentPartBufferAudio as BetaResponseContentPartBufferAudio,
+)
 from .beta_response_function_call_output_item import (
     BetaResponseFunctionCallOutputItem as BetaResponseFunctionCallOutputItem,
 )
 from .beta_response_function_web_search_param import (
     BetaResponseFunctionWebSearchParam as BetaResponseFunctionWebSearchParam,
+)
+from .beta_response_input_audio_content_param import (
+    BetaResponseInputAudioContentParam as BetaResponseInputAudioContentParam,
 )
 from .beta_response_input_image_content_param import (
     BetaResponseInputImageContentParam as BetaResponseInputImageContentParam,
@@ -346,6 +407,12 @@ from .beta_response_reasoning_text_done_event import (
 )
 from .beta_response_steer_input_content_param import (
     BetaResponseSteerInputContentParam as BetaResponseSteerInputContentParam,
+)
+from .beta_response_video_frame_options_param import (
+    BetaResponseVideoFrameOptionsParam as BetaResponseVideoFrameOptionsParam,
+)
+from .beta_response_video_metadata_call_input import (
+    BetaResponseVideoMetadataCallInput as BetaResponseVideoMetadataCallInput,
 )
 from .beta_response_code_interpreter_tool_call import (
     BetaResponseCodeInterpreterToolCall as BetaResponseCodeInterpreterToolCall,
@@ -358,6 +425,15 @@ from .beta_response_mcp_call_in_progress_event import (
 )
 from .beta_response_reasoning_text_delta_event import (
     BetaResponseReasoningTextDeltaEvent as BetaResponseReasoningTextDeltaEvent,
+)
+from .beta_response_video_metadata_call_output import (
+    BetaResponseVideoMetadataCallOutput as BetaResponseVideoMetadataCallOutput,
+)
+from .beta_response_video_metadata_input_param import (
+    BetaResponseVideoMetadataInputParam as BetaResponseVideoMetadataInputParam,
+)
+from .beta_response_websocket_input_item_param import (
+    BetaResponseWebsocketInputItemParam as BetaResponseWebsocketInputItemParam,
 )
 from .agent_browser_authentication_cancel_param import (
     AgentBrowserAuthenticationCancelParam as AgentBrowserAuthenticationCancelParam,
@@ -383,11 +459,17 @@ from .beta_response_compaction_compacting_event import (
 from .beta_response_compaction_item_param_param import (
     BetaResponseCompactionItemParamParam as BetaResponseCompactionItemParamParam,
 )
+from .beta_response_current_time_reminder_param import (
+    BetaResponseCurrentTimeReminderParam as BetaResponseCurrentTimeReminderParam,
+)
 from .beta_response_file_search_tool_call_param import (
     BetaResponseFileSearchToolCallParam as BetaResponseFileSearchToolCallParam,
 )
 from .beta_response_mcp_list_tools_failed_event import (
     BetaResponseMcpListToolsFailedEvent as BetaResponseMcpListToolsFailedEvent,
+)
+from .beta_response_video_read_call_input_param import (
+    BetaResponseVideoReadCallInputParam as BetaResponseVideoReadCallInputParam,
 )
 from .agent_session_turn_content_part_done_event import (
     AgentSessionTurnContentPartDoneEvent as AgentSessionTurnContentPartDoneEvent,
@@ -401,14 +483,32 @@ from .beta_response_apply_patch_tool_call_output import (
 from .beta_response_audio_transcript_delta_event import (
     BetaResponseAudioTranscriptDeltaEvent as BetaResponseAudioTranscriptDeltaEvent,
 )
+from .beta_response_client_video_reference_param import (
+    BetaResponseClientVideoReferenceParam as BetaResponseClientVideoReferenceParam,
+)
 from .beta_response_custom_tool_call_output_item import (
     BetaResponseCustomToolCallOutputItem as BetaResponseCustomToolCallOutputItem,
+)
+from .beta_response_hosted_video_reference_param import (
+    BetaResponseHostedVideoReferenceParam as BetaResponseHostedVideoReferenceParam,
+)
+from .beta_response_video_read_call_output_input import (
+    BetaResponseVideoReadCallOutputInput as BetaResponseVideoReadCallOutputInput,
+)
+from .beta_response_websocket_user_message_param import (
+    BetaResponseWebsocketUserMessageParam as BetaResponseWebsocketUserMessageParam,
 )
 from .agent_session_turn_content_part_added_event import (
     AgentSessionTurnContentPartAddedEvent as AgentSessionTurnContentPartAddedEvent,
 )
 from .beta_container_network_policy_domain_secret import (
     BetaContainerNetworkPolicyDomainSecret as BetaContainerNetworkPolicyDomainSecret,
+)
+from .beta_response_clock_call_output_param_param import (
+    BetaResponseClockCallOutputParamParam as BetaResponseClockCallOutputParamParam,
+)
+from .beta_response_content_part_buffer_reference import (
+    BetaResponseContentPartBufferReference as BetaResponseContentPartBufferReference,
 )
 from .beta_response_custom_tool_call_output_param import (
     BetaResponseCustomToolCallOutputParam as BetaResponseCustomToolCallOutputParam,
@@ -449,6 +549,9 @@ from .beta_response_mcp_call_arguments_delta_event import (
 from .beta_response_mcp_list_tools_completed_event import (
     BetaResponseMcpListToolsCompletedEvent as BetaResponseMcpListToolsCompletedEvent,
 )
+from .beta_response_reasoning_deadline_param_param import (
+    BetaResponseReasoningDeadlineParamParam as BetaResponseReasoningDeadlineParamParam,
+)
 from .beta_response_shell_call_command_added_event import (
     BetaResponseShellCallCommandAddedEvent as BetaResponseShellCallCommandAddedEvent,
 )
@@ -464,6 +567,9 @@ from .beta_container_network_policy_allowlist_param import (
 from .beta_response_configuration_update_item_param import (
     BetaResponseConfigurationUpdateItemParam as BetaResponseConfigurationUpdateItemParam,
 )
+from .beta_response_content_part_buffer_audio_param import (
+    BetaResponseContentPartBufferAudioParam as BetaResponseContentPartBufferAudioParam,
+)
 from .beta_response_function_call_output_item_param import (
     BetaResponseFunctionCallOutputItemParam as BetaResponseFunctionCallOutputItemParam,
 )
@@ -473,6 +579,9 @@ from .beta_response_function_shell_tool_call_output import (
 from .beta_response_image_gen_call_generating_event import (
     BetaResponseImageGenCallGeneratingEvent as BetaResponseImageGenCallGeneratingEvent,
 )
+from .beta_response_video_metadata_call_input_param import (
+    BetaResponseVideoMetadataCallInputParam as BetaResponseVideoMetadataCallInputParam,
+)
 from .beta_response_web_search_call_completed_event import (
     BetaResponseWebSearchCallCompletedEvent as BetaResponseWebSearchCallCompletedEvent,
 )
@@ -481,6 +590,15 @@ from .beta_response_web_search_call_searching_event import (
 )
 from .beta_response_code_interpreter_tool_call_param import (
     BetaResponseCodeInterpreterToolCallParam as BetaResponseCodeInterpreterToolCallParam,
+)
+from .beta_response_content_part_buffer_append_event import (
+    BetaResponseContentPartBufferAppendEvent as BetaResponseContentPartBufferAppendEvent,
+)
+from .beta_response_content_part_buffer_create_event import (
+    BetaResponseContentPartBufferCreateEvent as BetaResponseContentPartBufferCreateEvent,
+)
+from .beta_response_content_part_buffer_delete_event import (
+    BetaResponseContentPartBufferDeleteEvent as BetaResponseContentPartBufferDeleteEvent,
 )
 from .beta_response_file_search_call_completed_event import (
     BetaResponseFileSearchCallCompletedEvent as BetaResponseFileSearchCallCompletedEvent,
@@ -497,11 +615,23 @@ from .beta_response_input_message_content_list_param import (
 from .beta_response_mcp_list_tools_in_progress_event import (
     BetaResponseMcpListToolsInProgressEvent as BetaResponseMcpListToolsInProgressEvent,
 )
+from .beta_response_video_metadata_call_output_input import (
+    BetaResponseVideoMetadataCallOutputInput as BetaResponseVideoMetadataCallOutputInput,
+)
 from .agent_browser_authentication_cancel_param_param import (
     AgentBrowserAuthenticationCancelParamParam as AgentBrowserAuthenticationCancelParamParam,
 )
 from .agent_browser_authentication_submit_param_param import (
     AgentBrowserAuthenticationSubmitParamParam as AgentBrowserAuthenticationSubmitParamParam,
+)
+from .beta_response_content_part_buffer_created_event import (
+    BetaResponseContentPartBufferCreatedEvent as BetaResponseContentPartBufferCreatedEvent,
+)
+from .beta_response_content_part_buffer_deleted_event import (
+    BetaResponseContentPartBufferDeletedEvent as BetaResponseContentPartBufferDeletedEvent,
+)
+from .beta_response_current_time_reminder_param_param import (
+    BetaResponseCurrentTimeReminderParamParam as BetaResponseCurrentTimeReminderParamParam,
 )
 from .beta_response_custom_tool_call_input_done_event import (
     BetaResponseCustomToolCallInputDoneEvent as BetaResponseCustomToolCallInputDoneEvent,
@@ -514,6 +644,9 @@ from .beta_response_reasoning_summary_text_done_event import (
 )
 from .beta_response_web_search_call_in_progress_event import (
     BetaResponseWebSearchCallInProgressEvent as BetaResponseWebSearchCallInProgressEvent,
+)
+from .beta_response_content_part_buffer_appended_event import (
+    BetaResponseContentPartBufferAppendedEvent as BetaResponseContentPartBufferAppendedEvent,
 )
 from .beta_response_custom_tool_call_input_delta_event import (
     BetaResponseCustomToolCallInputDeltaEvent as BetaResponseCustomToolCallInputDeltaEvent,
@@ -539,11 +672,17 @@ from .beta_response_reasoning_summary_part_added_event import (
 from .beta_response_reasoning_summary_text_delta_event import (
     BetaResponseReasoningSummaryTextDeltaEvent as BetaResponseReasoningSummaryTextDeltaEvent,
 )
+from .beta_response_video_read_call_output_input_param import (
+    BetaResponseVideoReadCallOutputInputParam as BetaResponseVideoReadCallOutputInputParam,
+)
 from .agent_output_command_execution_output_delta_event import (
     AgentOutputCommandExecutionOutputDeltaEvent as AgentOutputCommandExecutionOutputDeltaEvent,
 )
 from .beta_container_network_policy_domain_secret_param import (
     BetaContainerNetworkPolicyDomainSecretParam as BetaContainerNetworkPolicyDomainSecretParam,
+)
+from .beta_response_content_part_buffer_reference_param import (
+    BetaResponseContentPartBufferReferenceParam as BetaResponseContentPartBufferReferenceParam,
 )
 from .beta_response_function_call_arguments_delta_event import (
     BetaResponseFunctionCallArgumentsDeltaEvent as BetaResponseFunctionCallArgumentsDeltaEvent,
@@ -583,6 +722,18 @@ from .agent_session_turn_reasoning_summary_text_done_event import (
 )
 from .beta_response_code_interpreter_call_code_delta_event import (
     BetaResponseCodeInterpreterCallCodeDeltaEvent as BetaResponseCodeInterpreterCallCodeDeltaEvent,
+)
+from .beta_response_content_part_buffer_append_event_param import (
+    BetaResponseContentPartBufferAppendEventParam as BetaResponseContentPartBufferAppendEventParam,
+)
+from .beta_response_content_part_buffer_create_event_param import (
+    BetaResponseContentPartBufferCreateEventParam as BetaResponseContentPartBufferCreateEventParam,
+)
+from .beta_response_content_part_buffer_delete_event_param import (
+    BetaResponseContentPartBufferDeleteEventParam as BetaResponseContentPartBufferDeleteEventParam,
+)
+from .beta_response_video_metadata_call_output_input_param import (
+    BetaResponseVideoMetadataCallOutputInputParam as BetaResponseVideoMetadataCallOutputInputParam,
 )
 from .agent_session_turn_reasoning_summary_part_added_event import (
     AgentSessionTurnReasoningSummaryPartAddedEvent as AgentSessionTurnReasoningSummaryPartAddedEvent,

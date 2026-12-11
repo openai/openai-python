@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import io
 import json
 import asyncio
 import threading
 from typing import Any, Callable, Generator, AsyncGenerator
+from pathlib import Path
 from contextlib import contextmanager, asynccontextmanager
 from dataclasses import replace
 
+import anyio
 import httpx2
 import pytest
 from websockets.exceptions import ConnectionClosedOK, ConnectionClosedError
@@ -181,6 +184,885 @@ def response_event(kind: str, lane: str | None = None, **response_fields: Any) -
         "response": response,
         **({"stream_id": lane} if lane else {}),
     }
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("stream_id", [None, "voice"])
+async def test_invalid_buffer_reference_leaves_lane_reusable(mode: str, stream_id: str | None) -> None:
+    def script(socket: ServerConnection) -> None:
+        for prompt in ("first", "retry"):
+            command = json.loads(socket.recv(timeout=5))
+            assert command["input"] == prompt
+            assert command.get("stream_id") == stream_id
+            socket.send(json.dumps(response_event("completed", stream_id, id=f"resp_{prompt}")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default if stream_id is None else driver.session.lane(stream_id)
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_first"
+            for fields in ({}, {"buffer_id": None}, {"buffer_id": ""}, {"buffer_id": 42}):
+                ref = {"type": "content_part_buffer_reference", **fields}
+                with pytest.raises(ValueError, match="buffer_id"):
+                    await driver.call(
+                        lane, "send", {"type": "response.create", "input": [{"role": "user", "content": [ref]}]}
+                    )
+            assert (await driver.call(lane, "get_final_response")).id == "resp_first"
+            await driver.call(lane, "send", {"type": "response.create", "input": "retry"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_retry"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_buffer_commands_and_acknowledgments_use_the_named_lane(mode: str) -> None:
+    audio = {"type": "input_audio", "format": {"type": "audio/wav"}}
+    commands = [
+        (
+            {"type": "content_part_buffer.create", "content": audio},
+            {"type": "content_part_buffer.created", "content": audio, "expires_at": 123},
+        ),
+        (
+            {"type": "content_part_buffer.append", "data": "AA=="},
+            {"type": "content_part_buffer.appended", "expires_at": 123},
+        ),
+        ({"type": "content_part_buffer.delete"}, {"type": "content_part_buffer.deleted"}),
+    ]
+
+    def script(socket: ServerConnection) -> None:
+        for command, ack in commands:
+            assert json.loads(socket.recv()) == {**command, "buffer_id": "b", "stream_id": "voice"}
+            socket.send(json.dumps({**ack, "buffer_id": "b", "stream_id": "voice"}))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.lane("voice")
+            for command, ack in commands:
+                event = {**command, "buffer_id": "b"}
+                with pytest.raises(ValueError, match="stream_id"):
+                    await driver.call(lane, "send", {**event, "stream_id": "other"})
+                await driver.call(lane, "send", event)
+                assert "stream_id" not in event
+                received = await driver.call(lane, "recv")
+                assert (received.type, received.stream_id) == (ack["type"], "voice")
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("reference", [None, "other", "expired"])
+@pytest.mark.parametrize("include_id", [False, True])
+async def test_buffer_error_before_response_created_keeps_the_pending_lane(
+    mode: str, reference: str | None, include_id: bool
+) -> None:
+    send_created = threading.Event()
+
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.delete"
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(
+            json.dumps(
+                {
+                    "type": "error",
+                    "stream_id": "voice",
+                    "error": {
+                        "type": "invalid_request_error",
+                        "code": "buffer_not_found",
+                        "message": "missing",
+                        "param": "buffer_id",
+                        **({"details": {"buffer_id": "expired"}} if include_id else {}),
+                    },
+                }
+            )
+        )
+        assert send_created.wait(5)
+        socket.send(json.dumps(response_event("created", "voice")))
+        socket.send(json.dumps(response_event("completed", "voice")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.lane("voice")
+            await driver.call(lane, "send", {"type": "content_part_buffer.delete", "buffer_id": "expired"})
+            part = {"type": "content_part_buffer_reference", "buffer_id": reference}
+            data = "text" if reference is None else [{"role": "user", "content": [part]}]
+            await driver.call(lane, "send", {"type": "response.create", "input": data})
+            error = (await driver.call(lane, "recv")).error
+            assert error.code == "buffer_not_found"
+            assert getattr(error.details, "buffer_id", None) == ("expired" if include_id else None)
+            try:
+                with pytest.raises(RuntimeError, match="Consume the current response"):
+                    await driver.call(lane, "send", {"type": "response.create", "input": "second"})
+            finally:
+                send_created.set()
+            assert (await driver.call(lane, "get_final_response")).id == "resp_voice"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("control_reply", ["ack", "error", "reconnect"])
+async def test_buffer_command_cannot_hide_a_subsequent_create_rejection(mode: str, control_reply: str) -> None:
+    error = {
+        "type": "error",
+        "stream_id": "voice",
+        "error": {
+            "type": "invalid_request_error",
+            "message": "missing",
+            "code": "buffer_not_found",
+            "param": "buffer_id",
+        },
+    }
+
+    def recover(_event: ReconnectingEvent) -> ReconnectingOverrides:
+        return {"extra_headers": {"X-Recovery": "fresh"}}
+
+    def script(socket: ServerConnection) -> None:
+        assert socket.request is not None
+        if socket.request.headers.get("X-Recovery") == "fresh":
+            socket.send(json.dumps({"type": "response.future", "stream_id": "voice", "ready": True}))
+        else:
+            assert json.loads(socket.recv())["type"] == "content_part_buffer.delete"
+            if control_reply == "reconnect":
+                socket.close(code=1011)
+                return
+        assert json.loads(socket.recv())["type"] == "response.create"
+        if control_reply == "ack":
+            socket.send(json.dumps({"type": "content_part_buffer.deleted", "stream_id": "voice", "buffer_id": "b"}))
+        elif control_reply == "error":
+            socket.send(json.dumps(error))
+        socket.send(json.dumps(error))
+        assert json.loads(socket.recv(timeout=5))["input"] == "retry"
+        socket.send(json.dumps(response_event("completed", "voice")))
+
+    with script_server(script, expected_connections=2 if control_reply == "reconnect" else 1) as url:
+        async with session_for(
+            mode, url, connection_options={"on_reconnecting": recover, "initial_delay": 0, "max_retries": 1}
+        ) as driver:
+            lane = driver.session.lane("voice")
+            await driver.call(lane, "send", {"type": "content_part_buffer.delete", "buffer_id": "b"})
+            if control_reply == "reconnect":
+                assert (await driver.call(lane, "recv")).ready
+            ref = {"type": "content_part_buffer_reference", "buffer_id": "b"}
+            await driver.call(lane, "send", {"type": "response.create", "input": [{"role": "user", "content": [ref]}]})
+            if control_reply != "reconnect":
+                reply = await driver.call(lane, "recv")
+                assert reply.type == ("content_part_buffer.deleted" if control_reply == "ack" else "error")
+            rejection = await driver.call(lane, "recv")
+            with pytest.raises(ResponsesWebSocketError) as raised:
+                await driver.call(lane, "get_final_response")
+            assert raised.value.event is rejection
+            await driver.call(lane, "send", {"type": "response.create", "input": "retry"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_voice"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("completed_first", [False, True])
+@pytest.mark.parametrize(
+    ("param", "details"),
+    [
+        ("buffer_id", {"buffer_id": "missing"}),
+        ("buffer_id", {}),
+        ("buffer_id", None),
+        ("data", {"expires_at": 123}),
+        ("data", None),
+        (None, None),
+    ],
+)
+async def test_buffer_error_preserves_the_lane_response(
+    mode: str, completed_first: bool, param: str | None, details: dict[str, str | int] | None
+) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created", "voice")))
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        error = {
+            "type": "error",
+            "stream_id": "voice",
+            "error": {
+                "type": "invalid_request_error",
+                "code": "buffer_not_found" if param == "buffer_id" else "invalid_value",
+                "message": "invalid buffer",
+                **({"param": param} if param else {}),
+                **({"details": details} if details is not None else {}),
+            },
+        }
+        completed = response_event("completed", "voice")
+        for event in (completed, error) if completed_first else (error, completed):
+            socket.send(json.dumps(event))
+
+        # A new create that references the missing buffer must still fail.
+        assert json.loads(socket.recv())["type"] == "response.create"
+        if param != "buffer_id":
+            error["error"] = {"type": "invalid_request_error", "message": "missing", "code": "buffer_not_found"}
+        socket.send(json.dumps(error))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.lane("voice")
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            append = {
+                "type": "content_part_buffer.append",
+                "buffer_id": "missing",
+                "stream_id": "voice",
+                "data": "AA==",
+            }
+            await driver.call(lane, "send", append)
+            if completed_first:
+                assert (await driver.call(lane, "recv")).type == "response.completed"
+            error = (await driver.call(lane, "recv")).error
+            assert error.param == param
+            assert getattr(error.details, "buffer_id", None) == (details or {}).get("buffer_id")
+            assert getattr(error.details, "expires_at", None) == (details or {}).get("expires_at")
+            if not completed_first:
+                with pytest.raises(RuntimeError, match="Consume the current response"):
+                    await driver.call(lane, "send", {"type": "response.create", "input": "second"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_voice"
+
+            ref = {"type": "content_part_buffer_reference", "buffer_id": "missing"}
+            await driver.call(lane, "send", {"type": "response.create", "input": [{"role": "user", "content": [ref]}]})
+            rejection = await driver.call(lane, "recv")
+            assert rejection.error.code == "buffer_not_found"
+            with pytest.raises(ResponsesWebSocketError) as raised:
+                await driver.call(lane, "get_final_response")
+            assert raised.value.event is rejection
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_later_buffer_error_preserves_the_create_rejection(mode: str) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.delete"
+        for param in ("previous_response_id", "buffer_id"):
+            socket.send(
+                json.dumps(
+                    {
+                        "type": "error",
+                        "stream_id": "voice",
+                        "error": {"type": "invalid_request_error", "message": "missing", "param": param},
+                    }
+                )
+            )
+        assert json.loads(socket.recv())["input"] == "retry"
+        socket.send(json.dumps(response_event("completed", "voice")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.lane("voice")
+            await driver.call(lane, "send", {"type": "response.create", "previous_response_id": "missing"})
+            await driver.call(lane, "send", {"type": "content_part_buffer.delete", "buffer_id": "missing"})
+            rejection = await driver.call(lane, "recv")
+            assert rejection.error.param == "previous_response_id"
+            assert (await driver.call(lane, "recv")).error.param == "buffer_id"
+            with pytest.raises(ResponsesWebSocketError) as raised:
+                await driver.call(lane, "get_final_response")
+            assert raised.value.event is rejection
+            await driver.call(lane, "send", {"type": "response.create", "input": "retry"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_voice"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("param", ["previous_response_id", "input", None])
+async def test_buffer_command_cannot_hide_a_steering_error(mode: str, param: str | None) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created")))
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.delete"
+        socket.send(
+            json.dumps(
+                {
+                    "type": "error",
+                    "error": {
+                        "type": "invalid_request_error",
+                        "message": "bad steer",
+                        "code": "bad_command",
+                        "param": param,
+                    },
+                }
+            )
+        )
+        socket.send(json.dumps({"type": "content_part_buffer.deleted", "buffer_id": "clip"}))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            await driver.call(
+                driver.session.lane("other"),
+                "send",
+                {"type": "response.steer", "previous_response_id": "missing", "input": "change"},
+            )
+            await driver.call(lane, "send", {"type": "content_part_buffer.delete", "buffer_id": "clip"})
+            with pytest.raises(ResponsesWebSocketError) as raised:
+                await driver.call(lane, "get_final_response")
+            assert isinstance(raised.value.event, ResponseWsError)
+            assert raised.value.event.error.code == "bad_command"
+            assert (await driver.call(lane, "recv")).type == "content_part_buffer.deleted"
+            assert (await driver.call(lane, "recv")).type == "response.completed"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("delayed_reply", [False, True])
+async def test_empty_buffer_details_preserve_response_with_pending_steer(mode: str, delayed_reply: bool) -> None:
+    allow_reply = threading.Event()
+
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created")))
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        error = {"type": "invalid_request_error", "code": "invalid_value", "message": "invalid audio", "details": {}}
+        socket.send(json.dumps({"type": "error", "error": error}))
+        if delayed_reply:
+            socket.send(json.dumps(response_event("completed")))
+            assert allow_reply.wait(timeout=5)
+        steer = {"previous_response_id": "resp_default", "id": "steer_1"}
+        socket.send(json.dumps({"type": "response.steer.accepted", "sequence_number": 2, "steer": steer}))
+        if not delayed_reply:
+            socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            await driver.call(
+                lane, "send", {"type": "response.steer", "previous_response_id": "resp_default", "input": "change"}
+            )
+            try:
+                assert (await driver.call(lane, "recv")).error.code == "invalid_value"
+                if delayed_reply:
+                    assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+            finally:
+                allow_reply.set()
+            assert (await driver.call(lane, "recv")).type == "response.steer.accepted"
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("reply", ["accepted", "failed"])
+async def test_answered_steer_does_not_claim_a_later_append_error(mode: str, reply: str) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created")))
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        event: dict[str, Any] = {
+            "type": "response.steer." + reply,
+            "sequence_number": 2,
+            "steer": {"previous_response_id": "resp_default"},
+        }
+        if reply == "accepted":
+            event["steer"]["id"] = "steer_1"
+        else:
+            event["steer"]["input"] = "change"
+            event["error"] = {"type": "invalid_request_error", "code": "invalid_input", "message": "bad steer"}
+        socket.send(json.dumps(event))
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        error = {"type": "invalid_request_error", "code": "invalid_value", "message": "invalid audio"}
+        socket.send(json.dumps({"type": "error", "error": error}))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            await driver.call(
+                driver.session.lane("other"),
+                "send",
+                {"type": "response.steer", "previous_response_id": "resp_default", "input": "change"},
+            )
+            assert (await driver.call(lane, "recv")).type == "response.steer." + reply
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            assert (await driver.call(lane, "recv")).error.code == "invalid_value"
+            with pytest.raises(RuntimeError, match="current response"):
+                await driver.call(lane, "send", {"type": "response.create", "input": "too early"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("param", ["previous_response_id", "input", "input[0].content", "type", None])
+async def test_plain_steer_rejection_does_not_claim_a_later_append_error(mode: str, param: str | None) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        rejection = {"type": "invalid_request_error", "code": "bad_command", "message": "bad steer", "param": param}
+        socket.send(json.dumps({"type": "error", "error": rejection}))
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created")))
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        error = {"type": "invalid_request_error", "code": "invalid_value", "message": "invalid audio"}
+        socket.send(json.dumps({"type": "error", "error": error}))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            await driver.call(
+                driver.session.lane("other"),
+                "send",
+                {
+                    "type": "response.steer",
+                    "previous_response_id": "missing",
+                    "input": [] if param == "input" else "change",
+                },
+            )
+            assert (await driver.call(lane, "recv")).error.code == "bad_command"
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            assert (await driver.call(lane, "recv")).error.code == "invalid_value"
+            with pytest.raises(RuntimeError, match="current response"):
+                await driver.call(lane, "send", {"type": "response.create", "input": "too early"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize(
+    "reply", ["response.steer.failed", "response.steer.accepted", "content_part_buffer.appended", "error"]
+)
+async def test_ambiguous_control_error_cannot_hide_a_later_create_rejection(mode: str, reply: str) -> None:
+    allow_reply = threading.Event()
+
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        error = {"type": "invalid_request_error", "code": "invalid_value", "message": "invalid command"}
+        socket.send(json.dumps({"type": "error", "error": error}))
+        assert allow_reply.wait(timeout=5)
+        event: dict[str, Any] = {"type": reply}
+        if reply.startswith("response.steer."):
+            event.update(sequence_number=1, steer={"previous_response_id": "resp_parent"})
+            if reply == "response.steer.failed":
+                event["steer"]["input"] = "change"
+                event["error"] = error
+            else:
+                event["steer"]["id"] = "steer_1"
+        elif reply == "error":
+            event["error"] = error
+        else:
+            event.update(buffer_id="b", expires_at=123)
+        socket.send(json.dumps(event))
+        assert json.loads(socket.recv(timeout=5))["type"] == "response.create"
+        missing = {"type": "invalid_request_error", "code": "buffer_not_found", "message": "missing"}
+        socket.send(json.dumps({"type": "error", "error": missing}))
+        assert json.loads(socket.recv(timeout=5))["input"] == "retry"
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            await driver.call(
+                lane, "send", {"type": "response.steer", "previous_response_id": "resp_parent", "input": "change"}
+            )
+            assert (await driver.call(lane, "recv")).error.code == "invalid_value"
+            try:
+                with pytest.raises(RuntimeError, match="remaining buffer and steering replies"):
+                    await driver.call(lane, "send", {"type": "response.create", "input": "too early"})
+            finally:
+                allow_reply.set()
+            assert (await driver.call(lane, "recv")).type == reply
+            ref = {"type": "content_part_buffer_reference", "buffer_id": "missing"}
+            await driver.call(lane, "send", {"type": "response.create", "input": [{"role": "user", "content": [ref]}]})
+            rejection = await driver.call(lane, "recv")
+            assert rejection.error.code == "buffer_not_found"
+            with pytest.raises(ResponsesWebSocketError) as raised:
+                await driver.call(lane, "get_final_response")
+            assert raised.value.event is rejection
+            await driver.call(lane, "send", {"type": "response.create", "input": "retry"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("queued", [False, True])
+@pytest.mark.parametrize("reply", ["response.steer.failed", "response.steer.accepted", "content_part_buffer.appended"])
+@pytest.mark.parametrize("consume_terminal", [False, True])
+@pytest.mark.parametrize("prior_rejection", [False, True])
+async def test_ambiguous_control_error_during_active_response(
+    mode: str, queued: bool, reply: str, consume_terminal: bool, prior_rejection: bool
+) -> None:
+    allow_reply = threading.Event()
+
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created")))
+        if prior_rejection:
+            assert json.loads(socket.recv())["previous_response_id"] == "missing"
+            missing = {
+                "type": "invalid_request_error",
+                "code": "bad_command",
+                "message": "missing",
+                "param": "previous_response_id",
+            }
+            socket.send(json.dumps({"type": "error", "error": missing}))
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        error = {"type": "invalid_request_error", "code": "invalid_value", "message": "invalid audio"}
+        socket.send(json.dumps({"type": "error", "error": error}))
+        if not queued:
+            assert allow_reply.wait(timeout=5)
+            assert json.loads(socket.recv(timeout=5)) == {
+                "type": "content_part_buffer.delete",
+                "buffer_id": "later",
+                "stream_id": "other",
+            }
+            socket.send(json.dumps({"type": "content_part_buffer.deleted", "buffer_id": "later", "stream_id": "other"}))
+        if reply == "response.steer.failed":
+            steer = {"previous_response_id": "resp_default", "input": "change"}
+            socket.send(json.dumps({"type": reply, "sequence_number": 1, "steer": steer, "error": error}))
+        elif reply == "response.steer.accepted":
+            steer = {"previous_response_id": "resp_default", "id": "steer_1"}
+            socket.send(json.dumps({"type": reply, "sequence_number": 1, "steer": steer}))
+        else:
+            socket.send(json.dumps({"type": reply, "buffer_id": "b", "expires_at": 123}))
+        if queued:
+            socket.send(json.dumps({"type": "response.future", "stream_id": "other", "queued": True}))
+        if not queued and reply == "response.steer.failed":
+            assert json.loads(socket.recv(timeout=5))["previous_response_id"] == "missing"
+        assert json.loads(socket.recv(timeout=5)) == {"type": "content_part_buffer.delete", "buffer_id": "later"}
+        socket.send(json.dumps({"type": "content_part_buffer.deleted", "buffer_id": "later"}))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            other = driver.session.lane("other")
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            first = None
+            if prior_rejection:
+                await driver.call(
+                    lane, "send", {"type": "response.steer", "previous_response_id": "missing", "input": "change"}
+                )
+                first = await driver.call(lane, "recv")
+                assert first.error.param == "previous_response_id"
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            await driver.call(
+                lane, "send", {"type": "response.steer", "previous_response_id": "resp_default", "input": "change"}
+            )
+            if queued:
+                assert (await driver.call(other, "recv")).queued
+            delete = {"type": "content_part_buffer.delete", "buffer_id": "later"}
+            steer = {"type": "response.steer", "previous_response_id": "missing", "input": "later"}
+            try:
+                rejection = await driver.call(lane, "recv")
+                assert rejection.error.code == "invalid_value"
+                if not queued:
+                    # A later delete acknowledgement cannot rule out the earlier append.
+                    for sender, command in ((lane, delete), (lane, steer), (other, steer)):
+                        with pytest.raises(RuntimeError, match="remaining buffer and steering replies"):
+                            await driver.call(sender, "send", command)
+                    await driver.call(other, "send", delete)
+            finally:
+                allow_reply.set()
+            if not queued:
+                assert (await driver.call(other, "recv")).type == "content_part_buffer.deleted"
+            assert (await driver.call(lane, "recv")).type == reply
+            with pytest.raises(RuntimeError, match="current response"):
+                await driver.call(lane, "send", {"type": "response.create", "input": "too early"})
+            if not queued and reply == "response.steer.failed":
+                # A retry after attribution is still unanswered when the parent completes.
+                await driver.call(lane, "send", steer)
+            await driver.call(lane, "send", delete)
+            assert (await driver.call(lane, "recv")).type == "content_part_buffer.deleted"
+            if consume_terminal:
+                assert (await driver.call(lane, "recv")).type == "response.completed"
+            if first is not None or reply == "content_part_buffer.appended":
+                expected = first if first is not None else rejection
+                with pytest.raises(ResponsesWebSocketError) as raised:
+                    await driver.call(lane, "get_final_response")
+                assert raised.value.event is expected
+                if not consume_terminal:
+                    assert (await driver.call(lane, "recv")).type == "response.completed"
+                    with pytest.raises(ResponsesWebSocketError) as cached:
+                        await driver.call(lane, "get_final_response")
+                    assert cached.value.event is expected
+            else:
+                assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("terminal", ["completed", "failed", "incomplete"])
+@pytest.mark.parametrize("rejection_first", [False, True])
+async def test_plain_steer_rejection_either_side_of_terminal(mode: str, terminal: str, rejection_first: bool) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        socket.send(json.dumps(response_event("created")))
+        if not rejection_first:
+            socket.send(json.dumps(response_event(terminal)))
+        socket.send(json.dumps({"type": "response.future", "stream_id": "other", "queued": True}))
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        error = {"type": "invalid_request_error", "code": "bad_command", "message": "missing", "param": None}
+        socket.send(json.dumps({"type": "error", "error": error}))
+        if rejection_first:
+            socket.send(json.dumps(response_event(terminal)))
+        socket.send(json.dumps({"type": "response.future", "stream_id": "other", "rejected": True}))
+        assert json.loads(socket.recv())["input"] == "next"
+        socket.send(json.dumps(response_event("created")))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            other = driver.session.lane("other")
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            assert (await driver.call(other, "recv")).queued
+            await driver.call(
+                other, "send", {"type": "response.steer", "previous_response_id": "missing", "input": "change"}
+            )
+            assert (await driver.call(other, "recv")).rejected
+            with pytest.raises(RuntimeError, match="current response"):
+                await driver.call(lane, "send", {"type": "response.create", "input": "early"})
+            if not rejection_first:
+                assert (await driver.call(lane, "recv")).type == f"response.{terminal}"
+            rejection = await driver.call(lane, "recv")
+            assert rejection.error.code == "bad_command"
+            if rejection_first:
+                with pytest.raises(ResponsesWebSocketError) as failure:
+                    await driver.call(lane, "get_final_response")
+                assert failure.value.event is rejection
+                with pytest.raises(RuntimeError, match="current response"):
+                    await driver.call(lane, "send", {"type": "response.create", "input": "early"})
+                assert (await driver.call(lane, "recv")).type == f"response.{terminal}"
+                with pytest.raises(ResponsesWebSocketError) as cached:
+                    await driver.call(lane, "get_final_response")
+                assert cached.value.event is rejection
+            await driver.call(lane, "send", {"type": "response.create", "input": "next"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("delayed", [False, True])
+async def test_queued_steer_rejection_cannot_release_a_later_create(mode: str, delayed: bool) -> None:
+    allow_reply = threading.Event()
+
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.steer"
+        if delayed:
+            assert allow_reply.wait(timeout=5)
+        error = {
+            "type": "invalid_request_error",
+            "code": "bad_command",
+            "message": "missing",
+            "param": "previous_response_id",
+        }
+        socket.send(json.dumps({"type": "error", "error": error}))
+        socket.send(json.dumps({"type": "response.future", "stream_id": "other", "queued": True}))
+        assert json.loads(socket.recv())["input"] == "next"
+        assert json.loads(socket.recv(timeout=5))["type"] == "content_part_buffer.append"
+        socket.send(json.dumps(response_event("created")))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            other = driver.session.lane("other")
+            await driver.call(
+                other, "send", {"type": "response.steer", "previous_response_id": "missing", "input": "change"}
+            )
+            if delayed:
+                try:
+                    with pytest.raises(RuntimeError, match="steering"):
+                        await driver.call(lane, "send", {"type": "response.create", "input": "unsafe"})
+                finally:
+                    allow_reply.set()
+            assert (await driver.call(other, "recv")).queued
+            await driver.call(lane, "send", {"type": "response.create", "input": "next"})
+            assert (await driver.call(lane, "recv")).error.code == "bad_command"
+            with pytest.raises(RuntimeError, match="current response"):
+                await driver.call(lane, "send", {"type": "response.create", "input": "early"})
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_steer_waits_for_first_default_create_reply(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    started = threading.Event()
+    release = threading.Event()
+
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv(timeout=5))["input"] == "first"
+        socket.send(json.dumps(response_event("created")))
+        assert json.loads(socket.recv(timeout=5))["type"] == "response.steer"
+        error = {
+            "type": "invalid_request_error",
+            "code": "bad_command",
+            "message": "missing",
+            "param": "previous_response_id",
+        }
+        socket.send(json.dumps({"type": "error", "error": error}))
+        socket.send(json.dumps(response_event("completed")))
+        assert json.loads(socket.recv(timeout=5))["input"] == "next"
+        socket.send(json.dumps(response_event("created")))
+        socket.send(json.dumps(response_event("completed")))
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.default
+            other = driver.session.lane("other")
+            steer = {"type": "response.steer", "previous_response_id": "missing", "input": "change"}
+            connection = driver.session.connection._connection
+            send = connection.send
+
+            def pause_create(data: str) -> None:
+                if json.loads(data).get("input") == "first":
+                    started.set()
+                    assert release.wait(5)
+                send(data)
+
+            async def pause_create_async(data: str) -> None:
+                if json.loads(data).get("input") == "first":
+                    started.set()
+                    assert await asyncio.to_thread(release.wait, 5)
+                await send(data)
+
+            monkeypatch.setattr(connection, "send", pause_create if mode == "sync" else pause_create_async)
+            creating = asyncio.create_task(driver.call(lane, "send", {"type": "response.create", "input": "first"}))
+            try:
+                assert await asyncio.to_thread(started.wait, 5)
+                with pytest.raises(RuntimeError, match="default-lane create"):
+                    await driver.call(other, "send", steer)
+            finally:
+                release.set()
+                await creating
+            assert (await driver.call(lane, "recv")).type == "response.created"
+            await driver.call(other, "send", steer)
+            assert (await driver.call(lane, "recv")).error.param == "previous_response_id"
+            assert (await driver.call(lane, "recv")).type == "response.completed"
+            await driver.call(lane, "send", {"type": "response.create", "input": "next"})
+            assert (await driver.call(lane, "get_final_response")).id == "resp_default"
+
+
+async def test_sync_overlapping_lane_sends_cannot_reorder_reservations(monkeypatch: pytest.MonkeyPatch) -> None:
+    started = threading.Event()
+    release = threading.Event()
+    writes: list[str] = []
+
+    def pause_delete(data: str) -> None:
+        kind = json.loads(data)["type"]
+        if kind == "content_part_buffer.delete":
+            started.set()
+            assert release.wait(5)
+        writes.append(kind)
+
+    with script_server(lambda _socket: None) as url:
+        async with session_for("sync", url) as driver:
+            lane = driver.session.lane("voice")
+            monkeypatch.setattr(driver.session.connection._connection, "send", pause_delete)
+            deleting = asyncio.create_task(
+                driver.call(lane, "send", {"type": "content_part_buffer.delete", "buffer_id": "a"})
+            )
+            try:
+                assert await asyncio.to_thread(started.wait, 5)
+                with pytest.raises(RuntimeError, match="send is already in progress"):
+                    await driver.call(lane, "send", {"type": "response.create", "input": "later"})
+                await driver.call(driver.session.lane("other"), "send", {"type": "response.create", "input": "other"})
+            finally:
+                release.set()
+                await deleting
+            await driver.call(lane, "send", {"type": "response.create", "input": "retry"})
+            assert writes == ["response.create", "content_part_buffer.delete", "response.create"]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("accepted", [False, True])
+async def test_buffer_command_does_not_mask_an_earlier_create_or_sequenced_error(mode: str, accepted: bool) -> None:
+    def script(socket: ServerConnection) -> None:
+        assert json.loads(socket.recv())["type"] == "response.create"
+        if accepted:
+            socket.send(json.dumps(response_event("created", "voice")))
+        assert json.loads(socket.recv())["type"] == "content_part_buffer.append"
+        socket.send(
+            json.dumps(
+                {
+                    "type": "error",
+                    "stream_id": "voice",
+                    "error": {"type": "invalid_request_error", "code": "invalid_value", "message": "invalid request"},
+                    **({"sequence_number": 2} if accepted else {}),
+                }
+            )
+        )
+
+    with script_server(script) as url:
+        async with session_for(mode, url) as driver:
+            lane = driver.session.lane("voice")
+            await driver.call(lane, "send", {"type": "response.create", "input": "first"})
+            if accepted:
+                assert (await driver.call(lane, "recv")).type == "response.created"
+            await driver.call(lane, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": "AA=="})
+            with pytest.raises(ResponsesWebSocketError) as raised:
+                await driver.call(lane, "get_final_response")
+            assert isinstance(raised.value.event, ResponseWsError)
+            assert raised.value.event.error.code == "invalid_value"
+
+
+@pytest.mark.parametrize("mode,stream", [("async", False), ("async", True), ("sync", True)])
+@pytest.mark.parametrize("reconnect", [False, True])
+async def test_append_allows_other_lanes_to_receive_during_a_file_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reconnect: bool, stream: bool, mode: str
+) -> None:
+    chunk = tmp_path / "chunk.pcm"
+    chunk.write_bytes(b"\x00")
+    reading = threading.Event()
+    resume = threading.Event()
+    read_bytes = anyio.Path.read_bytes
+
+    class PausedStream(io.BytesIO):
+        def read(self, size: int | None = -1, /) -> bytes:
+            reading.set()
+            assert resume.wait(5)
+            return super().read(size)
+
+    async def paused_read(path: anyio.Path) -> bytes:
+        reading.set()
+        assert await asyncio.to_thread(resume.wait, 5)
+        return await read_bytes(path)
+
+    monkeypatch.setattr(anyio.Path, "read_bytes", paused_read)
+
+    def recover(_event: ReconnectingEvent) -> ReconnectingOverrides:
+        return {"extra_headers": {"X-Recovery": "fresh"}}
+
+    def script(socket: ServerConnection) -> None:
+        assert socket.request is not None
+        assert reading.wait(5)
+        if reconnect and socket.request.headers.get("X-Recovery") != "fresh":
+            socket.close(code=1011)
+            return
+        socket.send(json.dumps({"type": "response.future", "stream_id": "other", "ready": True}))
+        if not reconnect:
+            assert json.loads(socket.recv(timeout=5)) == {
+                "type": "content_part_buffer.append",
+                "stream_id": "voice",
+                "buffer_id": "b",
+                "data": "AA==",
+            }
+        assert json.loads(socket.recv(timeout=5))["input"] == "next"
+        socket.send(json.dumps(response_event("completed", "voice")))
+
+    with script_server(script, expected_connections=2 if reconnect else 1) as url:
+        async with session_for(
+            mode, url, connection_options={"on_reconnecting": recover, "initial_delay": 0, "max_retries": 1}
+        ) as driver:
+            voice = driver.session.lane("voice")
+            other = driver.session.lane("other")
+            source = PausedStream(b"\x00") if stream else chunk
+            append = asyncio.create_task(
+                driver.call(voice, "send", {"type": "content_part_buffer.append", "buffer_id": "b", "data": source})
+            )
+            try:
+                assert (await driver.call(other, "recv")).ready is True
+                assert not append.done()
+                with pytest.raises(RuntimeError, match="send is already in progress"):
+                    await driver.call(voice, "send", {"type": "content_part_buffer.delete", "buffer_id": "b"})
+            finally:
+                resume.set()
+            if reconnect:
+                with pytest.raises(RuntimeError, match="connection changed"):
+                    await append
+            else:
+                await append
+            await driver.call(voice, "send", {"type": "response.create", "input": "next"})
+            assert (await driver.call(voice, "get_final_response")).id == "resp_voice"
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
@@ -680,6 +1562,10 @@ async def test_default_lane_can_be_recreated_after_recovery(mode: str, close_cod
             old.close()
             disconnect.set()
             assert (await driver.call(observer, "recv")).restored is True
+            with pytest.raises(RuntimeError, match="default lane"):
+                await driver.call(
+                    observer, "send", {"type": "response.steer", "previous_response_id": "missing", "input": "change"}
+                )
             restored = driver.session.lane()
             assert restored is driver.session.default
             assert restored is not old
@@ -749,6 +1635,9 @@ async def test_recovery_send_is_rejected_without_reserving_or_queueing(
 async def test_uncertain_send_is_not_replayed_after_existing_recovery(
     mode: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    part = {"type": "content_part_buffer_reference", "buffer_id": "b"}
+    original_input = [{"role": "user", "content": [part]}]
+
     def reconnect(_event: ReconnectingEvent) -> ReconnectingOverrides:
         return {"extra_headers": {"X-Recovery": "fresh"}}
 
@@ -762,8 +1651,16 @@ async def test_uncertain_send_is_not_replayed_after_existing_recovery(
             with pytest.raises(TimeoutError):
                 socket.recv(timeout=0.1)
             socket.send(json.dumps({"type": "response.future", "restored": True}))
+            assert json.loads(socket.recv(timeout=5)) == {"type": "content_part_buffer.delete", "buffer_id": "b"}
+            error = {
+                "type": "invalid_request_error",
+                "code": "buffer_not_found",
+                "message": "no such buffer on the new socket",
+                "details": {"buffer_id": "b"},
+            }
+            socket.send(json.dumps({"type": "error", "error": error}))
         else:
-            assert json.loads(socket.recv(timeout=5))["input"] == "synthetic uncertain request"
+            assert json.loads(socket.recv(timeout=5))["input"] == original_input
             socket.close(code=1011)
 
     with script_server(script, expected_connections=2) as url:
@@ -795,8 +1692,10 @@ async def test_uncertain_send_is_not_replayed_after_existing_recovery(
                 monkeypatch.setattr(transport, "send", uncertain_async_send)
             lane = driver.session.default
             with pytest.raises(OSError, match="Synthetic failure after write"):
-                await driver.call(lane, "send", {"type": "response.create", "input": "synthetic uncertain request"})
+                await driver.call(lane, "send", {"type": "response.create", "input": original_input})
             assert (await driver.call(lane, "recv")).restored is True
+            await driver.call(lane, "send", {"type": "content_part_buffer.delete", "buffer_id": "b"})
+            assert (await driver.call(lane, "recv")).error.code == "buffer_not_found"
             with pytest.raises(RuntimeError, match="current response"):
                 await driver.call(lane, "send", {"type": "response.create"})
 
@@ -1504,11 +2403,13 @@ async def test_sync_recovery_cannot_replace_socket_during_send_preparation(monke
                 def __exit__(self, *_args: object) -> None:
                     connection_lock.release()
 
-            def prepare_during_recovery(state: Any, is_create: bool) -> None:
+            def prepare_during_recovery(
+                state: Any, create_buffer_ids: frozenset[str] | None, is_buffer_command: bool
+            ) -> None:
                 disconnect.set()
                 assert replacement_waiting.wait(5)
                 assert replacement_blocked.is_set()
-                prepare(state, is_create)
+                prepare(state, create_buffer_ids, is_buffer_command)
 
             def observe_recovery(connection: object) -> None:
                 reconnected(connection)

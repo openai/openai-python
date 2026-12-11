@@ -3,27 +3,36 @@
 from typing import Dict, List, Union, Optional
 from typing_extensions import Literal, Annotated, TypeAlias
 
-from .tool import Tool
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .replay_tool import ReplayTool
 from .local_environment import LocalEnvironment
 from .easy_input_message import EasyInputMessage
 from .container_reference import ContainerReference
 from .mcp_tool_call_error import McpToolCallError
 from .response_output_message import ResponseOutputMessage
 from .response_reasoning_item import ResponseReasoningItem
+from .response_clock_call_param import ResponseClockCallParam
 from .response_custom_tool_call import ResponseCustomToolCall
 from .response_computer_tool_call import ResponseComputerToolCall
 from .response_function_tool_call import ResponseFunctionToolCall
+from .response_media_user_message import ResponseMediaUserMessage
 from .response_function_web_search import ResponseFunctionWebSearch
 from .response_compaction_item_param import ResponseCompactionItemParam
 from .response_file_search_tool_call import ResponseFileSearchToolCall
+from .response_video_read_call_input import ResponseVideoReadCallInput
+from .response_clock_call_output_param import ResponseClockCallOutputParam
 from .response_custom_tool_call_output import ResponseCustomToolCallOutput
+from .response_reasoning_deadline_param import ResponseReasoningDeadlineParam
+from .response_video_metadata_call_input import ResponseVideoMetadataCallInput
 from .response_code_interpreter_tool_call import ResponseCodeInterpreterToolCall
 from .response_input_message_content_list import ResponseInputMessageContentList
+from .response_current_time_reminder_param import ResponseCurrentTimeReminderParam
+from .response_video_read_call_output_input import ResponseVideoReadCallOutputInput
 from .response_tool_search_output_item_param import ResponseToolSearchOutputItemParam
 from .response_function_call_output_item_list import ResponseFunctionCallOutputItemList
 from .response_configuration_update_item_param import ResponseConfigurationUpdateItemParam
+from .response_video_metadata_call_output_input import ResponseVideoMetadataCallOutputInput
 from .response_function_shell_call_output_content import ResponseFunctionShellCallOutputContent
 from .response_computer_tool_call_output_screenshot import ResponseComputerToolCallOutputScreenshot
 
@@ -225,7 +234,7 @@ class AdditionalTools(BaseModel):
     role: Literal["developer"]
     """The role that provided the additional tools. Only `developer` is supported."""
 
-    tools: List[Tool]
+    tools: List[ReplayTool]
     """A list of additional tools made available at this item."""
 
     type: Literal["additional_tools"]
@@ -813,6 +822,10 @@ ResponseInputItem: TypeAlias = Annotated[
         AdditionalTools,
         ResponseConfigurationUpdateItemParam,
         ResponseReasoningItem,
+        ResponseReasoningDeadlineParam,
+        ResponseCurrentTimeReminderParam,
+        ResponseClockCallParam,
+        ResponseClockCallOutputParam,
         ResponseCompactionItemParam,
         ImageGenerationCall,
         ResponseCodeInterpreterToolCall,
@@ -832,6 +845,11 @@ ResponseInputItem: TypeAlias = Annotated[
         ItemReference,
         Program,
         ProgramOutput,
+        ResponseMediaUserMessage,
+        ResponseVideoMetadataCallInput,
+        ResponseVideoReadCallInput,
+        ResponseVideoMetadataCallOutputInput,
+        ResponseVideoReadCallOutputInput,
     ],
     PropertyInfo(discriminator="type"),
 ]

@@ -19,8 +19,8 @@ from ...types.conversations import item_list_params, item_create_params, item_re
 from ...types.conversations.conversation import Conversation
 from ...types.responses.response_includable import ResponseIncludable
 from ...types.conversations.conversation_item import ConversationItem
-from ...types.responses.response_input_item_param import ResponseInputItemParam
 from ...types.conversations.conversation_item_list import ConversationItemList
+from ...types.conversations.conversation_input_item_param import ConversationInputItemParam
 
 __all__ = ["Items", "AsyncItems"]
 
@@ -51,7 +51,7 @@ class Items(SyncAPIResource):
         self,
         conversation_id: str,
         *,
-        items: Iterable[ResponseInputItemParam],
+        items: Iterable[ConversationInputItemParam],
         include: List[ResponseIncludable] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -291,7 +291,7 @@ class AsyncItems(AsyncAPIResource):
         self,
         conversation_id: str,
         *,
-        items: Iterable[ResponseInputItemParam],
+        items: Iterable[ConversationInputItemParam],
         include: List[ResponseIncludable] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.

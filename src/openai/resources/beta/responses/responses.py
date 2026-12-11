@@ -12,7 +12,7 @@ import httpx2
 from pydantic import BaseModel
 
 from .... import _legacy_response
-from ...._types import Body, Omit, Query, Headers, NoneType, NotGiven, omit, not_given
+from ...._types import Body, Omit, Query, Headers, NoneType, NotGiven, Base64FileInput, omit, not_given
 from ...._utils import is_given, path_template, maybe_transform, strip_not_given, async_maybe_transform
 from ...._compat import cached_property
 from ...._httpx2 import normalize_httpx_url
@@ -57,6 +57,7 @@ from ...._websocket_connection import (
     _record_websocket_progress,
     _async_websocket_entry_guard,
 )
+from ...._responses_audio_buffer import validate_queued_audio_buffer, create_audio_buffer_send_queue
 from ....types.beta.beta_response import BetaResponse
 from ....types.beta.beta_tool_param import BetaToolParam
 from ....types.beta.beta_service_tier import BetaServiceTier
@@ -73,6 +74,8 @@ from ....types.beta.beta_response_input_item_param import BetaResponseInputItemP
 from ....types.beta.beta_response_steer_input_param import BetaResponseSteerInputParam
 from ....types.beta.beta_response_text_config_param import BetaResponseTextConfigParam
 from ....types.beta.beta_responses_client_event_param import BetaResponsesClientEventParam
+from ....types.beta.beta_response_websocket_input_item_param import BetaResponseWebsocketInputItemParam
+from ....types.beta.beta_response_content_part_buffer_audio_param import BetaResponseContentPartBufferAudioParam
 
 if TYPE_CHECKING:
     from websockets.sync.client import ClientConnection as WebSocketConnection
@@ -137,6 +140,7 @@ class Responses(SyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -254,6 +258,9 @@ class Responses(SyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -341,15 +348,13 @@ class Responses(SyncAPIResource):
                 the `store` parameter is set to `false`, or when an organization is enrolled
                 in the zero data retention program).
 
-          input: Text, image, or file inputs to the model, used to generate a response.
-
-              Learn more:
-
-              - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-              - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-              - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-              - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-              - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context.
 
@@ -372,7 +377,7 @@ class Responses(SyncAPIResource):
               Keys are strings with a maximum length of 64 characters. Values are strings with
               a maximum length of 512 characters.
 
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -650,6 +655,7 @@ class Responses(SyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -767,6 +773,9 @@ class Responses(SyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -860,15 +869,13 @@ class Responses(SyncAPIResource):
                 the `store` parameter is set to `false`, or when an organization is enrolled
                 in the zero data retention program).
 
-          input: Text, image, or file inputs to the model, used to generate a response.
-
-              Learn more:
-
-              - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-              - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-              - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-              - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-              - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context.
 
@@ -891,7 +898,7 @@ class Responses(SyncAPIResource):
               Keys are strings with a maximum length of 64 characters. Values are strings with
               a maximum length of 512 characters.
 
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -1162,6 +1169,7 @@ class Responses(SyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -1279,6 +1287,9 @@ class Responses(SyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -1372,15 +1383,13 @@ class Responses(SyncAPIResource):
                 the `store` parameter is set to `false`, or when an organization is enrolled
                 in the zero data retention program).
 
-          input: Text, image, or file inputs to the model, used to generate a response.
-
-              Learn more:
-
-              - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-              - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-              - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-              - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-              - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context.
 
@@ -1403,7 +1412,7 @@ class Responses(SyncAPIResource):
               Keys are strings with a maximum length of 64 characters. Values are strings with
               a maximum length of 512 characters.
 
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -1672,6 +1681,7 @@ class Responses(SyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -1789,6 +1799,9 @@ class Responses(SyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -2175,6 +2188,7 @@ class Responses(SyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -2292,6 +2306,9 @@ class Responses(SyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
             None,
@@ -2303,8 +2320,10 @@ class Responses(SyncAPIResource):
         prompt_cache_key: Optional[str] | Omit = omit,
         prompt_cache_options: Optional[response_compact_params.PromptCacheOptions] | Omit = omit,
         prompt_cache_retention: Optional[Literal["in_memory", "24h"]] | Omit = omit,
+        reasoning: Optional[response_compact_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[Literal["auto", "default", "fast", "flex", "priority"]] | Omit = omit,
+        tools: Optional[Iterable[BetaToolParam]] | Omit = omit,
         betas: List[Literal["responses_multi_agent=v1"]] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -2323,7 +2342,7 @@ class Responses(SyncAPIResource):
         [Compaction (advanced)](https://developers.openai.com/api/docs/guides/conversation-state#compaction-advanced).
 
         Args:
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -2408,7 +2427,13 @@ class Responses(SyncAPIResource):
 
           image: Request level image options.
 
-          input: Text, image, or file inputs to the model, used to generate a response
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context. When used
               along with `previous_response_id`, the instructions from a previous response
@@ -2434,6 +2459,8 @@ class Responses(SyncAPIResource):
 
           prompt_cache_retention: How long to retain a prompt cache entry created by this request.
 
+          reasoning: Configuration options for reasoning behavior.
+
           safety_identifier: A stable identifier used for safety monitoring and abuse detection.
 
           service_tier: Specifies the processing type used for serving the request. - If set to 'auto',
@@ -2452,6 +2479,8 @@ class Responses(SyncAPIResource):
               include the `service_tier` value based on the processing mode actually used to
               serve the request. This response value may be different from the value set in
               the parameter.
+
+          tools: A list of tools that the model may call while generating the response.
 
           extra_headers: Send extra headers
 
@@ -2478,7 +2507,9 @@ class Responses(SyncAPIResource):
                     "prompt_cache_key": prompt_cache_key,
                     "prompt_cache_options": prompt_cache_options,
                     "prompt_cache_retention": prompt_cache_retention,
+                    "reasoning": reasoning,
                     "safety_identifier": safety_identifier,
+                    "tools": tools,
                 },
                 response_compact_params.ResponseCompactParams,
             ),
@@ -2572,6 +2603,7 @@ class AsyncResponses(AsyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -2689,6 +2721,9 @@ class AsyncResponses(AsyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -2776,15 +2811,13 @@ class AsyncResponses(AsyncAPIResource):
                 the `store` parameter is set to `false`, or when an organization is enrolled
                 in the zero data retention program).
 
-          input: Text, image, or file inputs to the model, used to generate a response.
-
-              Learn more:
-
-              - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-              - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-              - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-              - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-              - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context.
 
@@ -2807,7 +2840,7 @@ class AsyncResponses(AsyncAPIResource):
               Keys are strings with a maximum length of 64 characters. Values are strings with
               a maximum length of 512 characters.
 
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -3085,6 +3118,7 @@ class AsyncResponses(AsyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -3202,6 +3236,9 @@ class AsyncResponses(AsyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -3295,15 +3332,13 @@ class AsyncResponses(AsyncAPIResource):
                 the `store` parameter is set to `false`, or when an organization is enrolled
                 in the zero data retention program).
 
-          input: Text, image, or file inputs to the model, used to generate a response.
-
-              Learn more:
-
-              - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-              - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-              - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-              - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-              - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context.
 
@@ -3326,7 +3361,7 @@ class AsyncResponses(AsyncAPIResource):
               Keys are strings with a maximum length of 64 characters. Values are strings with
               a maximum length of 512 characters.
 
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -3597,6 +3632,7 @@ class AsyncResponses(AsyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -3714,6 +3750,9 @@ class AsyncResponses(AsyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -3807,15 +3846,13 @@ class AsyncResponses(AsyncAPIResource):
                 the `store` parameter is set to `false`, or when an organization is enrolled
                 in the zero data retention program).
 
-          input: Text, image, or file inputs to the model, used to generate a response.
-
-              Learn more:
-
-              - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-              - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-              - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-              - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-              - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context.
 
@@ -3838,7 +3875,7 @@ class AsyncResponses(AsyncAPIResource):
               Keys are strings with a maximum length of 64 characters. Values are strings with
               a maximum length of 512 characters.
 
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -4107,6 +4144,7 @@ class AsyncResponses(AsyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -4224,6 +4262,9 @@ class AsyncResponses(AsyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -4610,6 +4651,7 @@ class AsyncResponses(AsyncAPIResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -4727,6 +4769,9 @@ class AsyncResponses(AsyncAPIResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
             None,
@@ -4738,8 +4783,10 @@ class AsyncResponses(AsyncAPIResource):
         prompt_cache_key: Optional[str] | Omit = omit,
         prompt_cache_options: Optional[response_compact_params.PromptCacheOptions] | Omit = omit,
         prompt_cache_retention: Optional[Literal["in_memory", "24h"]] | Omit = omit,
+        reasoning: Optional[response_compact_params.Reasoning] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         service_tier: Optional[Literal["auto", "default", "fast", "flex", "priority"]] | Omit = omit,
+        tools: Optional[Iterable[BetaToolParam]] | Omit = omit,
         betas: List[Literal["responses_multi_agent=v1"]] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -4758,7 +4805,7 @@ class AsyncResponses(AsyncAPIResource):
         [Compaction (advanced)](https://developers.openai.com/api/docs/guides/conversation-state#compaction-advanced).
 
         Args:
-          model: Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI offers a
+          model: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a
               wide range of models with different capabilities, performance characteristics,
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
@@ -4843,7 +4890,13 @@ class AsyncResponses(AsyncAPIResource):
 
           image: Request level image options.
 
-          input: Text, image, or file inputs to the model, used to generate a response
+          input: Text, image, file, audio, or video inputs used to generate a response. Audio
+              parts are accepted only in a user message's content array. For each
+              `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+              `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+              video, set the same `execution` on `video_read` and each new
+              `input_video_reference`. Use `file_id` for server execution or `video_id` for
+              client execution.
 
           instructions: A system (or developer) message inserted into the model's context. When used
               along with `previous_response_id`, the instructions from a previous response
@@ -4869,6 +4922,8 @@ class AsyncResponses(AsyncAPIResource):
 
           prompt_cache_retention: How long to retain a prompt cache entry created by this request.
 
+          reasoning: Configuration options for reasoning behavior.
+
           safety_identifier: A stable identifier used for safety monitoring and abuse detection.
 
           service_tier: Specifies the processing type used for serving the request. - If set to 'auto',
@@ -4887,6 +4942,8 @@ class AsyncResponses(AsyncAPIResource):
               include the `service_tier` value based on the processing mode actually used to
               serve the request. This response value may be different from the value set in
               the parameter.
+
+          tools: A list of tools that the model may call while generating the response.
 
           extra_headers: Send extra headers
 
@@ -4913,7 +4970,9 @@ class AsyncResponses(AsyncAPIResource):
                     "prompt_cache_key": prompt_cache_key,
                     "prompt_cache_options": prompt_cache_options,
                     "prompt_cache_retention": prompt_cache_retention,
+                    "reasoning": reasoning,
                     "safety_identifier": safety_identifier,
+                    "tools": tools,
                 },
                 response_compact_params.ResponseCompactParams,
             ),
@@ -5083,6 +5142,7 @@ class AsyncResponsesConnection(AsyncWebSocketConnectionBase):
     """Represents a live WebSocket connection to the Responses API"""
 
     response: AsyncResponsesResponseResource
+    content_part_buffer: AsyncResponsesContentPartBufferResource
 
     _connection: AsyncWebSocketConnection
 
@@ -5109,11 +5169,13 @@ class AsyncResponsesConnection(AsyncWebSocketConnectionBase):
             extra_query=extra_query,
             extra_headers=extra_headers,
             send_queue=send_queue,
+            validate_queued_send=validate_queued_audio_buffer,
             logger=log,
         )
         self._event_handler_registry = EventHandlerRegistry(use_lock=False)
 
         self.response = AsyncResponsesResponseResource(self)
+        self.content_part_buffer = AsyncResponsesContentPartBufferResource(self)
 
     def __aiter__(self) -> AsyncIterator[BetaResponsesServerEvent]:
         """
@@ -5146,12 +5208,13 @@ class AsyncResponsesConnection(AsyncWebSocketConnectionBase):
         return message
 
     async def send(self, event: BetaResponsesClientEvent | BetaResponsesClientEventParam) -> None:
+        connection = self._connection
         data = (
             event.to_json(use_api_names=True, exclude_unset=True)
             if isinstance(event, BaseModel)
             else json.dumps(await async_maybe_transform(event, BetaResponsesClientEventParam))
         )
-        await AsyncWebSocketConnectionBase.send_raw(self, data)
+        await self._send(data, expected_connection=connection)
 
     def parse_event(self, data: str | bytes) -> BetaResponsesServerEvent:
         """
@@ -5284,7 +5347,9 @@ class AsyncResponsesConnectionManager:
         self.__max_retries = max_retries
         self.__initial_delay = initial_delay
         self.__max_delay = max_delay
-        self.__send_queue = SendQueue(max_bytes=max_queue_size)
+        self.__send_queue = create_audio_buffer_send_queue(
+            max_bytes=max_queue_size, on_reconnecting=on_reconnecting, max_retries=max_retries
+        )
         self.__event_handler_registry = EventHandlerRegistry(use_lock=False)
 
     def send(self, event: BetaResponsesClientEvent | BetaResponsesClientEventParam) -> None:
@@ -5408,6 +5473,7 @@ class ResponsesConnection(WebSocketConnectionBase):
     """Represents a live WebSocket connection to the Responses API"""
 
     response: ResponsesResponseResource
+    content_part_buffer: ResponsesContentPartBufferResource
 
     _connection: WebSocketConnection
 
@@ -5434,11 +5500,13 @@ class ResponsesConnection(WebSocketConnectionBase):
             extra_query=extra_query,
             extra_headers=extra_headers,
             send_queue=send_queue,
+            validate_queued_send=validate_queued_audio_buffer,
             logger=log,
         )
         self._event_handler_registry = EventHandlerRegistry(use_lock=True)
 
         self.response = ResponsesResponseResource(self)
+        self.content_part_buffer = ResponsesContentPartBufferResource(self)
 
     def __iter__(self) -> Iterator[BetaResponsesServerEvent]:
         """
@@ -5473,12 +5541,13 @@ class ResponsesConnection(WebSocketConnectionBase):
         return message
 
     def send(self, event: BetaResponsesClientEvent | BetaResponsesClientEventParam) -> None:
+        connection = self._connection
         data = (
             event.to_json(use_api_names=True, exclude_unset=True)
             if isinstance(event, BaseModel)
             else json.dumps(maybe_transform(event, BetaResponsesClientEventParam))
         )
-        WebSocketConnectionBase.send_raw(self, data)
+        self._send(data, expected_connection=connection)
 
     def parse_event(self, data: str | bytes) -> BetaResponsesServerEvent:
         """
@@ -5605,7 +5674,9 @@ class ResponsesConnectionManager:
         self.__max_retries = max_retries
         self.__initial_delay = initial_delay
         self.__max_delay = max_delay
-        self.__send_queue = SendQueue(max_bytes=max_queue_size)
+        self.__send_queue = create_audio_buffer_send_queue(
+            max_bytes=max_queue_size, on_reconnecting=on_reconnecting, max_retries=max_retries
+        )
         self.__event_handler_registry = EventHandlerRegistry(use_lock=True)
 
     def send(self, event: BetaResponsesClientEvent | BetaResponsesClientEventParam) -> None:
@@ -5743,7 +5814,7 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
         generate: bool | Omit = omit,
         image: beta_responses_client_event_param.ResponseCreateImage | Omit = omit,
         include: Optional[List[BetaResponseIncludable]] | Omit = omit,
-        input: Union[str, BetaResponseInputParam] | Omit = omit,
+        input: Union[str, BetaResponseInputParam, Iterable[BetaResponseWebsocketInputItemParam]] | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         max_output_tokens: Optional[int] | Omit = omit,
         max_tool_calls: Optional[int] | Omit = omit,
@@ -5752,6 +5823,7 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -5869,6 +5941,9 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -5901,7 +5976,11 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
         """
         Client event for creating a response over a persistent WebSocket connection.
         This payload uses the same top-level fields as `POST /v1/responses`, plus
-        WebSocket-only envelope metadata.
+        WebSocket-only envelope metadata and content buffer references in user messages.
+        A referenced buffer must belong to this connection and lane. The server consumes
+        it once when accepting the request; no separate commit event is needed.
+        Do not automatically resend a request after an error or connection loss when
+        acceptance is uncertain.
 
         Notes:
         - `stream` is implicit over WebSocket and should not be sent.
@@ -6000,6 +6079,63 @@ class ResponsesResponseResource(BaseResponsesConnectionResource):
         self._connection.send({"type": "response.steer", "input": input, "previous_response_id": previous_response_id})
 
 
+class ResponsesContentPartBufferResource(BaseResponsesConnectionResource):
+    def delete(self, *, buffer_id: str, stream_id: str | Omit = omit) -> None:
+        """Discard a live, unused audio buffer on this connection and lane."""
+        self._connection.send(
+            cast(
+                BetaResponsesClientEventParam,
+                strip_not_given({"type": "content_part_buffer.delete", "buffer_id": buffer_id, "stream_id": stream_id}),
+            )
+        )
+
+    def create(
+        self, *, buffer_id: str, content: BetaResponseContentPartBufferAudioParam, stream_id: str | Omit = omit
+    ) -> None:
+        """Create a temporary audio buffer on this connection and lane.
+
+        Declare the actual
+        source format and wait for `content_part_buffer.created` before appending.
+        The buffer expires five minutes after creation or the last successful append.
+        At most 16 buffers may be live on one connection. Live buffers and accepted
+        in-flight buffered responses share a 64 MiB audio budget. Closing the connection
+        discards its buffers. Each control event must fit within 512 KiB of JSON.
+        """
+        self._connection.send(
+            cast(
+                BetaResponsesClientEventParam,
+                strip_not_given(
+                    {
+                        "type": "content_part_buffer.create",
+                        "buffer_id": buffer_id,
+                        "content": content,
+                        "stream_id": stream_id,
+                    }
+                ),
+            )
+        )
+
+    def append(self, *, buffer_id: str, data: Union[str, Base64FileInput], stream_id: str | Omit = omit) -> None:
+        """Append successive chunks of one recording in order.
+
+        Encode each chunk
+        independently as standard base64, without a data URL prefix, and wait for
+        `content_part_buffer.appended` before appending again or creating a response.
+        Each append is limited to 256 KiB of decoded audio and 512 KiB of control-event
+        JSON. The complete clip must be at most 20 minutes and fit within the 50 MiB
+        data URL limit after base64 encoding, including its prefix. Do not replay an
+        append after an error or connection loss when acceptance is uncertain.
+        """
+        self._connection.send(
+            cast(
+                BetaResponsesClientEventParam,
+                strip_not_given(
+                    {"type": "content_part_buffer.append", "buffer_id": buffer_id, "data": data, "stream_id": stream_id}
+                ),
+            )
+        )
+
+
 class BaseAsyncResponsesConnectionResource:
     def __init__(self, connection: AsyncResponsesConnection) -> None:
         self._connection = connection
@@ -6018,7 +6154,7 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
         generate: bool | Omit = omit,
         image: beta_responses_client_event_param.ResponseCreateImage | Omit = omit,
         include: Optional[List[BetaResponseIncludable]] | Omit = omit,
-        input: Union[str, BetaResponseInputParam] | Omit = omit,
+        input: Union[str, BetaResponseInputParam, Iterable[BetaResponseWebsocketInputItemParam]] | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         max_output_tokens: Optional[int] | Omit = omit,
         max_tool_calls: Optional[int] | Omit = omit,
@@ -6027,6 +6163,7 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -6144,6 +6281,9 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
         ]
@@ -6176,7 +6316,11 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
         """
         Client event for creating a response over a persistent WebSocket connection.
         This payload uses the same top-level fields as `POST /v1/responses`, plus
-        WebSocket-only envelope metadata.
+        WebSocket-only envelope metadata and content buffer references in user messages.
+        A referenced buffer must belong to this connection and lane. The server consumes
+        it once when accepting the request; no separate commit event is needed.
+        Do not automatically resend a request after an error or connection loss when
+        acceptance is uncertain.
 
         Notes:
         - `stream` is implicit over WebSocket and should not be sent.
@@ -6274,4 +6418,61 @@ class AsyncResponsesResponseResource(BaseAsyncResponsesConnectionResource):
         """
         await self._connection.send(
             {"type": "response.steer", "input": input, "previous_response_id": previous_response_id}
+        )
+
+
+class AsyncResponsesContentPartBufferResource(BaseAsyncResponsesConnectionResource):
+    async def delete(self, *, buffer_id: str, stream_id: str | Omit = omit) -> None:
+        """Discard a live, unused audio buffer on this connection and lane."""
+        await self._connection.send(
+            cast(
+                BetaResponsesClientEventParam,
+                strip_not_given({"type": "content_part_buffer.delete", "buffer_id": buffer_id, "stream_id": stream_id}),
+            )
+        )
+
+    async def create(
+        self, *, buffer_id: str, content: BetaResponseContentPartBufferAudioParam, stream_id: str | Omit = omit
+    ) -> None:
+        """Create a temporary audio buffer on this connection and lane.
+
+        Declare the actual
+        source format and wait for `content_part_buffer.created` before appending.
+        The buffer expires five minutes after creation or the last successful append.
+        At most 16 buffers may be live on one connection. Live buffers and accepted
+        in-flight buffered responses share a 64 MiB audio budget. Closing the connection
+        discards its buffers. Each control event must fit within 512 KiB of JSON.
+        """
+        await self._connection.send(
+            cast(
+                BetaResponsesClientEventParam,
+                strip_not_given(
+                    {
+                        "type": "content_part_buffer.create",
+                        "buffer_id": buffer_id,
+                        "content": content,
+                        "stream_id": stream_id,
+                    }
+                ),
+            )
+        )
+
+    async def append(self, *, buffer_id: str, data: Union[str, Base64FileInput], stream_id: str | Omit = omit) -> None:
+        """Append successive chunks of one recording in order.
+
+        Encode each chunk
+        independently as standard base64, without a data URL prefix, and wait for
+        `content_part_buffer.appended` before appending again or creating a response.
+        Each append is limited to 256 KiB of decoded audio and 512 KiB of control-event
+        JSON. The complete clip must be at most 20 minutes and fit within the 50 MiB
+        data URL limit after base64 encoding, including its prefix. Do not replay an
+        append after an error or connection loss when acceptance is uncertain.
+        """
+        await self._connection.send(
+            cast(
+                BetaResponsesClientEventParam,
+                strip_not_given(
+                    {"type": "content_part_buffer.append", "buffer_id": buffer_id, "data": data, "stream_id": stream_id}
+                ),
+            )
         )

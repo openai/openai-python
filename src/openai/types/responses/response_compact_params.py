@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypedDict
 
+from .tool_param import ToolParam
+from ..shared_params.reasoning import Reasoning
 from .response_input_item_param import ResponseInputItemParam
 
 __all__ = ["ResponseCompactParams", "Image", "PromptCacheOptions"]
@@ -16,6 +18,7 @@ class ResponseCompactParams(TypedDict, total=False):
             Literal[
                 "gpt-6-astra",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.1-terra",
@@ -133,12 +136,15 @@ class ResponseCompactParams(TypedDict, total=False):
                 "gpt-6.1-sol-healthcare",
                 "gpt-6.2-astra-healthcare",
                 "gpt-6.2-sol-healthcare",
+                "gpt-6.3-astra-healthcare",
+                "gpt-6.1-terra-healthcare",
+                "gpt-6-luna-healthcare",
             ],
             str,
             None,
         ]
     ]
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the
@@ -227,7 +233,15 @@ class ResponseCompactParams(TypedDict, total=False):
     """Request level image options."""
 
     input: Union[str, Iterable[ResponseInputItemParam], None]
-    """Text, image, or file inputs to the model, used to generate a response"""
+    """Text, image, file, audio, or video inputs used to generate a response.
+
+    Audio parts are accepted only in a user message's content array. For each
+    `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+    `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+    video, set the same `execution` on `video_read` and each new
+    `input_video_reference`. Use `file_id` for server execution or `video_id` for
+    client execution.
+    """
 
     instructions: Optional[str]
     """
@@ -265,6 +279,9 @@ class ResponseCompactParams(TypedDict, total=False):
     prompt_cache_retention: Optional[Literal["in_memory", "24h"]]
     """How long to retain a prompt cache entry created by this request."""
 
+    reasoning: Optional[Reasoning]
+    """Configuration options for reasoning behavior."""
+
     safety_identifier: Optional[str]
     """A stable identifier used for safety monitoring and abuse detection."""
 
@@ -288,6 +305,9 @@ class ResponseCompactParams(TypedDict, total=False):
       request. This response value may be different from the value set in the
       parameter.
     """
+
+    tools: Optional[Iterable[ToolParam]]
+    """A list of tools that the model may call while generating the response."""
 
 
 class Image(TypedDict, total=False):

@@ -24,6 +24,10 @@ from .tool_choice_function_param import ToolChoiceFunctionParam
 from .tool_choice_apply_patch_param import ToolChoiceApplyPatchParam
 from ..shared_params.responses_model import ResponsesModel
 from .response_conversation_param_param import ResponseConversationParamParam
+from .response_websocket_input_item_param import ResponseWebsocketInputItemParam
+from .response_content_part_buffer_append_event_param import ResponseContentPartBufferAppendEventParam
+from .response_content_part_buffer_create_event_param import ResponseContentPartBufferCreateEventParam
+from .response_content_part_buffer_delete_event_param import ResponseContentPartBufferDeleteEventParam
 
 __all__ = [
     "ResponsesClientEventParam",
@@ -236,7 +240,11 @@ class ResponseCreate(TypedDict, total=False):
     """
     Client event for creating a response over a persistent WebSocket connection.
     This payload uses the same top-level fields as `POST /v1/responses`, plus
-    WebSocket-only envelope metadata.
+    WebSocket-only envelope metadata and content buffer references in user messages.
+    A referenced buffer must belong to this connection and lane. The server consumes
+    it once when accepting the request; no separate commit event is needed.
+    Do not automatically resend a request after an error or connection loss when
+    acceptance is uncertain.
 
     Notes:
     - `stream` is implicit over WebSocket and should not be sent.
@@ -307,16 +315,11 @@ class ResponseCreate(TypedDict, total=False):
       in the zero data retention program).
     """
 
-    input: Union[str, ResponseInputParam]
-    """Text, image, or file inputs to the model, used to generate a response.
+    input: Union[str, ResponseInputParam, Iterable[ResponseWebsocketInputItemParam]]
+    """Input for a response over WebSocket.
 
-    Learn more:
-
-    - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-    - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-    - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-    - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-    - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+    User messages may reference temporary content buffers on this connection and
+    lane.
     """
 
     instructions: Optional[str]
@@ -353,7 +356,7 @@ class ResponseCreate(TypedDict, total=False):
     """
 
     model: ResponsesModel
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the
@@ -589,7 +592,13 @@ class ResponseCreate(TypedDict, total=False):
     """
 
 
-ResponsesClientEventParam: TypeAlias = Union[ResponseCreate, ResponseSteerEventParam]
+ResponsesClientEventParam: TypeAlias = Union[
+    ResponseCreate,
+    ResponseSteerEventParam,
+    ResponseContentPartBufferCreateEventParam,
+    ResponseContentPartBufferAppendEventParam,
+    ResponseContentPartBufferDeleteEventParam,
+]
 
 ContextManagement: TypeAlias = ResponseCreateContextManagement
 

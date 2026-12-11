@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import io
+import os
 import base64
 import pathlib
 from typing import Any, Mapping, TypeVar, cast
@@ -9,6 +9,7 @@ from typing_extensions import Literal, get_args, override, get_type_hints as _ge
 
 import anyio
 import pydantic
+import anyio.to_thread
 
 from ._utils import (
     is_list,
@@ -246,9 +247,9 @@ def _format_data(data: object, format_: PropertyFormat, format_template: str | N
     if format_ == "base64" and is_base64_file_input(data):
         binary: str | bytes | None = None
 
-        if isinstance(data, pathlib.Path):
-            binary = data.read_bytes()
-        elif isinstance(data, io.IOBase):
+        if isinstance(data, os.PathLike):
+            binary = pathlib.Path(data).read_bytes()
+        else:
             binary = data.read()
 
             if isinstance(binary, str):
@@ -414,10 +415,10 @@ async def _async_format_data(data: object, format_: PropertyFormat, format_templ
     if format_ == "base64" and is_base64_file_input(data):
         binary: str | bytes | None = None
 
-        if isinstance(data, pathlib.Path):
+        if isinstance(data, os.PathLike):
             binary = await anyio.Path(data).read_bytes()
-        elif isinstance(data, io.IOBase):
-            binary = data.read()
+        else:
+            binary = await anyio.to_thread.run_sync(data.read)
 
             if isinstance(binary, str):
                 binary = binary.encode()

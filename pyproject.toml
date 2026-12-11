@@ -180,6 +180,11 @@ exclude = [
     "examples/realtime/audio_util.py", "examples/realtime/push_to_talk_app.py",
 ]
 
+[[tool.ty.overrides]]
+include = ["examples/responses/client_side_video_understanding/media.py"]
+[tool.ty.overrides.analysis]
+allowed-unresolved-imports = ["av", "av.stream"]
+
 [tool.ty.rules]
 unused-type-ignore-comment = "error"
 unused-ignore-comment = "error"
