@@ -5,14 +5,14 @@ from __future__ import annotations
 from typing import List, Iterable
 from typing_extensions import Required, TypedDict
 
+from .conversation_input_item_param import ConversationInputItemParam
 from ..responses.response_includable import ResponseIncludable
-from ..responses.response_input_item_param import ResponseInputItemParam
 
 __all__ = ["ItemCreateParams"]
 
 
 class ItemCreateParams(TypedDict, total=False):
-    items: Required[Iterable[ResponseInputItemParam]]
+    items: Required[Iterable[ConversationInputItemParam]]
     """The items to add to the conversation. You may add up to 20 items at a time."""
 
     include: List[ResponseIncludable]

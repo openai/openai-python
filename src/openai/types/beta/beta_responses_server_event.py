@@ -49,10 +49,13 @@ from .beta_response_file_search_call_completed_event import BetaResponseFileSear
 from .beta_response_file_search_call_searching_event import BetaResponseFileSearchCallSearchingEvent
 from .beta_response_image_gen_call_in_progress_event import BetaResponseImageGenCallInProgressEvent
 from .beta_response_mcp_list_tools_in_progress_event import BetaResponseMcpListToolsInProgressEvent
+from .beta_response_content_part_buffer_created_event import BetaResponseContentPartBufferCreatedEvent
+from .beta_response_content_part_buffer_deleted_event import BetaResponseContentPartBufferDeletedEvent
 from .beta_response_custom_tool_call_input_done_event import BetaResponseCustomToolCallInputDoneEvent
 from .beta_response_reasoning_summary_part_done_event import BetaResponseReasoningSummaryPartDoneEvent
 from .beta_response_reasoning_summary_text_done_event import BetaResponseReasoningSummaryTextDoneEvent
 from .beta_response_web_search_call_in_progress_event import BetaResponseWebSearchCallInProgressEvent
+from .beta_response_content_part_buffer_appended_event import BetaResponseContentPartBufferAppendedEvent
 from .beta_response_custom_tool_call_input_delta_event import BetaResponseCustomToolCallInputDeltaEvent
 from .beta_response_file_search_call_in_progress_event import BetaResponseFileSearchCallInProgressEvent
 from .beta_response_function_call_arguments_done_event import BetaResponseFunctionCallArgumentsDoneEvent
@@ -131,6 +134,7 @@ __all__ = [
     "BetaResponseCustomToolCallInputWsDone",
     "BetaResponseWsError",
     "BetaResponseWsErrorError",
+    "BetaResponseWsErrorErrorDetails",
     "BetaResponseWsErrorErrorMisalignment",
     "BetaResponseWsErrorErrorMisalignmentSteer",
     "BetaResponseWsErrorAgent",
@@ -791,6 +795,16 @@ class BetaResponseCustomToolCallInputWsDone(BetaResponseCustomToolCallInputDoneE
     """
 
 
+class BetaResponseWsErrorErrorDetails(BaseModel):
+    """Optional context for a content buffer error."""
+
+    buffer_id: Optional[str] = None
+    """The affected buffer, when known."""
+
+    expires_at: Optional[int] = None
+    """Unix expiration timestamp, present only if the buffer remains live."""
+
+
 class BetaResponseWsErrorErrorMisalignmentSteer(BaseModel):
     """An optional public continuation instruction."""
 
@@ -839,6 +853,9 @@ class BetaResponseWsErrorError(BaseModel):
     type: str
     """The error type that was emitted."""
 
+    details: Optional[BetaResponseWsErrorErrorDetails] = None
+    """Optional context for a content buffer error."""
+
     headers: Optional[Dict[str, str]] = None
     """The response headers that were emitted with the error, if any."""
 
@@ -873,8 +890,7 @@ class BetaResponseWsError(BaseModel):
     stream_id: Optional[str] = None
     """The WebSocket lane that emitted this event.
 
-    This field is present when the originating `response.create` event supplied a
-    `stream_id`.
+    This field is present when the originating client event supplied a `stream_id`.
     """
 
 
@@ -944,6 +960,9 @@ BetaResponsesServerEvent: TypeAlias = Annotated[
         BetaResponseSteerFailedEvent,
         BetaResponseInjectCreatedEvent,
         BetaResponseInjectFailedEvent,
+        BetaResponseContentPartBufferCreatedEvent,
+        BetaResponseContentPartBufferAppendedEvent,
+        BetaResponseContentPartBufferDeletedEvent,
     ],
     PropertyInfo(discriminator="type"),
 ]

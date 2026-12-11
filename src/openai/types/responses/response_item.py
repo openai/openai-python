@@ -3,25 +3,33 @@
 from typing import Dict, List, Union, Optional
 from typing_extensions import Literal, Annotated, TypeAlias
 
-from .tool import Tool
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .replay_tool import ReplayTool
 from .mcp_tool_call_error import McpToolCallError
+from .response_clock_call import ResponseClockCall
 from .response_output_message import ResponseOutputMessage
 from .response_reasoning_item import ResponseReasoningItem
 from .response_compaction_item import ResponseCompactionItem
+from .response_video_read_call import ResponseVideoReadCall
 from .response_tool_search_call import ResponseToolSearchCall
+from .response_clock_call_output import ResponseClockCallOutput
 from .response_computer_tool_call import ResponseComputerToolCall
 from .response_input_message_item import ResponseInputMessageItem
+from .response_reasoning_deadline import ResponseReasoningDeadline
 from .response_function_web_search import ResponseFunctionWebSearch
+from .response_video_metadata_call import ResponseVideoMetadataCall
 from .response_apply_patch_tool_call import ResponseApplyPatchToolCall
+from .response_current_time_reminder import ResponseCurrentTimeReminder
 from .response_custom_tool_call_item import ResponseCustomToolCallItem
 from .response_file_search_tool_call import ResponseFileSearchToolCall
+from .response_video_read_call_output import ResponseVideoReadCallOutput
 from .response_function_tool_call_item import ResponseFunctionToolCallItem
 from .response_tool_search_output_item import ResponseToolSearchOutputItem
 from .response_function_shell_tool_call import ResponseFunctionShellToolCall
 from .response_configuration_update_item import ResponseConfigurationUpdateItem
 from .response_code_interpreter_tool_call import ResponseCodeInterpreterToolCall
+from .response_video_metadata_call_output import ResponseVideoMetadataCallOutput
 from .response_apply_patch_tool_call_output import ResponseApplyPatchToolCallOutput
 from .response_custom_tool_call_output_item import ResponseCustomToolCallOutputItem
 from .response_computer_tool_call_output_item import ResponseComputerToolCallOutputItem
@@ -55,7 +63,7 @@ class AdditionalTools(BaseModel):
     role: Literal["unknown", "user", "assistant", "system", "critic", "discriminator", "developer", "tool"]
     """The role that provided the additional tools."""
 
-    tools: List[Tool]
+    tools: List[ReplayTool]
     """The additional tool definitions made available at this item."""
 
     type: Literal["additional_tools"]
@@ -362,6 +370,10 @@ ResponseItem: TypeAlias = Annotated[
         AdditionalTools,
         ResponseConfigurationUpdateItem,
         ResponseReasoningItem,
+        ResponseReasoningDeadline,
+        ResponseCurrentTimeReminder,
+        ResponseClockCall,
+        ResponseClockCallOutput,
         Program,
         ProgramOutput,
         ResponseCompactionItem,
@@ -379,6 +391,10 @@ ResponseItem: TypeAlias = Annotated[
         McpCall,
         ResponseCustomToolCallItem,
         ResponseCustomToolCallOutputItem,
+        ResponseVideoMetadataCall,
+        ResponseVideoReadCall,
+        ResponseVideoMetadataCallOutput,
+        ResponseVideoReadCallOutput,
     ],
     PropertyInfo(discriminator="type"),
 ]

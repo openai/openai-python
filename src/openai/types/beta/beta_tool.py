@@ -5,6 +5,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .beta_clock_tool import BetaClockTool
 from .beta_custom_tool import BetaCustomTool
 from .beta_computer_tool import BetaComputerTool
 from .beta_function_tool import BetaFunctionTool
@@ -15,6 +16,7 @@ from .beta_file_search_tool import BetaFileSearchTool
 from .beta_tool_search_tool import BetaToolSearchTool
 from .beta_function_shell_tool import BetaFunctionShellTool
 from .beta_web_search_preview_tool import BetaWebSearchPreviewTool
+from .beta_response_video_read_tool import BetaResponseVideoReadTool
 from .beta_computer_use_preview_tool import BetaComputerUsePreviewTool
 from .beta_container_network_policy_disabled import BetaContainerNetworkPolicyDisabled
 from .beta_container_network_policy_allowlist import BetaContainerNetworkPolicyAllowlist
@@ -446,6 +448,7 @@ BetaTool: TypeAlias = Annotated[
         BetaWebSearchTool,
         Mcp,
         CodeInterpreter,
+        BetaClockTool,
         ProgrammaticToolCalling,
         ImageGeneration,
         LocalShell,
@@ -455,6 +458,7 @@ BetaTool: TypeAlias = Annotated[
         BetaToolSearchTool,
         BetaWebSearchPreviewTool,
         BetaApplyPatchTool,
+        BetaResponseVideoReadTool,
     ],
     PropertyInfo(discriminator="type"),
 ]

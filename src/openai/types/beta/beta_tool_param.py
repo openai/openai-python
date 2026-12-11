@@ -6,6 +6,7 @@ from typing import Dict, List, Union, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
 from ..._types import SequenceNotStr
+from .beta_clock_tool_param import BetaClockToolParam
 from .beta_custom_tool_param import BetaCustomToolParam
 from .beta_computer_tool_param import BetaComputerToolParam
 from .beta_function_tool_param import BetaFunctionToolParam
@@ -16,6 +17,7 @@ from .beta_file_search_tool_param import BetaFileSearchToolParam
 from .beta_tool_search_tool_param import BetaToolSearchToolParam
 from .beta_function_shell_tool_param import BetaFunctionShellToolParam
 from .beta_web_search_preview_tool_param import BetaWebSearchPreviewToolParam
+from .beta_response_video_read_tool_param import BetaResponseVideoReadToolParam
 from .beta_computer_use_preview_tool_param import BetaComputerUsePreviewToolParam
 from .beta_container_network_policy_disabled_param import BetaContainerNetworkPolicyDisabledParam
 from .beta_container_network_policy_allowlist_param import BetaContainerNetworkPolicyAllowlistParam
@@ -443,6 +445,7 @@ BetaToolParam: TypeAlias = Union[
     BetaWebSearchToolParam,
     Mcp,
     CodeInterpreter,
+    BetaClockToolParam,
     ProgrammaticToolCalling,
     ImageGeneration,
     LocalShell,
@@ -452,4 +455,5 @@ BetaToolParam: TypeAlias = Union[
     BetaToolSearchToolParam,
     BetaWebSearchPreviewToolParam,
     BetaApplyPatchToolParam,
+    BetaResponseVideoReadToolParam,
 ]

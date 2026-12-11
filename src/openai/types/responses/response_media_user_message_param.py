@@ -1,0 +1,24 @@
+# File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
+
+from __future__ import annotations
+
+from typing import Iterable
+from typing_extensions import Literal, Required, TypedDict
+
+from .response_user_input_content_param import ResponseUserInputContentParam
+
+__all__ = ["ResponseMediaUserMessageParam"]
+
+
+class ResponseMediaUserMessageParam(TypedDict, total=False):
+    """
+    A user message containing text, images, files, audio, or video references.
+    Each `input_audio` part requires exactly one source, either a base64 data
+    URL in `audio_url` or an uploaded file ID in `file_id`.
+    """
+
+    content: Required[Iterable[ResponseUserInputContentParam]]
+
+    role: Required[Literal["user"]]
+
+    type: Literal["message"]

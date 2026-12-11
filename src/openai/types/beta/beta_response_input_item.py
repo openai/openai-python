@@ -5,27 +5,36 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
-from .beta_tool import BetaTool
+from .beta_replay_tool import BetaReplayTool
 from .beta_local_environment import BetaLocalEnvironment
 from .beta_easy_input_message import BetaEasyInputMessage
 from .beta_container_reference import BetaContainerReference
 from .beta_mcp_tool_call_error import BetaMcpToolCallError
 from .beta_response_output_message import BetaResponseOutputMessage
 from .beta_response_reasoning_item import BetaResponseReasoningItem
+from .beta_response_clock_call_param import BetaResponseClockCallParam
 from .beta_response_custom_tool_call import BetaResponseCustomToolCall
 from .beta_response_computer_tool_call import BetaResponseComputerToolCall
 from .beta_response_function_tool_call import BetaResponseFunctionToolCall
 from .beta_response_input_text_content import BetaResponseInputTextContent
+from .beta_response_media_user_message import BetaResponseMediaUserMessage
 from .beta_response_function_web_search import BetaResponseFunctionWebSearch
 from .beta_response_input_image_content import BetaResponseInputImageContent
 from .beta_response_compaction_item_param import BetaResponseCompactionItemParam
 from .beta_response_file_search_tool_call import BetaResponseFileSearchToolCall
+from .beta_response_video_read_call_input import BetaResponseVideoReadCallInput
+from .beta_response_clock_call_output_param import BetaResponseClockCallOutputParam
 from .beta_response_custom_tool_call_output import BetaResponseCustomToolCallOutput
+from .beta_response_reasoning_deadline_param import BetaResponseReasoningDeadlineParam
+from .beta_response_video_metadata_call_input import BetaResponseVideoMetadataCallInput
 from .beta_response_code_interpreter_tool_call import BetaResponseCodeInterpreterToolCall
 from .beta_response_input_message_content_list import BetaResponseInputMessageContentList
+from .beta_response_current_time_reminder_param import BetaResponseCurrentTimeReminderParam
+from .beta_response_video_read_call_output_input import BetaResponseVideoReadCallOutputInput
 from .beta_response_tool_search_output_item_param import BetaResponseToolSearchOutputItemParam
 from .beta_response_function_call_output_item_list import BetaResponseFunctionCallOutputItemList
 from .beta_response_configuration_update_item_param import BetaResponseConfigurationUpdateItemParam
+from .beta_response_video_metadata_call_output_input import BetaResponseVideoMetadataCallOutputInput
 from .beta_response_function_shell_call_output_content import BetaResponseFunctionShellCallOutputContent
 from .beta_response_computer_tool_call_output_screenshot import BetaResponseComputerToolCallOutputScreenshot
 
@@ -480,7 +489,7 @@ class AdditionalTools(BaseModel):
     role: Literal["developer"]
     """The role that provided the additional tools. Only `developer` is supported."""
 
-    tools: List[BetaTool]
+    tools: List[BetaReplayTool]
     """A list of additional tools made available at this item."""
 
     type: Literal["additional_tools"]
@@ -1224,6 +1233,10 @@ BetaResponseInputItem: TypeAlias = Annotated[
         AdditionalTools,
         BetaResponseConfigurationUpdateItemParam,
         BetaResponseReasoningItem,
+        BetaResponseReasoningDeadlineParam,
+        BetaResponseCurrentTimeReminderParam,
+        BetaResponseClockCallParam,
+        BetaResponseClockCallOutputParam,
         BetaResponseCompactionItemParam,
         ImageGenerationCall,
         BetaResponseCodeInterpreterToolCall,
@@ -1243,6 +1256,11 @@ BetaResponseInputItem: TypeAlias = Annotated[
         ItemReference,
         Program,
         ProgramOutput,
+        BetaResponseMediaUserMessage,
+        BetaResponseVideoMetadataCallInput,
+        BetaResponseVideoReadCallInput,
+        BetaResponseVideoMetadataCallOutputInput,
+        BetaResponseVideoReadCallOutputInput,
     ],
     PropertyInfo(discriminator="type"),
 ]

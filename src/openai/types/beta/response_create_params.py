@@ -36,6 +36,8 @@ __all__ = [
     "MultiAgent",
     "PromptCacheOptions",
     "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
     "StorageRouting",
     "StreamOptions",
     "ToolChoice",
@@ -99,15 +101,14 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     """
 
     input: Union[str, BetaResponseInputParam]
-    """Text, image, or file inputs to the model, used to generate a response.
+    """Text, image, file, audio, or video inputs used to generate a response.
 
-    Learn more:
-
-    - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-    - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-    - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-    - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-    - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+    Audio parts are accepted only in a user message's content array. For each
+    `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+    `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+    video, set the same `execution` on `video_read` and each new
+    `input_video_reference`. Use `file_id` for server execution or `video_id` for
+    client execution.
     """
 
     instructions: Optional[str]
@@ -147,6 +148,7 @@ class ResponseCreateParamsBase(TypedDict, total=False):
         Literal[
             "gpt-6-astra",
             "gpt-6.2-astra",
+            "gpt-6.3-astra",
             "gpt-6.1-sol",
             "gpt-6.2-sol",
             "gpt-6.1-terra",
@@ -264,10 +266,13 @@ class ResponseCreateParamsBase(TypedDict, total=False):
             "gpt-6.1-sol-healthcare",
             "gpt-6.2-astra-healthcare",
             "gpt-6.2-sol-healthcare",
+            "gpt-6.3-astra-healthcare",
+            "gpt-6.1-terra-healthcare",
+            "gpt-6-luna-healthcare",
         ],
         str,
     ]
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the
@@ -719,6 +724,30 @@ class PromptCacheOptions(TypedDict, total=False):
     """
 
 
+class ReasoningExperimentalPersistent(TypedDict, total=False):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Required[Literal["24h"]]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ReasoningExperimental(TypedDict, total=False):
+    """Experimental reasoning capabilities."""
+
+    persistent: ReasoningExperimentalPersistent
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
+
+
 class Reasoning(TypedDict, total=False):
     """
     Configuration options for
@@ -745,6 +774,9 @@ class Reasoning(TypedDict, total=False):
     [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
     model-specific support.
     """
+
+    experimental: ReasoningExperimental
+    """Experimental reasoning capabilities."""
 
     generate_summary: Optional[Literal["auto", "concise", "detailed"]]
     """**Deprecated:** use `summary` instead.

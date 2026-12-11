@@ -15,9 +15,9 @@ from ...._resource import SyncAPIResource, AsyncAPIResource
 from ...._response import to_streamed_response_wrapper, async_to_streamed_response_wrapper
 from ...._base_client import make_request_options
 from ....types.beta.responses import input_token_count_params
-from ....types.beta.beta_tool_param import BetaToolParam
-from ....types.beta.beta_response_input_item_param import BetaResponseInputItemParam
+from ....types.beta.beta_response_context_tool_param import BetaResponseContextToolParam
 from ....types.beta.responses.input_token_count_response import InputTokenCountResponse
+from ....types.beta.beta_response_context_input_item_param import BetaResponseContextInputItemParam
 
 __all__ = ["InputTokens", "AsyncInputTokens"]
 
@@ -48,7 +48,7 @@ class InputTokens(SyncAPIResource):
         self,
         *,
         conversation: Optional[input_token_count_params.Conversation] | Omit = omit,
-        input: Union[str, Iterable[BetaResponseInputItemParam], None] | Omit = omit,
+        input: Union[str, Iterable[BetaResponseContextInputItemParam], None] | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         model: Optional[str] | Omit = omit,
         parallel_tool_calls: Optional[bool] | Omit = omit,
@@ -57,7 +57,7 @@ class InputTokens(SyncAPIResource):
         reasoning: Optional[input_token_count_params.Reasoning] | Omit = omit,
         text: Optional[input_token_count_params.Text] | Omit = omit,
         tool_choice: Optional[input_token_count_params.ToolChoice] | Omit = omit,
-        tools: Optional[Iterable[BetaToolParam]] | Omit = omit,
+        tools: Optional[Iterable[BetaResponseContextToolParam]] | Omit = omit,
         truncation: Literal["auto", "disabled"] | Omit = omit,
         betas: List[Literal["responses_multi_agent=v1"]] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -79,7 +79,7 @@ class InputTokens(SyncAPIResource):
               items from this response are automatically added to this conversation after this
               response completes.
 
-          input: Text, image, or file inputs to the model, used to generate a response
+          input: The input items to count.
 
           instructions: A system (or developer) message inserted into the model's context. When used
               along with `previous_response_id`, the instructions from a previous response
@@ -195,7 +195,7 @@ class AsyncInputTokens(AsyncAPIResource):
         self,
         *,
         conversation: Optional[input_token_count_params.Conversation] | Omit = omit,
-        input: Union[str, Iterable[BetaResponseInputItemParam], None] | Omit = omit,
+        input: Union[str, Iterable[BetaResponseContextInputItemParam], None] | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         model: Optional[str] | Omit = omit,
         parallel_tool_calls: Optional[bool] | Omit = omit,
@@ -204,7 +204,7 @@ class AsyncInputTokens(AsyncAPIResource):
         reasoning: Optional[input_token_count_params.Reasoning] | Omit = omit,
         text: Optional[input_token_count_params.Text] | Omit = omit,
         tool_choice: Optional[input_token_count_params.ToolChoice] | Omit = omit,
-        tools: Optional[Iterable[BetaToolParam]] | Omit = omit,
+        tools: Optional[Iterable[BetaResponseContextToolParam]] | Omit = omit,
         truncation: Literal["auto", "disabled"] | Omit = omit,
         betas: List[Literal["responses_multi_agent=v1"]] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -226,7 +226,7 @@ class AsyncInputTokens(AsyncAPIResource):
               items from this response are automatically added to this conversation after this
               response completes.
 
-          input: Text, image, or file inputs to the model, used to generate a response
+          input: The input items to count.
 
           instructions: A system (or developer) message inserted into the model's context. When used
               along with `previous_response_id`, the instructions from a previous response

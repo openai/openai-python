@@ -1,23 +1,25 @@
 # File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
 
-from typing import Optional
+from typing import List, Optional
 from typing_extensions import Literal
 
 from ..._models import BaseModel
-from .response_input_message_content_list import ResponseInputMessageContentList
+from .response_returned_input_content import ResponseReturnedInputContent
 
 __all__ = ["ResponseInputMessageItem"]
 
 
 class ResponseInputMessageItem(BaseModel):
+    """
+    A message input to the model with a role indicating instruction following
+    hierarchy. Instructions given with the `developer` or `system` role take
+    precedence over instructions given with the `user` role.
+    """
+
     id: str
     """The unique ID of the message input."""
 
-    content: ResponseInputMessageContentList
-    """
-    A list of one or many input items to the model, containing different content
-    types.
-    """
+    content: List[ResponseReturnedInputContent]
 
     role: Literal["user", "system", "developer"]
     """The role of the message input. One of `user`, `system`, or `developer`."""

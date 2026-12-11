@@ -6,25 +6,34 @@ from typing import Dict, Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
 from ..._types import SequenceNotStr
-from .tool_param import ToolParam
+from .replay_tool_param import ReplayToolParam
 from .local_environment_param import LocalEnvironmentParam
 from .easy_input_message_param import EasyInputMessageParam
 from .container_reference_param import ContainerReferenceParam
 from .mcp_tool_call_error_param import McpToolCallErrorParam
 from .response_output_message_param import ResponseOutputMessageParam
 from .response_reasoning_item_param import ResponseReasoningItemParam
+from .response_clock_call_param_param import ResponseClockCallParamParam
 from .response_custom_tool_call_param import ResponseCustomToolCallParam
 from .response_computer_tool_call_param import ResponseComputerToolCallParam
 from .response_function_tool_call_param import ResponseFunctionToolCallParam
+from .response_media_user_message_param import ResponseMediaUserMessageParam
 from .response_function_web_search_param import ResponseFunctionWebSearchParam
 from .response_compaction_item_param_param import ResponseCompactionItemParamParam
 from .response_file_search_tool_call_param import ResponseFileSearchToolCallParam
+from .response_video_read_call_input_param import ResponseVideoReadCallInputParam
+from .response_clock_call_output_param_param import ResponseClockCallOutputParamParam
 from .response_custom_tool_call_output_param import ResponseCustomToolCallOutputParam
+from .response_reasoning_deadline_param_param import ResponseReasoningDeadlineParamParam
+from .response_video_metadata_call_input_param import ResponseVideoMetadataCallInputParam
 from .response_code_interpreter_tool_call_param import ResponseCodeInterpreterToolCallParam
 from .response_input_message_content_list_param import ResponseInputMessageContentListParam
+from .response_current_time_reminder_param_param import ResponseCurrentTimeReminderParamParam
+from .response_video_read_call_output_input_param import ResponseVideoReadCallOutputInputParam
 from .response_tool_search_output_item_param_param import ResponseToolSearchOutputItemParamParam
 from .response_function_call_output_item_list_param import ResponseFunctionCallOutputItemListParam
 from .response_configuration_update_item_param_param import ResponseConfigurationUpdateItemParamParam
+from .response_video_metadata_call_output_input_param import ResponseVideoMetadataCallOutputInputParam
 from .response_function_shell_call_output_content_param import ResponseFunctionShellCallOutputContentParam
 from .response_computer_tool_call_output_screenshot_param import ResponseComputerToolCallOutputScreenshotParam
 
@@ -224,7 +233,7 @@ class AdditionalTools(TypedDict, total=False):
     role: Required[Literal["developer"]]
     """The role that provided the additional tools. Only `developer` is supported."""
 
-    tools: Required[Iterable[ToolParam]]
+    tools: Required[Iterable[ReplayToolParam]]
     """A list of additional tools made available at this item."""
 
     type: Required[Literal["additional_tools"]]
@@ -800,6 +809,10 @@ ResponseInputItemParam: TypeAlias = Union[
     AdditionalTools,
     ResponseConfigurationUpdateItemParamParam,
     ResponseReasoningItemParam,
+    ResponseReasoningDeadlineParamParam,
+    ResponseCurrentTimeReminderParamParam,
+    ResponseClockCallParamParam,
+    ResponseClockCallOutputParamParam,
     ResponseCompactionItemParamParam,
     ImageGenerationCall,
     ResponseCodeInterpreterToolCallParam,
@@ -819,4 +832,9 @@ ResponseInputItemParam: TypeAlias = Union[
     ItemReference,
     Program,
     ProgramOutput,
+    ResponseMediaUserMessageParam,
+    ResponseVideoMetadataCallInputParam,
+    ResponseVideoReadCallInputParam,
+    ResponseVideoMetadataCallOutputInputParam,
+    ResponseVideoReadCallOutputInputParam,
 ]

@@ -9,17 +9,48 @@ from ..shared.reasoning_effort import ReasoningEffort
 from ..shared_params.response_format_text import ResponseFormatText
 from .response_format_text_json_schema_config_param import ResponseFormatTextJSONSchemaConfigParam
 
-__all__ = ["ResponseConfigurationUpdateItemParamParam", "Reasoning", "Text", "TextFormat"]
+__all__ = [
+    "ResponseConfigurationUpdateItemParamParam",
+    "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
+    "Text",
+    "TextFormat",
+]
+
+
+class ReasoningExperimentalPersistent(TypedDict, total=False):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Required[Literal["24h"]]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ReasoningExperimental(TypedDict, total=False):
+    persistent: ReasoningExperimentalPersistent
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
 
 
 class Reasoning(TypedDict, total=False):
-    """Updates to reasoning configuration. Only effort is supported."""
+    """Update the reasoning settings."""
 
     effort: Optional[ReasoningEffort]
     """
     The reasoning effort to use for subsequent responses until another configuration
     update replaces it.
     """
+
+    experimental: ReasoningExperimental
 
 
 TextFormat: TypeAlias = Union[ResponseFormatText, ResponseFormatTextJSONSchemaConfigParam]
@@ -46,7 +77,7 @@ class ResponseConfigurationUpdateItemParamParam(TypedDict, total=False):
     """The unique ID of the configuration update item."""
 
     reasoning: Reasoning
-    """Updates to reasoning configuration. Only effort is supported."""
+    """Update the reasoning settings."""
 
     text: Text
     """The text output configuration for subsequent responses."""

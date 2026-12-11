@@ -6,16 +6,16 @@ from typing import List, Union, Iterable, Optional
 from typing_extensions import Literal, Required, Annotated, TypeAlias, TypedDict
 
 from ...._utils import PropertyInfo
-from ..beta_tool_param import BetaToolParam
 from ..beta_tool_choice_options import BetaToolChoiceOptions
 from ..beta_tool_choice_mcp_param import BetaToolChoiceMcpParam
 from ..beta_tool_choice_shell_param import BetaToolChoiceShellParam
 from ..beta_tool_choice_types_param import BetaToolChoiceTypesParam
 from ..beta_tool_choice_custom_param import BetaToolChoiceCustomParam
-from ..beta_response_input_item_param import BetaResponseInputItemParam
 from ..beta_tool_choice_allowed_param import BetaToolChoiceAllowedParam
 from ..beta_tool_choice_function_param import BetaToolChoiceFunctionParam
+from ..beta_response_context_tool_param import BetaResponseContextToolParam
 from ..beta_tool_choice_apply_patch_param import BetaToolChoiceApplyPatchParam
+from ..beta_response_context_input_item_param import BetaResponseContextInputItemParam
 from ..beta_response_conversation_param_param import BetaResponseConversationParamParam
 from ..beta_response_format_text_config_param import BetaResponseFormatTextConfigParam
 
@@ -23,6 +23,8 @@ __all__ = [
     "InputTokenCountParams",
     "Conversation",
     "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
     "Text",
     "ToolChoice",
     "ToolChoiceBetaSpecificProgrammaticToolCallingParam",
@@ -38,8 +40,8 @@ class InputTokenCountParams(TypedDict, total=False):
     to this conversation after this response completes.
     """
 
-    input: Union[str, Iterable[BetaResponseInputItemParam], None]
-    """Text, image, or file inputs to the model, used to generate a response"""
+    input: Union[str, Iterable[BetaResponseContextInputItemParam], None]
+    """The input items to count."""
 
     instructions: Optional[str]
     """
@@ -94,7 +96,7 @@ class InputTokenCountParams(TypedDict, total=False):
     tool_choice: Optional[ToolChoice]
     """Controls which tool the model should use, if any."""
 
-    tools: Optional[Iterable[BetaToolParam]]
+    tools: Optional[Iterable[BetaResponseContextToolParam]]
     """An array of tools the model may call while generating a response.
 
     You can specify which tool to use by setting the `tool_choice` parameter.
@@ -116,6 +118,30 @@ class InputTokenCountParams(TypedDict, total=False):
 
 
 Conversation: TypeAlias = Union[str, BetaResponseConversationParamParam]
+
+
+class ReasoningExperimentalPersistent(TypedDict, total=False):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Required[Literal["24h"]]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ReasoningExperimental(TypedDict, total=False):
+    """Experimental reasoning capabilities."""
+
+    persistent: ReasoningExperimentalPersistent
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
 
 
 class Reasoning(TypedDict, total=False):
@@ -143,6 +169,9 @@ class Reasoning(TypedDict, total=False):
     [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
     model-specific support.
     """
+
+    experimental: ReasoningExperimental
+    """Experimental reasoning capabilities."""
 
     generate_summary: Optional[Literal["auto", "concise", "detailed"]]
     """**Deprecated:** use `summary` instead.

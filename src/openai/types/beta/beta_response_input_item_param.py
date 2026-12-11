@@ -6,27 +6,36 @@ from typing import Dict, Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
 from ..._types import SequenceNotStr
-from .beta_tool_param import BetaToolParam
+from .beta_replay_tool_param import BetaReplayToolParam
 from .beta_local_environment_param import BetaLocalEnvironmentParam
 from .beta_easy_input_message_param import BetaEasyInputMessageParam
 from .beta_container_reference_param import BetaContainerReferenceParam
 from .beta_mcp_tool_call_error_param import BetaMcpToolCallErrorParam
 from .beta_response_output_message_param import BetaResponseOutputMessageParam
 from .beta_response_reasoning_item_param import BetaResponseReasoningItemParam
+from .beta_response_clock_call_param_param import BetaResponseClockCallParamParam
 from .beta_response_custom_tool_call_param import BetaResponseCustomToolCallParam
 from .beta_response_computer_tool_call_param import BetaResponseComputerToolCallParam
 from .beta_response_function_tool_call_param import BetaResponseFunctionToolCallParam
 from .beta_response_input_text_content_param import BetaResponseInputTextContentParam
+from .beta_response_media_user_message_param import BetaResponseMediaUserMessageParam
 from .beta_response_function_web_search_param import BetaResponseFunctionWebSearchParam
 from .beta_response_input_image_content_param import BetaResponseInputImageContentParam
 from .beta_response_compaction_item_param_param import BetaResponseCompactionItemParamParam
 from .beta_response_file_search_tool_call_param import BetaResponseFileSearchToolCallParam
+from .beta_response_video_read_call_input_param import BetaResponseVideoReadCallInputParam
+from .beta_response_clock_call_output_param_param import BetaResponseClockCallOutputParamParam
 from .beta_response_custom_tool_call_output_param import BetaResponseCustomToolCallOutputParam
+from .beta_response_reasoning_deadline_param_param import BetaResponseReasoningDeadlineParamParam
+from .beta_response_video_metadata_call_input_param import BetaResponseVideoMetadataCallInputParam
 from .beta_response_code_interpreter_tool_call_param import BetaResponseCodeInterpreterToolCallParam
 from .beta_response_input_message_content_list_param import BetaResponseInputMessageContentListParam
+from .beta_response_current_time_reminder_param_param import BetaResponseCurrentTimeReminderParamParam
+from .beta_response_video_read_call_output_input_param import BetaResponseVideoReadCallOutputInputParam
 from .beta_response_tool_search_output_item_param_param import BetaResponseToolSearchOutputItemParamParam
 from .beta_response_function_call_output_item_list_param import BetaResponseFunctionCallOutputItemListParam
 from .beta_response_configuration_update_item_param_param import BetaResponseConfigurationUpdateItemParamParam
+from .beta_response_video_metadata_call_output_input_param import BetaResponseVideoMetadataCallOutputInputParam
 from .beta_response_function_shell_call_output_content_param import BetaResponseFunctionShellCallOutputContentParam
 from .beta_response_computer_tool_call_output_screenshot_param import BetaResponseComputerToolCallOutputScreenshotParam
 
@@ -479,7 +488,7 @@ class AdditionalTools(TypedDict, total=False):
     role: Required[Literal["developer"]]
     """The role that provided the additional tools. Only `developer` is supported."""
 
-    tools: Required[Iterable[BetaToolParam]]
+    tools: Required[Iterable[BetaReplayToolParam]]
     """A list of additional tools made available at this item."""
 
     type: Required[Literal["additional_tools"]]
@@ -1211,6 +1220,10 @@ BetaResponseInputItemParam: TypeAlias = Union[
     AdditionalTools,
     BetaResponseConfigurationUpdateItemParamParam,
     BetaResponseReasoningItemParam,
+    BetaResponseReasoningDeadlineParamParam,
+    BetaResponseCurrentTimeReminderParamParam,
+    BetaResponseClockCallParamParam,
+    BetaResponseClockCallOutputParamParam,
     BetaResponseCompactionItemParamParam,
     ImageGenerationCall,
     BetaResponseCodeInterpreterToolCallParam,
@@ -1230,4 +1243,9 @@ BetaResponseInputItemParam: TypeAlias = Union[
     ItemReference,
     Program,
     ProgramOutput,
+    BetaResponseMediaUserMessageParam,
+    BetaResponseVideoMetadataCallInputParam,
+    BetaResponseVideoReadCallInputParam,
+    BetaResponseVideoMetadataCallOutputInputParam,
+    BetaResponseVideoReadCallOutputInputParam,
 ]

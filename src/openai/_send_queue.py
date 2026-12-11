@@ -9,6 +9,12 @@ import anyio.to_thread
 from ._exceptions import WebSocketQueueFullError, WebSocketConnectionClosedError
 
 
+def reconnect_queue_validator(
+    validate: typing.Callable[[str | bytes], None] | None, *, reconnect: bool, max_retries: int
+) -> typing.Callable[[str | bytes], None] | None:
+    return validate if reconnect and max_retries > 0 else None
+
+
 class SendReceipt:
     """An admitted ordinary sender's own failure, if another caller sends it."""
 
@@ -37,7 +43,10 @@ class SendQueue:
     reconnection windows.
     """
 
-    def __init__(self, max_bytes: int = 1_048_576) -> None:
+    def __init__(
+        self, max_bytes: int = 1_048_576, *, validate: typing.Callable[[str | bytes], None] | None = None
+    ) -> None:
+        self._validate = validate
         self._queue: list[tuple[str | bytes, int, SendReceipt | None]] = []  # (data, byte_length, receipt)
         self._bytes: int = 0
         self._max_bytes = max_bytes
@@ -58,7 +67,14 @@ class SendQueue:
         with self._lock:
             return self._flush_owner == (threading.current_thread(), task_id)
 
-    def enqueue(self, data: str | bytes, *, only_if_pending: bool = False, receipt: SendReceipt | None = None) -> bool:
+    def enqueue(
+        self,
+        data: str | bytes,
+        *,
+        only_if_pending: bool = False,
+        receipt: SendReceipt | None = None,
+        validate: typing.Callable[[str | bytes], None] | None = None,
+    ) -> bool:
         """Append *data* to the queue.
 
         Raises :class:`WebSocketQueueFullError` if the message would
@@ -71,6 +87,9 @@ class SendQueue:
         # the queue drains during encoding, which must stay outside its lock.
         if only_if_pending and not self.has_pending_or_flushing:
             return False
+        validator = validate if validate is not None else self._validate
+        if validator is not None:
+            validator(data)
         byte_length = len(data.encode("utf-8") if isinstance(data, str) else data)
         with self._lock:
             if only_if_pending and not self._queue and self._pending is None:

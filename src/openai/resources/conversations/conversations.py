@@ -24,8 +24,8 @@ from ..._base_client import make_request_options
 from ...types.conversations import conversation_create_params, conversation_update_params
 from ...types.shared_params.metadata import Metadata
 from ...types.conversations.conversation import Conversation
-from ...types.responses.response_input_item_param import ResponseInputItemParam
 from ...types.conversations.conversation_deleted_resource import ConversationDeletedResource
+from ...types.conversations.conversation_input_item_param import ConversationInputItemParam
 
 __all__ = ["Conversations", "AsyncConversations"]
 
@@ -60,7 +60,7 @@ class Conversations(SyncAPIResource):
     def create(
         self,
         *,
-        items: Optional[Iterable[ResponseInputItemParam]] | Omit = omit,
+        items: Optional[Iterable[ConversationInputItemParam]] | Omit = omit,
         metadata: Optional[Metadata] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -264,7 +264,7 @@ class AsyncConversations(AsyncAPIResource):
     async def create(
         self,
         *,
-        items: Optional[Iterable[ResponseInputItemParam]] | Omit = omit,
+        items: Optional[Iterable[ConversationInputItemParam]] | Omit = omit,
         metadata: Optional[Metadata] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.

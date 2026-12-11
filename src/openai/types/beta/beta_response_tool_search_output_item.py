@@ -4,7 +4,7 @@ from typing import List, Optional
 from typing_extensions import Literal
 
 from ..._models import BaseModel
-from .beta_tool import BetaTool
+from .beta_replay_tool import BetaReplayTool
 
 __all__ = ["BetaResponseToolSearchOutputItem", "Agent"]
 
@@ -29,7 +29,7 @@ class BetaResponseToolSearchOutputItem(BaseModel):
     status: Literal["in_progress", "completed", "incomplete"]
     """The status of the tool search output item that was recorded."""
 
-    tools: List[BetaTool]
+    tools: List[BetaReplayTool]
     """The loaded tool definitions returned by tool search."""
 
     type: Literal["tool_search_output"]

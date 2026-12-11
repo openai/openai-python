@@ -25,3 +25,4 @@ from .conversation_create_params import ConversationCreateParams as Conversation
 from .conversation_update_params import ConversationUpdateParams as ConversationUpdateParams
 from .computer_screenshot_content import ComputerScreenshotContent as ComputerScreenshotContent
 from .conversation_deleted_resource import ConversationDeletedResource as ConversationDeletedResource
+from .conversation_input_item_param import ConversationInputItemParam as ConversationInputItemParam

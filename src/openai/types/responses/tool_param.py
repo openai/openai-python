@@ -6,6 +6,7 @@ from typing import Dict, List, Union, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
 from ..._types import SequenceNotStr
+from .clock_tool_param import ClockToolParam
 from .custom_tool_param import CustomToolParam
 from .computer_tool_param import ComputerToolParam
 from .function_tool_param import FunctionToolParam
@@ -21,6 +22,7 @@ from .file_search_tool_param import FileSearchToolParam
 from .tool_search_tool_param import ToolSearchToolParam
 from .function_shell_tool_param import FunctionShellToolParam
 from .web_search_preview_tool_param import WebSearchPreviewToolParam
+from .response_video_read_tool_param import ResponseVideoReadToolParam
 from .computer_use_preview_tool_param import ComputerUsePreviewToolParam
 from .container_network_policy_disabled_param import ContainerNetworkPolicyDisabledParam
 from .container_network_policy_allowlist_param import ContainerNetworkPolicyAllowlistParam
@@ -449,6 +451,7 @@ ToolParam: TypeAlias = Union[
     WebSearchToolParam,
     Mcp,
     CodeInterpreter,
+    ClockToolParam,
     ProgrammaticToolCalling,
     ImageGeneration,
     LocalShell,
@@ -458,6 +461,7 @@ ToolParam: TypeAlias = Union[
     ToolSearchToolParam,
     WebSearchPreviewToolParam,
     ApplyPatchToolParam,
+    ResponseVideoReadToolParam,
 ]
 
 

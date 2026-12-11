@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, List, Iterable, cast
-from typing_extensions import TypeVar, assert_never
+from typing import List, Iterable, cast
+from typing_extensions import TypeVar
 
 import pydantic
 
@@ -98,39 +98,9 @@ def parse_response(
                     },
                 )
             )
-        elif (
-            output.type == "computer_call"
-            or output.type == "file_search_call"
-            or output.type == "web_search_call"
-            or output.type == "tool_search_call"
-            or output.type == "tool_search_output"
-            or output.type == "additional_tools"
-            or output.type == "reasoning"
-            or output.type == "program"
-            or output.type == "program_output"
-            or output.type == "compaction"
-            or output.type == "mcp_call"
-            or output.type == "mcp_approval_request"
-            or output.type == "mcp_approval_response"
-            or output.type == "image_generation_call"
-            or output.type == "code_interpreter_call"
-            or output.type == "local_shell_call"
-            or output.type == "local_shell_call_output"
-            or output.type == "shell_call"
-            or output.type == "shell_call_output"
-            or output.type == "apply_patch_call"
-            or output.type == "apply_patch_call_output"
-            or output.type == "mcp_list_tools"
-            or output.type == "exec"
-            or output.type == "custom_tool_call"
-            or output.type == "function_call_output"
-            or output.type == "computer_call_output"
-            or output.type == "custom_tool_call_output"
-        ):
-            output_list.append(output)
-        elif TYPE_CHECKING:
-            assert_never(output)
         else:
+            # All other output types pass through unchanged. A missing variant in
+            # ParsedResponseOutputItem is a type error at this append.
             output_list.append(output)
 
     return construct_type_unchecked(

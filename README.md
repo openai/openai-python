@@ -251,6 +251,8 @@ response = client.responses.create(
 )
 ```
 
+To ask questions about a trusted local clip, see [Client-side video understanding](examples/responses/client_side_video_understanding/README.md). It shows how to return frames and audio when the Responses API requests them.
+
 ## Async usage
 
 Simply import `AsyncOpenAI` instead of `OpenAI` and use `await` with each API call:

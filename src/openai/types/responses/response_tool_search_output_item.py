@@ -3,8 +3,8 @@
 from typing import List, Optional
 from typing_extensions import Literal
 
-from .tool import Tool
 from ..._models import BaseModel
+from .replay_tool import ReplayTool
 
 __all__ = ["ResponseToolSearchOutputItem"]
 
@@ -22,7 +22,7 @@ class ResponseToolSearchOutputItem(BaseModel):
     status: Literal["in_progress", "completed", "incomplete"]
     """The status of the tool search output item that was recorded."""
 
-    tools: List[Tool]
+    tools: List[ReplayTool]
     """The loaded tool definitions returned by tool search."""
 
     type: Literal["tool_search_output"]

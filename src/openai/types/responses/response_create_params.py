@@ -99,15 +99,14 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     """
 
     input: Union[str, ResponseInputParam]
-    """Text, image, or file inputs to the model, used to generate a response.
+    """Text, image, file, audio, or video inputs used to generate a response.
 
-    Learn more:
-
-    - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-    - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-    - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-    - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-    - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+    Audio parts are accepted only in a user message's content array. For each
+    `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
+    `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
+    video, set the same `execution` on `video_read` and each new
+    `input_video_reference`. Use `file_id` for server execution or `video_id` for
+    client execution.
     """
 
     instructions: Optional[str]
@@ -144,7 +143,7 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     """
 
     model: ResponsesModel
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the

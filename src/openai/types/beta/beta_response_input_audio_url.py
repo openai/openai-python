@@ -1,0 +1,50 @@
+# File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
+
+from typing import Optional
+from typing_extensions import Literal
+
+from ..._models import BaseModel
+from .beta_response_input_audio_format import BetaResponseInputAudioFormat
+
+__all__ = ["BetaResponseInputAudioURL", "PromptCacheBreakpoint"]
+
+
+class PromptCacheBreakpoint(BaseModel):
+    """Marks the exact end of a reusable prompt prefix.
+
+    When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+    """
+
+    mode: Literal["explicit"]
+    """The breakpoint mode. Always `explicit`."""
+
+    ttl: Optional[Literal["30m", "12h"]] = None
+    """The minimum lifetime of this cache breakpoint. Defaults to the request TTL."""
+
+
+class BetaResponseInputAudioURL(BaseModel):
+    """An audio input in a user message, supplied as a base64 data URL.
+
+    The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
+    """
+
+    audio_url: str
+    """A base64-encoded audio file in a data URL. Remote URLs are not supported."""
+
+    type: Literal["input_audio"]
+    """The type of the input item. Always `input_audio`."""
+
+    format: Optional[BetaResponseInputAudioFormat] = None
+    """Audio format.
+
+    For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use
+    `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must
+    be mono, signed 16-bit little-endian.
+    """
+
+    prompt_cache_breakpoint: Optional[PromptCacheBreakpoint] = None
+    """Marks the exact end of a reusable prompt prefix.
+
+    When `ttl` is omitted, the breakpoint inherits the request's
+    `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+    """

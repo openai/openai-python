@@ -21,7 +21,7 @@ class BetaEasyInputMessageParam(TypedDict, total=False):
 
     content: Required[Union[str, BetaResponseInputMessageContentListParam]]
     """
-    Text, image, or audio input to the model, used to generate a response. Can also
+    Text, image, or file input to the model, used to generate a response. Can also
     contain previous assistant responses.
     """
 

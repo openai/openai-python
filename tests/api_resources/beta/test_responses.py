@@ -48,7 +48,7 @@ class TestResponses:
             max_output_tokens=16,
             max_tool_calls=0,
             metadata={"foo": "string"},
-            model="gpt-6.2-astra",
+            model="gpt-6.3-astra",
             moderation={
                 "model": "model",
                 "policy": {
@@ -78,6 +78,7 @@ class TestResponses:
             reasoning={
                 "context": "auto",
                 "effort": "none",
+                "experimental": {"persistent": {"deadline": "24h"}},
                 "generate_summary": "auto",
                 "mode": "standard",
                 "summary": "auto",
@@ -166,7 +167,7 @@ class TestResponses:
             max_output_tokens=16,
             max_tool_calls=0,
             metadata={"foo": "string"},
-            model="gpt-6.2-astra",
+            model="gpt-6.3-astra",
             moderation={
                 "model": "model",
                 "policy": {
@@ -196,6 +197,7 @@ class TestResponses:
             reasoning={
                 "context": "auto",
                 "effort": "none",
+                "experimental": {"persistent": {"deadline": "24h"}},
                 "generate_summary": "auto",
                 "mode": "standard",
                 "summary": "auto",
@@ -475,8 +477,29 @@ class TestResponses:
                 "ttl": "30m",
             },
             prompt_cache_retention="in_memory",
+            reasoning={
+                "context": "auto",
+                "effort": "none",
+                "experimental": {"persistent": {"deadline": "24h"}},
+                "generate_summary": "auto",
+                "mode": "standard",
+                "summary": "auto",
+            },
             safety_identifier="safety_identifier",
             service_tier="auto",
+            tools=[
+                {
+                    "name": "name",
+                    "parameters": {"foo": "bar"},
+                    "strict": True,
+                    "type": "function",
+                    "allowed_callers": ["direct"],
+                    "async": True,
+                    "defer_loading": True,
+                    "description": "description",
+                    "output_schema": {"foo": "bar"},
+                }
+            ],
             betas=["responses_multi_agent=v1"],
         )
         assert_matches_type(BetaCompactedResponse, response, path=["response"])
@@ -539,7 +562,7 @@ class TestAsyncResponses:
             max_output_tokens=16,
             max_tool_calls=0,
             metadata={"foo": "string"},
-            model="gpt-6.2-astra",
+            model="gpt-6.3-astra",
             moderation={
                 "model": "model",
                 "policy": {
@@ -569,6 +592,7 @@ class TestAsyncResponses:
             reasoning={
                 "context": "auto",
                 "effort": "none",
+                "experimental": {"persistent": {"deadline": "24h"}},
                 "generate_summary": "auto",
                 "mode": "standard",
                 "summary": "auto",
@@ -657,7 +681,7 @@ class TestAsyncResponses:
             max_output_tokens=16,
             max_tool_calls=0,
             metadata={"foo": "string"},
-            model="gpt-6.2-astra",
+            model="gpt-6.3-astra",
             moderation={
                 "model": "model",
                 "policy": {
@@ -687,6 +711,7 @@ class TestAsyncResponses:
             reasoning={
                 "context": "auto",
                 "effort": "none",
+                "experimental": {"persistent": {"deadline": "24h"}},
                 "generate_summary": "auto",
                 "mode": "standard",
                 "summary": "auto",
@@ -966,8 +991,29 @@ class TestAsyncResponses:
                 "ttl": "30m",
             },
             prompt_cache_retention="in_memory",
+            reasoning={
+                "context": "auto",
+                "effort": "none",
+                "experimental": {"persistent": {"deadline": "24h"}},
+                "generate_summary": "auto",
+                "mode": "standard",
+                "summary": "auto",
+            },
             safety_identifier="safety_identifier",
             service_tier="auto",
+            tools=[
+                {
+                    "name": "name",
+                    "parameters": {"foo": "bar"},
+                    "strict": True,
+                    "type": "function",
+                    "allowed_callers": ["direct"],
+                    "async": True,
+                    "defer_loading": True,
+                    "description": "description",
+                    "output_schema": {"foo": "bar"},
+                }
+            ],
             betas=["responses_multi_agent=v1"],
         )
         assert_matches_type(BetaCompactedResponse, response, path=["response"])

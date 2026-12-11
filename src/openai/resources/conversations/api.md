@@ -7,6 +7,7 @@ from openai.types.conversations import (
     ComputerScreenshotContent,
     Conversation,
     ConversationDeletedResource,
+    ConversationInputItemParam,
     Message,
     SummaryTextContent,
     TextContent,

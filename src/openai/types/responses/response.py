@@ -65,7 +65,9 @@ class AccessPrograms(BaseModel):
 class IncompleteDetails(BaseModel):
     """Details about why the response is incomplete."""
 
-    reason: Optional[Literal["max_output_tokens", "max_messages", "content_filter", "steered"]] = None
+    reason: Optional[
+        Literal["max_output_tokens", "max_messages", "content_filter", "steered", "reasoning_deadline_exceeded"]
+    ] = None
     """The reason why the response is incomplete.
 
     `steered` means the response stopped at a safe output boundary after a WebSocket
@@ -401,7 +403,7 @@ class Response(BaseModel):
     """
 
     model: ResponsesModel
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the

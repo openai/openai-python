@@ -47,10 +47,13 @@ from .response_file_search_call_completed_event import ResponseFileSearchCallCom
 from .response_file_search_call_searching_event import ResponseFileSearchCallSearchingEvent
 from .response_image_gen_call_in_progress_event import ResponseImageGenCallInProgressEvent
 from .response_mcp_list_tools_in_progress_event import ResponseMcpListToolsInProgressEvent
+from .response_content_part_buffer_created_event import ResponseContentPartBufferCreatedEvent
+from .response_content_part_buffer_deleted_event import ResponseContentPartBufferDeletedEvent
 from .response_custom_tool_call_input_done_event import ResponseCustomToolCallInputDoneEvent
 from .response_reasoning_summary_part_done_event import ResponseReasoningSummaryPartDoneEvent
 from .response_reasoning_summary_text_done_event import ResponseReasoningSummaryTextDoneEvent
 from .response_web_search_call_in_progress_event import ResponseWebSearchCallInProgressEvent
+from .response_content_part_buffer_appended_event import ResponseContentPartBufferAppendedEvent
 from .response_custom_tool_call_input_delta_event import ResponseCustomToolCallInputDeltaEvent
 from .response_file_search_call_in_progress_event import ResponseFileSearchCallInProgressEvent
 from .response_function_call_arguments_done_event import ResponseFunctionCallArgumentsDoneEvent
@@ -129,6 +132,7 @@ __all__ = [
     "ResponseCustomToolCallInputWsDone",
     "ResponseWsError",
     "ResponseWsErrorError",
+    "ResponseWsErrorErrorDetails",
     "ResponseWsErrorErrorMisalignment",
     "ResponseWsErrorErrorMisalignmentSteer",
 ]
@@ -788,6 +792,16 @@ class ResponseCustomToolCallInputWsDone(ResponseCustomToolCallInputDoneEvent):
     """
 
 
+class ResponseWsErrorErrorDetails(BaseModel):
+    """Optional context for a content buffer error."""
+
+    buffer_id: Optional[str] = None
+    """The affected buffer, when known."""
+
+    expires_at: Optional[int] = None
+    """Unix expiration timestamp, present only if the buffer remains live."""
+
+
 class ResponseWsErrorErrorMisalignmentSteer(BaseModel):
     """An optional public continuation instruction."""
 
@@ -836,6 +850,9 @@ class ResponseWsErrorError(BaseModel):
     type: str
     """The error type that was emitted."""
 
+    details: Optional[ResponseWsErrorErrorDetails] = None
+    """Optional context for a content buffer error."""
+
     headers: Optional[Dict[str, str]] = None
     """The response headers that were emitted with the error, if any."""
 
@@ -860,8 +877,7 @@ class ResponseWsError(BaseModel):
     stream_id: Optional[str] = None
     """The WebSocket lane that emitted this event.
 
-    This field is present when the originating `response.create` event supplied a
-    `stream_id`.
+    This field is present when the originating client event supplied a `stream_id`.
     """
 
 
@@ -929,6 +945,9 @@ ResponsesServerEvent: TypeAlias = Annotated[
         ResponseSteerAcceptedEvent,
         ResponseSteerPendingEvent,
         ResponseSteerFailedEvent,
+        ResponseContentPartBufferCreatedEvent,
+        ResponseContentPartBufferAppendedEvent,
+        ResponseContentPartBufferDeletedEvent,
     ],
     PropertyInfo(discriminator="type"),
 ]

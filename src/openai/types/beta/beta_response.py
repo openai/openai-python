@@ -46,6 +46,8 @@ __all__ = [
     "PromptCacheDiagnosticsUnavailable",
     "PromptCacheOptions",
     "Reasoning",
+    "ReasoningExperimental",
+    "ReasoningExperimentalPersistent",
     "ToolUsage",
     "ToolUsageImageGen",
     "ToolUsageImageGenInputTokensDetails",
@@ -63,7 +65,9 @@ class AccessPrograms(BaseModel):
 class IncompleteDetails(BaseModel):
     """Details about why the response is incomplete."""
 
-    reason: Optional[Literal["max_output_tokens", "max_messages", "content_filter", "steered"]] = None
+    reason: Optional[
+        Literal["max_output_tokens", "max_messages", "content_filter", "steered", "reasoning_deadline_exceeded"]
+    ] = None
     """The reason why the response is incomplete.
 
     `steered` means the response stopped at a safe output boundary after a WebSocket
@@ -285,6 +289,30 @@ class PromptCacheOptions(BaseModel):
     """The response ID supplied as the prompt cache diagnostics comparison."""
 
 
+class ReasoningExperimentalPersistent(BaseModel):
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+    """
+
+    deadline: Literal["24h"]
+    """Allow up to 24 hours for the turn, including time spent waiting for tools.
+
+    The `reasoning_deadline` item records the exact UTC cutoff.
+    """
+
+
+class ReasoningExperimental(BaseModel):
+    """Experimental reasoning capabilities."""
+
+    persistent: Optional[ReasoningExperimentalPersistent] = None
+    """
+    To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock`
+    tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn
+    instructions keep the existing deadline. A new user turn after a final answer
+    starts another 24 hours.
+    """
+
+
 class Reasoning(BaseModel):
     """
     Configuration options for
@@ -311,6 +339,9 @@ class Reasoning(BaseModel):
     [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
     model-specific support.
     """
+
+    experimental: Optional[ReasoningExperimental] = None
+    """Experimental reasoning capabilities."""
 
     generate_summary: Optional[Literal["auto", "concise", "detailed"]] = None
     """**Deprecated:** use `summary` instead.
@@ -454,6 +485,7 @@ class BetaResponse(BaseModel):
         Literal[
             "gpt-6-astra",
             "gpt-6.2-astra",
+            "gpt-6.3-astra",
             "gpt-6.1-sol",
             "gpt-6.2-sol",
             "gpt-6.1-terra",
@@ -571,10 +603,13 @@ class BetaResponse(BaseModel):
             "gpt-6.1-sol-healthcare",
             "gpt-6.2-astra-healthcare",
             "gpt-6.2-sol-healthcare",
+            "gpt-6.3-astra-healthcare",
+            "gpt-6.1-terra-healthcare",
+            "gpt-6-luna-healthcare",
         ],
         str,
     ]
-    """Model ID used to generate the response, like `gpt-6.2-astra`.
+    """Model ID used to generate the response, like `gpt-6.3-astra`.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the

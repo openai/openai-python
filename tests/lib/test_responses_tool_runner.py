@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import base64
 import asyncio
 import traceback
 from copy import deepcopy
@@ -3998,6 +3999,180 @@ async def test_async_ledger_rejects_sync_lane_before_its_storage_callback() -> N
                 client, PARAMS, ledger=cast(AsyncResponsesToolLedger, ResponsesToolLedger("fixture", writes.append))
             )
     assert writes == requests == []
+
+
+def _pcm_source(byte_count: int) -> dict[str, object]:
+    return {
+        "audio_url": "data:audio/pcm;base64," + base64.b64encode(bytes(byte_count)).decode("ascii"),
+        "format": {"type": "audio/pcm", "sample_rate": 8000},
+    }
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"file_id": "file-audio", "prompt_cache_breakpoint": None},
+        {"file_id": "file-audio", "prompt_cache_breakpoint": {"mode": "explicit"}},
+        {"file_id": "file-audio", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "12h"}},
+        {"audio_url": "data:audio/wav;base64,AAAA", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "30m"}},
+        {"file_id": "file-wav", "format": {"type": "audio/wav"}},
+        {"audio_url": "data:audio/wav;base64,AAAA"},
+        {"audio_url": "data:audio/x-wav;base64,AAAA", "format": {"type": "audio/wav"}},
+        pytest.param(_pcm_source(200), id="pcm-minimum"),
+    ],
+)
+async def test_ledger_preserves_user_audio_on_resume(lane: str, source: dict[str, object]) -> None:
+    message = {"role": "user", "content": [{"type": "input_audio", **source}]}
+    await _assert_user_media_preserved_on_resume(lane, message)
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"type": "input_image", "file_id": "file-i"},
+        {"type": "input_image", "file_id": "file-i", "detail": None, "prompt_cache_breakpoint": None},
+        {"type": "input_text", "text": "Describe the clip", "prompt_cache_breakpoint": None},
+        {
+            "type": "input_file",
+            "file_id": "file-doc",
+            "filename": None,
+            "file_data": None,
+            "file_url": None,
+            "prompt_cache_breakpoint": None,
+        },
+    ],
+)
+async def test_ledger_preserves_mixed_user_media_on_resume(lane: str, part: dict[str, object]) -> None:
+    message = {"role": "user", "content": [{"type": "input_audio", "file_id": "file-a"}, part]}
+    await _assert_user_media_preserved_on_resume(lane, message)
+
+
+async def _assert_user_media_preserved_on_resume(lane: str, message: dict[str, Any]) -> None:
+    requests: list[dict[str, Any]] = []
+    records: list[ResponsesToolCheckpoint] = []
+    effects: list[str] = []
+    await run(
+        lane,
+        Desktop(),
+        [resp([fn("record", "one", text="once")], "r"), FINAL],
+        requests,
+        save=records.append,
+        effects=effects,
+        params=cast(ResponseCreateParamsNonStreaming, {**PARAMS, "input": [message]}),
+        max_steps=2,
+    )
+    boundary = next(value for value in records if value["phase"] == "boundary" and value["returned_call_ids"])
+    resumed: list[dict[str, Any]] = []
+    await run(
+        lane,
+        Desktop(),
+        [FINAL],
+        resumed,
+        save=records.append,
+        effects=effects,
+        resume=boundary,
+        max_steps=None,
+        params=cast(ResponseCreateParamsNonStreaming, {**PARAMS, "input": [message]}),
+    )
+    assert effects == ["once"]
+    assert resumed[0]["input"][-1] == message
+    assert requests[0]["input"][0] == requests[1]["input"][0] == resumed[0]["input"][0] == message
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize(
+    "role, source",
+    [
+        ("developer", {"file_id": "file-audio"}),
+        ("system", {"file_id": "file-audio"}),
+        ("assistant", {"file_id": "file-audio"}),
+        ("user", {}),
+        ("user", {"file_id": "   "}),
+        ("user", {"file_id": "file-audio", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "24h"}}),
+        (
+            "user",
+            {"audio_url": "data:audio/wav;base64,AAAA", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": None}},
+        ),
+        ("user", {"file_id": "file-audio", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": []}}),
+        ("user", {"audio_url": 42}),
+        ("user", {"audio_url": "https://example.invalid/clip.wav"}),
+        ("user", {"audio_url": "data:audio/pcm;base64,AAAAAA=="}),
+        pytest.param("user", _pcm_source(198), id="pcm-too-short"),
+        pytest.param("user", _pcm_source(201), id="pcm-partial-sample"),
+        pytest.param("user", lambda: _pcm_source(2 * (8000 * 1200 + 1)), id="pcm-one-sample-too-long"),
+        ("user", {"audio_url": "data:audio/pcm;base64,AAAAAA==", "format": {"type": "audio/wav"}}),
+        ("user", {"audio_url": "data:audio/pcm;base64,AAAAAA==", "format": {"type": "audio/pcm"}}),
+        ("user", {"audio_url": "data:audio/wav;base64,AAAA", "format": {"type": "audio/mpeg"}}),
+        ("user", {"audio_url": "data:audio/wav;base64,not-base64"}),
+        pytest.param(
+            "user",
+            lambda: {"audio_url": "data:audio/wav;base64,".ljust(50 * 1024 * 1024 + 1, "A")},
+            id="oversized-data-url",
+        ),
+        ("user", {"file_id": "file-audio", "format": {"type": "audio/wav", "sample_rate": 24000}}),
+        ("user", {"file_id": "file-audio", "format": {"type": "audio/pcm", "sample_rate": 24000, "channels": 2}}),
+        ("user", {**_pcm_source(200), "format": {"type": "audio/pcm", "sample_rate": 8000, "channels": 2}}),
+        ("user", {"file_id": "file-audio", "format": {"type": "audio/wav", "channels": 1}}),
+        ("user", {"audio_url": "data:audio/wav;base64,AAAA", "format": {"type": "audio/wav", "channels": 1}}),
+        ("user", {"file_id": "file-audio", "format": {"type": "audio/pcm", "sample_rate": 48001}}),
+        ("user", {"file_id": "file-audio", "audio_url": "data:audio/wav;base64,AAAA"}),
+        ("user", {"file_id": None, "audio_url": "data:audio/wav;base64,AAAA"}),
+        ("user", {"file_id": "file-audio", "format": {"type": "audio/pcm", "sample_rate": "24000"}}),
+    ],
+)
+@pytest.mark.parametrize("restoring", [False, True], ids=["input", "restore"])
+async def test_ledger_rejects_invalid_audio_before_saving(
+    lane: str, role: str, source: dict[str, object] | Callable[[], dict[str, object]], restoring: bool
+) -> None:
+    fields = source if isinstance(source, dict) else source()
+    message = {"role": role, "content": [{"type": "input_audio", **fields}]}
+    await _assert_message_history_rejected(lane, message, restoring)
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("restoring", [False, True], ids=["input", "restore"])
+async def test_ledger_rejects_invalid_audio_ttl_with_message_id(lane: str, restoring: bool) -> None:
+    # The ID alone can match an item reference. The original content must still be checked.
+    audio = {"type": "input_audio", "file_id": "file-a", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "24h"}}
+    await _assert_message_history_rejected(lane, {"id": "msg_1", "role": "user", "content": [audio]}, restoring)
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("restoring", [False, True], ids=["input", "restore"])
+@pytest.mark.parametrize("role", ["assistant", "developer", "system"])
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"type": "input_image", "file_id": "file-i"},
+        {"type": "input_image", "file_id": "file-i", "detail": None},
+        {"type": "input_text", "text": "Describe the clip", "prompt_cache_breakpoint": None},
+        {"type": "input_file", "file_id": "file-doc", "filename": None},
+    ],
+)
+async def test_ledger_rejects_user_only_part_fields(
+    lane: str, restoring: bool, role: str, part: dict[str, object]
+) -> None:
+    await _assert_message_history_rejected(lane, {"id": "msg_1", "role": role, "content": [part]}, restoring)
+
+
+async def _assert_message_history_rejected(lane: str, message: dict[str, Any], restoring: bool) -> None:
+    requests: list[dict[str, Any]] = []
+    records: list[ResponsesToolCheckpoint] = []
+    params = PARAMS
+    resume = None
+    if restoring:
+        await run(lane, None, [FINAL], [], save=records.append, max_steps=3)
+        boundary = next(value for value in records if value["phase"] == "boundary")
+        resume = cast(ResponsesToolCheckpoint, {**boundary, "history": [message]})
+        records.clear()
+    else:
+        params = cast(ResponseCreateParamsNonStreaming, {**PARAMS, "input": [message]})
+    with pytest.raises(ValueError):
+        await run(lane, None, [FINAL], requests, save=records.append, params=params, resume=resume, max_steps=3)
+    assert records == []
+    assert requests == []
 
 
 @pytest.mark.parametrize("lane", ["sync", "async"])
