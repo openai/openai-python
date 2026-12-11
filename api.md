@@ -1998,6 +1998,19 @@ Methods:
 - <code title="get /organization/projects/{project_id}/health/alert_rules">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">list</a>(project_id, \*\*<a href="src/openai/types/admin/organization/projects/health/alert_rule_list_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">SyncTokenPage[HealthAlertRule]</a></code>
 - <code title="delete /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}">client.admin.organization.projects.health.alert_rules.<a href="./src/openai/resources/admin/organization/projects/health/alert_rules.py">delete</a>(alert_rule_id, \*, project_id, \*\*<a href="src/openai/types/admin/organization/projects/health/alert_rule_delete_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/deleted_health_alert_rule.py">DeletedHealthAlertRule</a></code>
 
+#### TextWatermarking
+
+Types:
+
+```python
+from openai.types.admin.organization.projects import ProjectTextWatermarking
+```
+
+Methods:
+
+- <code title="get /organization/projects/{project_id}/text_watermarking">client.admin.organization.projects.text_watermarking.<a href="./src/openai/resources/admin/organization/projects/text_watermarking.py">retrieve</a>(project_id) -> <a href="./src/openai/types/admin/organization/projects/project_text_watermarking.py">ProjectTextWatermarking</a></code>
+- <code title="post /organization/projects/{project_id}/text_watermarking">client.admin.organization.projects.text_watermarking.<a href="./src/openai/resources/admin/organization/projects/text_watermarking.py">update</a>(project_id, \*\*<a href="src/openai/types/admin/organization/projects/text_watermarking_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/projects/project_text_watermarking.py">ProjectTextWatermarking</a></code>
+
 ### Health
 
 #### Alerts
@@ -2027,6 +2040,19 @@ Methods:
 - <code title="post /organization/health/alert_rules/{alert_rule_id}">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">update</a>(alert_rule_id, \*\*<a href="src/openai/types/admin/organization/health/alert_rule_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">HealthAlertRule</a></code>
 - <code title="get /organization/health/alert_rules">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">list</a>(\*\*<a href="src/openai/types/admin/organization/health/alert_rule_list_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/health_alert_rule.py">SyncTokenPage[HealthAlertRule]</a></code>
 - <code title="delete /organization/health/alert_rules/{alert_rule_id}">client.admin.organization.health.alert_rules.<a href="./src/openai/resources/admin/organization/health/alert_rules.py">delete</a>(alert_rule_id, \*\*<a href="src/openai/types/admin/organization/health/alert_rule_delete_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/health/deleted_health_alert_rule.py">DeletedHealthAlertRule</a></code>
+
+### TextWatermarking
+
+Types:
+
+```python
+from openai.types.admin.organization import OrganizationTextWatermarking
+```
+
+Methods:
+
+- <code title="get /organization/text_watermarking">client.admin.organization.text_watermarking.<a href="./src/openai/resources/admin/organization/text_watermarking.py">retrieve</a>() -> <a href="./src/openai/types/admin/organization/organization_text_watermarking.py">OrganizationTextWatermarking</a></code>
+- <code title="post /organization/text_watermarking">client.admin.organization.text_watermarking.<a href="./src/openai/resources/admin/organization/text_watermarking.py">update</a>(\*\*<a href="src/openai/types/admin/organization/text_watermarking_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_text_watermarking.py">OrganizationTextWatermarking</a></code>
 
 # [Responses](src/openai/resources/responses/api.md)
 

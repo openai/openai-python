@@ -107,6 +107,14 @@ if _t.TYPE_CHECKING:
         ModelPermissionsWithStreamingResponse as ModelPermissionsWithStreamingResponse,
         AsyncModelPermissionsWithStreamingResponse as AsyncModelPermissionsWithStreamingResponse,
     )
+    from .text_watermarking import (
+        TextWatermarking as TextWatermarking,
+        AsyncTextWatermarking as AsyncTextWatermarking,
+        TextWatermarkingWithRawResponse as TextWatermarkingWithRawResponse,
+        AsyncTextWatermarkingWithRawResponse as AsyncTextWatermarkingWithRawResponse,
+        TextWatermarkingWithStreamingResponse as TextWatermarkingWithStreamingResponse,
+        AsyncTextWatermarkingWithStreamingResponse as AsyncTextWatermarkingWithStreamingResponse,
+    )
     from .service_tier_settings import (
         ServiceTierSettings as ServiceTierSettings,
         AsyncServiceTierSettings as AsyncServiceTierSettings,
@@ -231,6 +239,15 @@ else:
         "AsyncHealthWithRawResponse": (".health", "AsyncHealthWithRawResponse"),
         "HealthWithStreamingResponse": (".health", "HealthWithStreamingResponse"),
         "AsyncHealthWithStreamingResponse": (".health", "AsyncHealthWithStreamingResponse"),
+        "TextWatermarking": (".text_watermarking", "TextWatermarking"),
+        "AsyncTextWatermarking": (".text_watermarking", "AsyncTextWatermarking"),
+        "TextWatermarkingWithRawResponse": (".text_watermarking", "TextWatermarkingWithRawResponse"),
+        "AsyncTextWatermarkingWithRawResponse": (".text_watermarking", "AsyncTextWatermarkingWithRawResponse"),
+        "TextWatermarkingWithStreamingResponse": (".text_watermarking", "TextWatermarkingWithStreamingResponse"),
+        "AsyncTextWatermarkingWithStreamingResponse": (
+            ".text_watermarking",
+            "AsyncTextWatermarkingWithStreamingResponse",
+        ),
         "Projects": (".projects", "Projects"),
         "AsyncProjects": (".projects", "AsyncProjects"),
         "ProjectsWithRawResponse": (".projects", "ProjectsWithRawResponse"),
@@ -253,6 +270,7 @@ else:
         "service_tier_settings",
         "spend_alerts",
         "spend_limit",
+        "text_watermarking",
         "users",
     }
 
@@ -358,6 +376,12 @@ __all__ = [
     "AsyncHealthWithRawResponse",
     "HealthWithStreamingResponse",
     "AsyncHealthWithStreamingResponse",
+    "TextWatermarking",
+    "AsyncTextWatermarking",
+    "TextWatermarkingWithRawResponse",
+    "AsyncTextWatermarkingWithRawResponse",
+    "TextWatermarkingWithStreamingResponse",
+    "AsyncTextWatermarkingWithStreamingResponse",
     "Projects",
     "AsyncProjects",
     "ProjectsWithRawResponse",

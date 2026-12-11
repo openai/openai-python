@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "359777878b88a838a484de3e737ea0c3d7aedb57d68214c06a66eb78bcab22ef"
+      "sha256": "247907fbe81031c2636cdf05def5869061bd0141b259be82435b2fda66a32947"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -39,7 +39,7 @@
     },
     "src/openai/resources/admin/organization/__init__.py": {
       "mode": "100644",
-      "sha256": "6e0741ba065e7a38feedd6bfdc3bea17726bfb7f3bd0a4202fc6019663ce1979"
+      "sha256": "a7525a0f123343e99a2fa2b34e3e2cf9f187f5df7edf7cbd6bb54c04333a567e"
     },
     "src/openai/resources/admin/organization/admin_api_keys.py": {
       "mode": "100644",
@@ -103,11 +103,11 @@
     },
     "src/openai/resources/admin/organization/organization.py": {
       "mode": "100644",
-      "sha256": "491d01b3372319050195a45282d1ff08465a16e2b9a49a8dcc42b2e9820964c7"
+      "sha256": "0b757a1ff11fdc8d97a4d1842b7376cdfa385c2509b408cbb3b99367bee44439"
     },
     "src/openai/resources/admin/organization/projects/__init__.py": {
       "mode": "100644",
-      "sha256": "17fb21b233df4d1f5dd803d2e6c392c5bac87216b98fbdbb0eae1192abd57087"
+      "sha256": "abbcf469840e78243480ed1500bed60a0172ba72555b1a8d5ebe3ce079f667ff"
     },
     "src/openai/resources/admin/organization/projects/api_keys.py": {
       "mode": "100644",
@@ -159,7 +159,7 @@
     },
     "src/openai/resources/admin/organization/projects/projects.py": {
       "mode": "100644",
-      "sha256": "71aabd9e30fc4c5a0924ea1f8674b111eef38c17c580645e98061ec221d9cf21"
+      "sha256": "0f9210f9006fe1c29d2fbd909054f85eb2649e8f27f0355331af61307aed2ab5"
     },
     "src/openai/resources/admin/organization/projects/rate_limits.py": {
       "mode": "100644",
@@ -193,6 +193,10 @@
       "mode": "100644",
       "sha256": "66af3cc77825369c133c323509d1e11a677f0ccf3524c288505307a4740de4c8"
     },
+    "src/openai/resources/admin/organization/projects/text_watermarking.py": {
+      "mode": "100644",
+      "sha256": "f22c484b4b894aa0fdbb8a538103f3136b846e483fcd757fe012eb501dbc2931"
+    },
     "src/openai/resources/admin/organization/projects/users/__init__.py": {
       "mode": "100644",
       "sha256": "a969ee400b19c3d86c72abde38cf05767c1bfede56e60abbedcffa5836386a1d"
@@ -216,6 +220,10 @@
     "src/openai/resources/admin/organization/spend_limit.py": {
       "mode": "100644",
       "sha256": "b0a8d5bac2bc55877f76acd27ebf571c5ca90c36ed2578fc6852518cbcd75a70"
+    },
+    "src/openai/resources/admin/organization/text_watermarking.py": {
+      "mode": "100644",
+      "sha256": "9276b44757dafb6243aa1d93a888aeb1402b3cbbff85eeca7e7a26e1b88b277c"
     },
     "src/openai/resources/admin/organization/usage.py": {
       "mode": "100644",
@@ -803,7 +811,7 @@
     },
     "src/openai/types/admin/organization/__init__.py": {
       "mode": "100644",
-      "sha256": "529630dd8b0ebcfb941162f7a9dc94298f842d7d41d554427c0f0913f8fa5fc4"
+      "sha256": "ae9e826bd5b89f8aa1d29253b32a204b28ec6542062097b52bb00af8588c1e47"
     },
     "src/openai/types/admin/organization/admin_api_key.py": {
       "mode": "100644",
@@ -1081,6 +1089,10 @@
       "mode": "100644",
       "sha256": "892c924dcce8cbbc2e0101e59f39f0431425d44275a2005ffb197631f6ec1091"
     },
+    "src/openai/types/admin/organization/organization_text_watermarking.py": {
+      "mode": "100644",
+      "sha256": "39152ebf4111520ca5010360cb30a461ffde9ce39b43ea496c80a4e85fd44fad"
+    },
     "src/openai/types/admin/organization/organization_user.py": {
       "mode": "100644",
       "sha256": "7f58b01a913417731ca6ada9f9a388d6d5d9dc34c3b2e395133c718bc9536530"
@@ -1111,7 +1123,7 @@
     },
     "src/openai/types/admin/organization/projects/__init__.py": {
       "mode": "100644",
-      "sha256": "4c5ddc36c3e8087b8a4879cd6c2c62a13f51ffdf084b2f0be034377529791f44"
+      "sha256": "11caef14357555d946433e1e14e6f9ac6929ff79f91d6e7a383f59b079df5c27"
     },
     "src/openai/types/admin/organization/projects/api_key_delete_response.py": {
       "mode": "100644",
@@ -1285,6 +1297,10 @@
       "mode": "100644",
       "sha256": "39adad006946857be11512c474105326dccb2db545a837f3c276d3af6f352957"
     },
+    "src/openai/types/admin/organization/projects/project_text_watermarking.py": {
+      "mode": "100644",
+      "sha256": "eb87e6efb3b880804227402e3c2b83b4dc4e3a2954c13f543c7ce64b141bb913"
+    },
     "src/openai/types/admin/organization/projects/project_user.py": {
       "mode": "100644",
       "sha256": "5be63b8ff6803d9b7e56ebb7278181091280959285b14fb43f54e3f583dc3fea"
@@ -1365,6 +1381,10 @@
       "mode": "100644",
       "sha256": "9b516955991fdf438c5ed1a8876a1df07a699a2b8193563a09793854afdbe8dc"
     },
+    "src/openai/types/admin/organization/projects/text_watermarking_update_params.py": {
+      "mode": "100644",
+      "sha256": "e97931b28e9bb322b7762d0459f923960d9285ffcf1e5839182deaf29236ea3a"
+    },
     "src/openai/types/admin/organization/projects/user_create_params.py": {
       "mode": "100644",
       "sha256": "82a4af3999df7eca593762e207e03086168846b13834c305a45d84ae162a3f1e"
@@ -1444,6 +1464,10 @@
     "src/openai/types/admin/organization/spend_limit_update_params.py": {
       "mode": "100644",
       "sha256": "8f7f565329aa3c17e4fe3ace1b6fc01c84eb728e4d739cd2d0305534500e8fdb"
+    },
+    "src/openai/types/admin/organization/text_watermarking_update_params.py": {
+      "mode": "100644",
+      "sha256": "a275cef7395d8a046760117b1f773596c9c6eee1fc63f02a8d50077da3b5f27d"
     },
     "src/openai/types/admin/organization/usage_audio_speeches_params.py": {
       "mode": "100644",
@@ -7837,6 +7861,10 @@
       "mode": "100644",
       "sha256": "fcc657f2407c0d963225540e01319639291d19ed6bd42fed4de8dadf68e92a81"
     },
+    "tests/api_resources/admin/organization/projects/test_text_watermarking.py": {
+      "mode": "100644",
+      "sha256": "62965c7b57201d59fb5b5a3a60e28a7612442c51026ce3c575b0b6f2ac70eac4"
+    },
     "tests/api_resources/admin/organization/projects/test_users.py": {
       "mode": "100644",
       "sha256": "19c995cdd0ec63a0e13fd457a1db3cafed577d0f046c96ef7902ab4d9e7036ef"
@@ -7896,6 +7924,10 @@
     "tests/api_resources/admin/organization/test_spend_limit.py": {
       "mode": "100644",
       "sha256": "68600f646cb6985dd79efde9f53e31f5f05baa19861bf41acd20f0f836148366"
+    },
+    "tests/api_resources/admin/organization/test_text_watermarking.py": {
+      "mode": "100644",
+      "sha256": "e38f591eabbfb5381eef4d50e22bde824fa7a2b6f16b500559703fe844982e02"
     },
     "tests/api_resources/admin/organization/test_usage.py": {
       "mode": "100644",

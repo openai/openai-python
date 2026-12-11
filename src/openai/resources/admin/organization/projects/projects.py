@@ -102,6 +102,14 @@ from .model_permissions import (
     ModelPermissionsWithStreamingResponse,
     AsyncModelPermissionsWithStreamingResponse,
 )
+from .text_watermarking import (
+    TextWatermarking,
+    AsyncTextWatermarking,
+    TextWatermarkingWithRawResponse,
+    AsyncTextWatermarkingWithRawResponse,
+    TextWatermarkingWithStreamingResponse,
+    AsyncTextWatermarkingWithStreamingResponse,
+)
 from .service_tier_settings import (
     ServiceTierSettings,
     AsyncServiceTierSettings,
@@ -194,6 +202,10 @@ class Projects(SyncAPIResource):
     @cached_property
     def health(self) -> Health:
         return Health(self._client)
+
+    @cached_property
+    def text_watermarking(self) -> TextWatermarking:
+        return TextWatermarking(self._client)
 
     @cached_property
     def with_raw_response(self) -> ProjectsWithRawResponse:
@@ -525,6 +537,10 @@ class AsyncProjects(AsyncAPIResource):
     @cached_property
     def health(self) -> AsyncHealth:
         return AsyncHealth(self._client)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarking:
+        return AsyncTextWatermarking(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncProjectsWithRawResponse:
@@ -876,6 +892,10 @@ class ProjectsWithRawResponse:
     def health(self) -> HealthWithRawResponse:
         return HealthWithRawResponse(self._projects.health)
 
+    @cached_property
+    def text_watermarking(self) -> TextWatermarkingWithRawResponse:
+        return TextWatermarkingWithRawResponse(self._projects.text_watermarking)
+
 
 class AsyncProjectsWithRawResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -952,6 +972,10 @@ class AsyncProjectsWithRawResponse:
     @cached_property
     def health(self) -> AsyncHealthWithRawResponse:
         return AsyncHealthWithRawResponse(self._projects.health)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
+        return AsyncTextWatermarkingWithRawResponse(self._projects.text_watermarking)
 
 
 class ProjectsWithStreamingResponse:
@@ -1030,6 +1054,10 @@ class ProjectsWithStreamingResponse:
     def health(self) -> HealthWithStreamingResponse:
         return HealthWithStreamingResponse(self._projects.health)
 
+    @cached_property
+    def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
+        return TextWatermarkingWithStreamingResponse(self._projects.text_watermarking)
+
 
 class AsyncProjectsWithStreamingResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -1106,3 +1134,7 @@ class AsyncProjectsWithStreamingResponse:
     @cached_property
     def health(self) -> AsyncHealthWithStreamingResponse:
         return AsyncHealthWithStreamingResponse(self._projects.health)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
+        return AsyncTextWatermarkingWithStreamingResponse(self._projects.text_watermarking)

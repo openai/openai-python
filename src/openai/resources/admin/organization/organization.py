@@ -124,6 +124,14 @@ from .projects.projects import (
     ProjectsWithStreamingResponse,
     AsyncProjectsWithStreamingResponse,
 )
+from .text_watermarking import (
+    TextWatermarking,
+    AsyncTextWatermarking,
+    TextWatermarkingWithRawResponse,
+    AsyncTextWatermarkingWithRawResponse,
+    TextWatermarkingWithStreamingResponse,
+    AsyncTextWatermarkingWithStreamingResponse,
+)
 from .workload_identity_providers.workload_identity_providers import (
     WorkloadIdentityProviders,
     AsyncWorkloadIdentityProviders,
@@ -201,6 +209,10 @@ class Organization(SyncAPIResource):
     @cached_property
     def health(self) -> Health:
         return Health(self._client)
+
+    @cached_property
+    def text_watermarking(self) -> TextWatermarking:
+        return TextWatermarking(self._client)
 
     @cached_property
     def with_raw_response(self) -> OrganizationWithRawResponse:
@@ -287,6 +299,10 @@ class AsyncOrganization(AsyncAPIResource):
     @cached_property
     def health(self) -> AsyncHealth:
         return AsyncHealth(self._client)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarking:
+        return AsyncTextWatermarking(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncOrganizationWithRawResponse:
@@ -377,6 +393,10 @@ class OrganizationWithRawResponse:
     def health(self) -> HealthWithRawResponse:
         return HealthWithRawResponse(self._organization.health)
 
+    @cached_property
+    def text_watermarking(self) -> TextWatermarkingWithRawResponse:
+        return TextWatermarkingWithRawResponse(self._organization.text_watermarking)
+
 
 class AsyncOrganizationWithRawResponse:
     def __init__(self, organization: AsyncOrganization) -> None:
@@ -446,6 +466,10 @@ class AsyncOrganizationWithRawResponse:
     @cached_property
     def health(self) -> AsyncHealthWithRawResponse:
         return AsyncHealthWithRawResponse(self._organization.health)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
+        return AsyncTextWatermarkingWithRawResponse(self._organization.text_watermarking)
 
 
 class OrganizationWithStreamingResponse:
@@ -517,6 +541,10 @@ class OrganizationWithStreamingResponse:
     def health(self) -> HealthWithStreamingResponse:
         return HealthWithStreamingResponse(self._organization.health)
 
+    @cached_property
+    def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
+        return TextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
+
 
 class AsyncOrganizationWithStreamingResponse:
     def __init__(self, organization: AsyncOrganization) -> None:
@@ -586,3 +614,7 @@ class AsyncOrganizationWithStreamingResponse:
     @cached_property
     def health(self) -> AsyncHealthWithStreamingResponse:
         return AsyncHealthWithStreamingResponse(self._organization.health)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
+        return AsyncTextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
