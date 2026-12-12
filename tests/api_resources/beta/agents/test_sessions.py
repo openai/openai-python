@@ -60,6 +60,10 @@ class TestSessions:
                 ],
             },
             agent_id="agent_id",
+            expires_after={
+                "anchor": "last_active_at",
+                "minutes": 1,
+            },
             input="x",
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
@@ -139,6 +143,10 @@ class TestSessions:
                 ],
             },
             agent_id="agent_id",
+            expires_after={
+                "anchor": "last_active_at",
+                "minutes": 1,
+            },
             input="x",
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
@@ -240,6 +248,10 @@ class TestSessions:
                         "defer_loading": True,
                     }
                 ],
+            },
+            expires_after={
+                "anchor": "last_active_at",
+                "minutes": 1,
             },
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
@@ -402,6 +414,10 @@ class TestAsyncSessions:
                 ],
             },
             agent_id="agent_id",
+            expires_after={
+                "anchor": "last_active_at",
+                "minutes": 1,
+            },
             input="x",
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
@@ -481,6 +497,10 @@ class TestAsyncSessions:
                 ],
             },
             agent_id="agent_id",
+            expires_after={
+                "anchor": "last_active_at",
+                "minutes": 1,
+            },
             input="x",
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
@@ -582,6 +602,10 @@ class TestAsyncSessions:
                         "defer_loading": True,
                     }
                 ],
+            },
+            expires_after={
+                "anchor": "last_active_at",
+                "minutes": 1,
             },
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},

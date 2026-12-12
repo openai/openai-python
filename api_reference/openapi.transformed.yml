@@ -95494,6 +95494,11 @@ components:
           type: integer
           format: int64
           description: The Unix timestamp, in seconds, when the session was last active.
+        expires_after:
+          anyOf:
+          - $ref: '#/components/schemas/SessionExpirationResource'
+          - type: 'null'
+          description: Inactivity timeout, or null if the session does not expire.
         status:
           $ref: '#/components/schemas/SessionStatusResource'
           description: The current status of the session.
@@ -95641,6 +95646,11 @@ components:
         environment:
           $ref: '#/components/schemas/EnvironmentParam'
           description: An inline execution environment or a reference to an environment template.
+        expires_after:
+          anyOf:
+          - $ref: '#/components/schemas/SessionExpirationParam'
+          - type: 'null'
+          description: Inactivity timeout. Send null to disable expiration. If session expiration is unavailable, omit this field. Even null is rejected.
         review:
           $ref: '#/components/schemas/SessionReviewParam'
           description: Action review mode. Omit to use none.
@@ -96490,6 +96500,67 @@ components:
       - item
       additionalProperties: false
       description: Emitted when an item is added to a turn.
+    SessionExpirationParam:
+      type: object
+      properties:
+        anchor:
+          type: string
+          const: last_active_at
+          default: last_active_at
+          description: Session timestamp from which to measure inactivity.
+        minutes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 43200
+          description: Minutes of inactivity before the session expires.
+      required:
+      - anchor
+      - minutes
+      additionalProperties: false
+    SessionExpirationResource:
+      type: object
+      properties:
+        anchor:
+          type: string
+          const: last_active_at
+          default: last_active_at
+          description: Session timestamp from which to measure inactivity.
+        minutes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 43200
+          description: Minutes of inactivity before the session expires.
+      required:
+      - anchor
+      - minutes
+      additionalProperties: false
+    SessionEventAgentSessionExpired:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.expired
+          default: agent.session.expired
+          description: The type of the object. Always `agent.session.expired`.
+        event_id:
+          type: string
+          minLength: 0
+          description: The unique ID of the event.
+        session:
+          $ref: '#/components/schemas/SessionResource'
+          description: The final session snapshot.
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session
+      additionalProperties: false
+      description: Emitted before the stream closes when the session expires.
     SessionEventAgentSessionIdle:
       type: object
       properties:
@@ -97255,6 +97326,7 @@ components:
           agent.session.turn.failed: '#/components/schemas/SessionEventAgentSessionTurnFailed'
           agent.session.turn.cancelled: '#/components/schemas/SessionEventAgentSessionTurnCancelled'
           agent.session.turn.item.added: '#/components/schemas/SessionEventAgentSessionTurnItemAdded'
+          agent.session.expired: '#/components/schemas/SessionEventAgentSessionExpired'
           agent.session.idle: '#/components/schemas/SessionEventAgentSessionIdle'
           agent.session.budget_reached: '#/components/schemas/SessionEventAgentSessionBudgetReached'
           agent.session.in_progress: '#/components/schemas/SessionEventAgentSessionInProgress'
@@ -97287,6 +97359,7 @@ components:
       - agent.session.turn.failed
       - agent.session.turn.cancelled
       - agent.session.turn.item.added
+      - agent.session.expired
       - agent.session.idle
       - agent.session.budget_reached
       - agent.session.in_progress
@@ -97322,6 +97395,7 @@ components:
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnFailed'
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnCancelled'
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnItemAdded'
+      - $ref: '#/components/schemas/SessionEventAgentSessionExpired'
       - $ref: '#/components/schemas/SessionEventAgentSessionIdle'
       - $ref: '#/components/schemas/SessionEventAgentSessionBudgetReached'
       - $ref: '#/components/schemas/SessionEventAgentSessionInProgress'
@@ -97394,6 +97468,11 @@ components:
     UpdateAgentSessionParams:
       type: object
       properties:
+        expires_after:
+          anyOf:
+          - $ref: '#/components/schemas/SessionExpirationParam'
+          - type: 'null'
+          description: Inactivity timeout. Send null to disable expiration. If session expiration is unavailable, omit this field. Even null is rejected.
         access_programs:
           anyOf:
           - $ref: '#/components/schemas/AccessProgramsUpdateParam'
