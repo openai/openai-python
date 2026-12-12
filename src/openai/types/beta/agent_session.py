@@ -13,6 +13,7 @@ from .environment import Environment
 from .token_usage import TokenUsage
 from .agent_reasoning import AgentReasoning
 from .multi_agent_config import MultiAgentConfig
+from .agent_session_expiration import AgentSessionExpiration
 
 __all__ = [
     "AgentSession",
@@ -339,6 +340,9 @@ class AgentSession(BaseModel):
 
     vault_ids: List[str]
     """The IDs of vaults made available to the session."""
+
+    expires_after: Optional[AgentSessionExpiration] = None
+    """Inactivity timeout, or null if the session does not expire."""
 
     prompt_cache_options: Optional[PromptCacheOptions] = None
     """Default prompt cache lifetime for turns in this session, when configured."""

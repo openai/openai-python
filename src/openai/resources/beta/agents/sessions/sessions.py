@@ -54,6 +54,7 @@ from .turns.turns import (
 from ....._resource import SyncAPIResource, AsyncAPIResource
 from ....._response import to_streamed_response_wrapper, async_to_streamed_response_wrapper
 from .....pagination import SyncCursorPage, AsyncCursorPage
+from .....types.beta import AgentSessionExpirationParam
 from ....._base_client import AsyncPaginator, make_request_options
 from .....lib.beta.agents import AgentSessionEventStream, AsyncAgentSessionEventStream
 from .subagents.subagents import (
@@ -163,6 +164,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -188,6 +190,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -212,6 +215,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -235,6 +239,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -257,6 +262,7 @@ class Sessions(SyncAPIResource):
                 "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
+                "expires_after": expires_after,
                 "input": input,
                 "metadata": metadata,
                 "prompt_cache_options": prompt_cache_options,
@@ -339,6 +345,7 @@ class Sessions(SyncAPIResource):
         *,
         access_programs: Optional[session_update_params.AccessPrograms] | Omit = omit,
         agent: session_update_params.Agent | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_update_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -361,6 +368,9 @@ class Sessions(SyncAPIResource):
           access_programs: Cyber program for subsequent turns. Send null to restore the model default.
 
           agent: Agent settings to update on this session. Omitted fields stay unchanged.
+
+          expires_after: Inactivity timeout. Send null to disable expiration. If session expiration is
+              unavailable, omit this field. Even null is rejected.
 
           metadata: Replaces all metadata. Omit to leave unchanged, or pass null or {} to clear it.
               Up to 16 string key-value pairs, with keys up to 64 and values up to 512
@@ -399,6 +409,7 @@ class Sessions(SyncAPIResource):
                 {
                     "access_programs": access_programs,
                     "agent": agent,
+                    "expires_after": expires_after,
                     "metadata": metadata,
                     "prompt_cache_options": prompt_cache_options,
                     "review": review,
@@ -617,6 +628,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -642,6 +654,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -666,6 +679,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -689,6 +703,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
@@ -711,6 +726,7 @@ class AsyncSessions(AsyncAPIResource):
                 "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
+                "expires_after": expires_after,
                 "input": input,
                 "metadata": metadata,
                 "prompt_cache_options": prompt_cache_options,
@@ -793,6 +809,7 @@ class AsyncSessions(AsyncAPIResource):
         *,
         access_programs: Optional[session_update_params.AccessPrograms] | Omit = omit,
         agent: session_update_params.Agent | Omit = omit,
+        expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_update_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -815,6 +832,9 @@ class AsyncSessions(AsyncAPIResource):
           access_programs: Cyber program for subsequent turns. Send null to restore the model default.
 
           agent: Agent settings to update on this session. Omitted fields stay unchanged.
+
+          expires_after: Inactivity timeout. Send null to disable expiration. If session expiration is
+              unavailable, omit this field. Even null is rejected.
 
           metadata: Replaces all metadata. Omit to leave unchanged, or pass null or {} to clear it.
               Up to 16 string key-value pairs, with keys up to 64 and values up to 512
@@ -853,6 +873,7 @@ class AsyncSessions(AsyncAPIResource):
                 {
                     "access_programs": access_programs,
                     "agent": agent,
+                    "expires_after": expires_after,
                     "metadata": metadata,
                     "prompt_cache_options": prompt_cache_options,
                     "review": review,

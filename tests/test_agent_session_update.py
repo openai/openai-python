@@ -11,6 +11,8 @@ from openai.types.beta.agents.session_update_params import SessionUpdateParams
 
 CASES: list[SessionUpdateParams] = [
     {},
+    {"expires_after": {"anchor": "last_active_at", "minutes": 7201}},
+    {"expires_after": None},
     {"agent": {}},
     {"agent": {"reasoning": {}}},
     {"agent": {"model": ""}},

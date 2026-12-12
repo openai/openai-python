@@ -7,6 +7,7 @@ from typing_extensions import Literal, Required, TypedDict
 
 from ...._types import SequenceNotStr
 from ..agent_tool_param import AgentToolParam
+from ..agent_session_expiration_param import AgentSessionExpirationParam
 
 __all__ = ["SessionUpdateParams", "AccessPrograms", "Agent", "AgentReasoning", "PromptCacheOptions", "SpendControl"]
 
@@ -17,6 +18,13 @@ class SessionUpdateParams(TypedDict, total=False):
 
     agent: Agent
     """Agent settings to update on this session. Omitted fields stay unchanged."""
+
+    expires_after: Optional[AgentSessionExpirationParam]
+    """Inactivity timeout.
+
+    Send null to disable expiration. If session expiration is unavailable, omit this
+    field. Even null is rejected.
+    """
 
     metadata: Optional[Dict[str, str]]
     """Replaces all metadata.

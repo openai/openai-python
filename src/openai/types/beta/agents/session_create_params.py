@@ -12,6 +12,7 @@ from ..agent_tool_param import AgentToolParam
 from ..environment_param import EnvironmentParam
 from ..agent_reasoning_param import AgentReasoningParam
 from ..multi_agent_config_param import MultiAgentConfigParam
+from ..agent_session_expiration_param import AgentSessionExpirationParam
 from ..agent_session_input_message_param import AgentSessionInputMessageParam
 
 __all__ = [
@@ -49,6 +50,13 @@ class SessionCreateParamsBase(TypedDict, total=False):
     """The ID of a saved reusable agent.
 
     Omit `agent` to use its configuration unchanged.
+    """
+
+    expires_after: Optional[AgentSessionExpirationParam]
+    """Inactivity timeout.
+
+    Send null to disable expiration. If session expiration is unavailable, omit this
+    field. Even null is rejected.
     """
 
     input: Union[str, Iterable[AgentSessionInputMessageParam], None]

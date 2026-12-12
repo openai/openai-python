@@ -8,6 +8,7 @@ from .agent_session_idle_event import AgentSessionIdleEvent
 from .agent_session_error_event import AgentSessionErrorEvent
 from .agent_session_failed_event import AgentSessionFailedEvent
 from .agent_session_created_event import AgentSessionCreatedEvent
+from .agent_session_expired_event import AgentSessionExpiredEvent
 from .agent_session_in_progress_event import AgentSessionInProgressEvent
 from .agent_session_turn_failed_event import AgentSessionTurnFailedEvent
 from .agent_session_turn_created_event import AgentSessionTurnCreatedEvent
@@ -56,6 +57,7 @@ AgentSessionEvent: TypeAlias = Annotated[
         AgentSessionTurnFailedEvent,
         AgentSessionTurnCancelledEvent,
         AgentSessionTurnItemAddedEvent,
+        AgentSessionExpiredEvent,
         AgentSessionIdleEvent,
         AgentSessionBudgetReachedEvent,
         AgentSessionInProgressEvent,

@@ -83,6 +83,8 @@ class _TurnState:
         return True
 
     def terminal(self, event: AgentSessionEvent, session_id: str) -> bool:
+        if event.type == "agent.session.expired":
+            return event.session.id == session_id
         # Private lifecycle frames can outlive their generated public union variant.
         if getattr(event, "type", None) == "agent.session.budget_reached":
             snapshot = getattr(event, "session", None)
