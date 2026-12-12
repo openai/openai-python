@@ -6,6 +6,13 @@
 
 * **websockets:** Opt in to SDK errors on connect with `websocket_connection_options={"use_sdk_errors": True}` (default in v4) ([#4384](https://github.com/openai/openai-python/issues/4384)).
 
+## [3.69.0](https://github.com/openai/openai-python/compare/v3.68.0...v3.69.0) (2026-12-12)
+
+
+### Features
+
+* expose retry waits and call summaries in Python ([#4404](https://github.com/openai/openai-python/issues/4404)) ([249599d](https://github.com/openai/openai-python/commit/249599d8c6a48288735a5815cbabbd52c03f13de))
+
 ## [3.68.0](https://github.com/openai/openai-python/compare/v3.67.0...v3.68.0) (2026-12-12)
 
 
