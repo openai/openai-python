@@ -7,11 +7,11 @@
     },
     "src/openai/__init__.py": {
       "mode": "100644",
-      "sha256": "207f22ebd61e22cc83be2e3bc9fe3e01e9930f4f76fff47e2fbb0ac77bfc4977"
+      "sha256": "10b98490899192da3aafe3400eeb4fd541f78326f4e5cee0bced7715aa03227e"
     },
     "src/openai/_client.py": {
       "mode": "100644",
-      "sha256": "4ed7e53a2a8282ca001358386a6e6cd689cb1c42e9d31ea01828399fbd4a0ee8"
+      "sha256": "d45c8ad15a6f91bf503c96249e8910d918df4c8c59d4d9f0d3b16f724f2e83e7"
     },
     "src/openai/_data_residency.py": {
       "mode": "100644",

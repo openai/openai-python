@@ -643,7 +643,12 @@ def test_sync_x509_retries_replayable_401_request_once() -> None:
 
     http_client = httpx2.Client(transport=httpx2.MockTransport(handler), trust_env=False)
     with OpenAI(workload_identity=_identity(), http_client=http_client, max_retries=0) as client:
-        assert client.models.list().object == "list"
+        response = client.models.with_raw_response.list()
+        assert response.retries_taken == 0
+        summary = response.call_summary
+        assert summary is not None
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (2, 1, 0)
+        assert response.parse().object == "list"
 
     assert [str(request.url) for request in requests] == [_TOKEN_URL, _API_URL, _TOKEN_URL, _API_URL]
     assert api_authorizations == ["Bearer token-1", "Bearer token-2"]
@@ -663,7 +668,12 @@ async def test_async_x509_retries_replayable_401_request_once() -> None:
 
     http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(handler), trust_env=False)
     async with AsyncOpenAI(workload_identity=_identity(), http_client=http_client, max_retries=0) as client:
-        assert (await client.models.list()).object == "list"
+        response = await client.models.with_raw_response.list()
+        assert response.retries_taken == 0
+        summary = response.call_summary
+        assert summary is not None
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (2, 1, 0)
+        assert response.parse().object == "list"
 
     assert api_authorizations == ["Bearer token-1", "Bearer token-2"]
 

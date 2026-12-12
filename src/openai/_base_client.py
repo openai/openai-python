@@ -12,6 +12,7 @@ import logging
 import platform
 import warnings
 import email.utils
+import concurrent.futures
 from types import TracebackType
 from random import random
 from typing import (
@@ -31,6 +32,7 @@ from typing import (
     cast,
     overload,
 )
+from contextlib import suppress
 from typing_extensions import Unpack, Literal, override, get_origin
 
 import anyio
@@ -39,7 +41,7 @@ import pydantic
 from httpx2 import URL
 from pydantic import PrivateAttr
 
-from . import _exceptions
+from . import _retry, _exceptions
 from ._qs import Querystring
 from ._files import to_httpx_files, async_to_httpx_files
 from ._types import (
@@ -111,6 +113,26 @@ from ._legacy_response import LegacyAPIResponse
 
 log: logging.Logger = logging.getLogger(__name__)
 log.addFilter(SensitiveHeadersFilter())
+
+
+class _SendRequestArgs(HttpxSendArgs, total=False):
+    # Only the SDK dispatch layer consumes this argument.
+    observation: _retry.Observation
+
+
+def _wants_raw_response(options: FinalRequestOptions) -> bool:
+    # Both with_raw_response and with_streaming_response set this header.
+    return is_given(options.headers) and bool(options.headers.get(RAW_RESPONSE_HEADER))
+
+
+def _finish_success(observation: _retry.Observation | None, result: object) -> _retry.CallFinishedEvent | None:
+    if observation is None:
+        return None
+
+    summary = observation.finish("success")
+    if isinstance(result, (LegacyAPIResponse, BaseAPIResponse)):
+        result.call_summary = summary
+    return summary
 
 
 class _RequestBodyReplay:
@@ -862,8 +884,17 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         About the Retry-After header: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After
         See also  https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After#syntax
         """
+        return self._retry_hint(response_headers)[0]
+
+    def _retry_hint(
+        self,
+        response_headers: httpx2.Headers | None,
+        *,
+        planned_delay: float | None = None,
+        planning_started: float | None = None,
+    ) -> tuple[float | None, _retry.DelaySource]:
         if response_headers is None:
-            return None
+            return None, "backoff"
 
         # Prefer milliseconds, then seconds (allowing nonstandard floats).
         for header, divisor in (("retry-after-ms", 1000), ("retry-after", 1)):
@@ -878,21 +909,30 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                 # Numeric overflow is an excessive server delay, not a malformed
                 # infinity literal. Keep a finite sentinel so retry eligibility
                 # refuses it instead of falling back to a shorter wait.
-                return MAX_RETRY_AFTER_DELAY + 1
-            return delay / divisor
+                return MAX_RETRY_AFTER_DELAY + 1, header
+            return delay / divisor, header
 
         # Last, try parsing `retry-after` as a date.
         retry_header = response_headers.get("retry-after")
         try:
             retry_date_tuple = email.utils.parsedate_tz(retry_header)
             if retry_date_tuple is None:
-                return None
+                return None, "backoff"
 
             retry_date = email.utils.mktime_tz(retry_date_tuple)
         except (TypeError, ValueError, OverflowError, OSError):
-            return None
+            return None, "backoff"
 
-        return float(retry_date - time.time())
+        delay = float(retry_date - time.time())
+        # The duration until an HTTP date shrinks while the policy runs. Preserve
+        # its exact result if it corresponds to that date during the calculation.
+        if (
+            planned_delay is not None
+            and planning_started is not None
+            and delay <= planned_delay <= retry_date - planning_started
+        ):
+            return planned_delay, "retry-after"
+        return delay, "retry-after"
 
     @staticmethod
     def _validate_max_retries(value: object) -> None:
@@ -929,49 +969,99 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         timeout = sleep_seconds * jitter
         return timeout if timeout >= 0 else 0
 
+    def _retry_plan(
+        self,
+        *,
+        retries_taken: int,
+        max_retries: int,
+        options: FinalRequestOptions,
+        response: httpx2.Response | None,
+        observation: _retry.Observation | None,
+        reason: _retry.RetryReason,
+    ) -> tuple[float, _retry.RetryEvent | None]:
+        remaining_retries = max_retries - retries_taken
+        if remaining_retries == 1:
+            log.debug("1 retry left")
+        else:
+            log.debug("%i retries left", remaining_retries)
+
+        headers = response.headers if response is not None else None
+        # Use the same policy hook and the same jitter sample with or without observers.
+        planning_started = time.time() if observation is not None and headers is not None else None
+        timeout = self._calculate_retry_timeout(remaining_retries, options, headers)
+        if observation is None:
+            return timeout, None
+
+        server_delay, source = self._retry_hint(headers, planned_delay=timeout, planning_started=planning_started)
+        if server_delay is not None and not math.isfinite(server_delay):
+            server_delay = None
+        if server_delay != timeout or not 0 < timeout <= MAX_RETRY_AFTER_DELAY:
+            source = "backoff"
+        return timeout, observation.retry_event(
+            attempt=retries_taken + 1,
+            max_retries=max_retries,
+            reason=reason,
+            server_delay=server_delay,
+            planned_delay=timeout,
+            source=source,
+        )
+
+    def _can_retry(
+        self,
+        remaining: int,
+        body: _RequestBodyReplay,
+        observation: _retry.Observation | None,
+        response: httpx2.Response | None = None,
+    ) -> bool:
+        # Never invoke a custom policy when the retry budget is exhausted.
+        if remaining <= 0 or (response is not None and not self._should_retry(response)):
+            if observation is not None:
+                observation.stop_reason = "retries_exhausted" if remaining <= 0 else "non_retryable"
+                if response is not None:
+                    # Classify the last response without invoking policy hooks or logging another retry.
+                    hint, _ = self._retry_hint(response.headers)
+                    observation.stop_reason = self._http_stop_reason(response, hint) or observation.stop_reason
+            return False
+        if not body.rewind():
+            if observation is not None:
+                observation.stop_reason = "streaming_body"
+            return False
+        return True
+
     def _should_retry(self, response: httpx2.Response) -> bool:
         retry_after = self._parse_retry_after_header(response.headers)
-        if retry_after is not None and math.isfinite(retry_after) and retry_after > MAX_RETRY_AFTER_DELAY:
+        reason = self._http_stop_reason(response, retry_after)
+        if reason == "retry_delay_exceeded":
             log.debug(
                 "Not retrying because `Retry-After` of %s seconds exceeds the maximum of %s seconds",
                 retry_after,
                 MAX_RETRY_AFTER_DELAY,
             )
-            return False
-
-        # Note: this is not a standard header
-        should_retry_header = response.headers.get("x-should-retry")
-
-        # If the server explicitly says whether or not to retry, obey.
-        if should_retry_header == "true":
+        elif response.headers.get("x-should-retry") == "true":
             log.debug("Retrying as header `x-should-retry` is set to `true`")
-            return True
-        if should_retry_header == "false":
+        elif response.headers.get("x-should-retry") == "false":
             log.debug("Not retrying as header `x-should-retry` is set to `false`")
-            return False
-
-        # Retry on request timeouts.
-        if response.status_code == 408:
+        elif reason is None:
             log.debug("Retrying due to status code %i", response.status_code)
-            return True
+        else:
+            log.debug("Not retrying")
+        return reason is None
 
-        # Retry on lock timeouts.
-        if response.status_code == 409:
-            log.debug("Retrying due to status code %i", response.status_code)
-            return True
+    @staticmethod
+    def _http_stop_reason(response: httpx2.Response, retry_after: float | None) -> _retry.StopReason | None:
+        if retry_after is not None and math.isfinite(retry_after) and retry_after > MAX_RETRY_AFTER_DELAY:
+            return "retry_delay_exceeded"
 
-        # Retry on rate limits.
-        if response.status_code == 429:
-            log.debug("Retrying due to status code %i", response.status_code)
-            return True
+        # An explicit server decision takes precedence over the status code.
+        should_retry = response.headers.get("x-should-retry")
+        if should_retry == "true":
+            return None
+        if should_retry == "false":
+            return "non_retryable"
 
-        # Retry internal errors.
-        if response.status_code >= 500:
-            log.debug("Retrying due to status code %i", response.status_code)
-            return True
-
-        log.debug("Not retrying")
-        return False
+        if response.status_code in (408, 409, 429) or response.status_code >= 500:
+            return None
+        return "non_retryable"
 
     def _idempotency_key(self) -> str:
         return f"stainless-python-retry-{uuid.uuid4()}"
@@ -1009,6 +1099,8 @@ class SyncHttpxClientWrapper(DefaultHttpxClient):
 
 
 class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
+    _on_retry: _retry.RetryCallback | None = None
+    _on_call_finished: _retry.CallFinishedCallback | None = None
     _client: httpx2.Client
     _default_stream_cls: type[Stream[Any]] | None = None
 
@@ -1109,8 +1201,11 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
         request: httpx2.Request,
         *,
         stream: bool,
+        observation: _retry.Observation | None = None,
         **kwargs: Unpack[HttpxSendArgs],
     ) -> httpx2.Response:
+        if observation is not None:
+            observation.begin_attempt()
         return self._client.send(request, stream=stream, **kwargs)
 
     @overload
@@ -1150,6 +1245,39 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
         stream: bool = False,
         stream_cls: type[_StreamT] | None = None,
     ) -> ResponseT | _StreamT:
+        observed = self._on_retry is not None or self._on_call_finished is not None or _wants_raw_response(options)
+        observation = _retry.Observation() if observed else None
+        try:
+            result, response = self._request_with_retries(
+                cast_to, options, stream=stream, stream_cls=stream_cls, observation=observation
+            )
+        except BaseException as exc:
+            if self._on_call_finished is not None and observation is not None:
+                cancelled = isinstance(
+                    exc, (KeyboardInterrupt, asyncio.CancelledError, concurrent.futures.CancelledError)
+                )
+                _retry.notify(self._on_call_finished, observation.finish("cancelled" if cancelled else "error"))
+            raise
+        summary = _finish_success(observation, result)
+        if self._on_call_finished is not None and summary is not None:
+            try:
+                _retry.notify(self._on_call_finished, summary)
+            except BaseException:
+                # An interrupted callback prevents the caller from taking ownership of a live stream.
+                with suppress(Exception):
+                    response.close()
+                raise
+        return result
+
+    def _request_with_retries(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: bool,
+        stream_cls: type[_StreamT] | None,
+        observation: _retry.Observation | None,
+    ) -> tuple[ResponseT | _StreamT, httpx2.Response]:
         cast_to = self._maybe_override_cast_to(cast_to, options)
 
         # create a copy of the options we were given so that if the
@@ -1166,6 +1294,8 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
 
         retries_taken = 0
         for retries_taken in range(max_retries + 1):
+            if observation is not None:
+                observation.reset_response()
             options = model_copy(input_options)
             options = self._prepare_options(options)
             request_body_replay = _RequestBodyReplay(options)
@@ -1174,7 +1304,9 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
             request = self._build_request(options, retries_taken=retries_taken)
             self._prepare_request(request)
 
-            kwargs: HttpxSendArgs = {}
+            kwargs: _SendRequestArgs = {}
+            if observation is not None:
+                kwargs["observation"] = observation
             custom_auth = self._custom_auth(options.security)
             if custom_auth is not None:
                 kwargs["auth"] = (
@@ -1198,9 +1330,11 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
             except timeout_exceptions() as err:
                 log.debug("Encountered a timeout exception: %s", type(err).__name__)
 
-                if remaining_retries > 0 and request_body_replay.rewind():
+                if self._can_retry(remaining_retries, request_body_replay, observation):
                     self._sleep_for_retry(
                         retries_taken=retries_taken,
+                        observation=observation,
+                        reason="timeout",
                         max_retries=max_retries,
                         options=input_options,
                         response=None,
@@ -1215,9 +1349,11 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
             except request_exceptions() as err:
                 log.debug("Encountered exception: %s", type(err).__name__)
 
-                if remaining_retries > 0 and request_body_replay.rewind():
+                if self._can_retry(remaining_retries, request_body_replay, observation):
                     self._sleep_for_retry(
                         retries_taken=retries_taken,
+                        observation=observation,
+                        reason="connection",
                         max_retries=max_retries,
                         options=input_options,
                         response=None,
@@ -1233,16 +1369,21 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
                 response.status_code,
             )
             log.debug("request_id: %s", response.headers.get("x-request-id"))
+            if observation is not None:
+                observation.status_code = response.status_code
+                observation.request_id = response.headers.get("x-request-id")
 
             try:
                 response.raise_for_status()
             except status_exceptions() as err:  # thrown on 4xx and 5xx status code
                 log.debug("Encountered an HTTP status error: %i", response.status_code)
 
-                if remaining_retries > 0 and self._should_retry(err.response) and request_body_replay.rewind():
+                if self._can_retry(remaining_retries, request_body_replay, observation, err.response):
                     err.response.close()
                     self._sleep_for_retry(
                         retries_taken=retries_taken,
+                        observation=observation,
+                        reason="http",
                         max_retries=max_retries,
                         options=input_options,
                         response=response,
@@ -1260,7 +1401,7 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
             break
 
         assert response is not None, "could not resolve response (should never happen)"
-        return self._process_response(
+        result = self._process_response(
             cast_to=cast_to,
             options=options,
             response=response,
@@ -1268,20 +1409,35 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
             stream_cls=stream_cls,
             retries_taken=retries_taken,
         )
+        return result, response
 
     def _sleep_for_retry(
-        self, *, retries_taken: int, max_retries: int, options: FinalRequestOptions, response: httpx2.Response | None
+        self,
+        *,
+        retries_taken: int,
+        max_retries: int,
+        options: FinalRequestOptions,
+        response: httpx2.Response | None,
+        observation: _retry.Observation | None,
+        reason: _retry.RetryReason,
     ) -> None:
-        remaining_retries = max_retries - retries_taken
-        if remaining_retries == 1:
-            log.debug("1 retry left")
-        else:
-            log.debug("%i retries left", remaining_retries)
-
-        timeout = self._calculate_retry_timeout(remaining_retries, options, response.headers if response else None)
+        timeout, event = self._retry_plan(
+            retries_taken=retries_taken,
+            max_retries=max_retries,
+            options=options,
+            response=response,
+            observation=observation if self._on_retry is not None else None,
+            reason=reason,
+        )
         log.info("Retrying request in %f seconds (retry %i of %s)", timeout, retries_taken + 1, max_retries)
+        if self._on_retry is not None and event is not None:
+            _retry.notify(self._on_retry, event)
 
-        time.sleep(timeout)
+        if observation is None:
+            time.sleep(timeout)
+        else:
+            with observation.measure_wait():
+                time.sleep(timeout)
 
     def _process_response(
         self,
@@ -1630,6 +1786,8 @@ class AsyncHttpxClientWrapper(DefaultAsyncHttpxClient):
 
 
 class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
+    _on_retry: _retry.AsyncRetryCallback | None = None
+    _on_call_finished: _retry.AsyncCallFinishedCallback | None = None
     _client: httpx2.AsyncClient
     _default_stream_cls: type[AsyncStream[Any]] | None = None
 
@@ -1727,8 +1885,11 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
         request: httpx2.Request,
         *,
         stream: bool,
+        observation: _retry.Observation | None = None,
         **kwargs: Unpack[HttpxSendArgs],
     ) -> httpx2.Response:
+        if observation is not None:
+            observation.begin_attempt()
         return await self._client.send(request, stream=stream, **kwargs)
 
     @overload
@@ -1768,6 +1929,43 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
         stream: bool = False,
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT:
+        observed = self._on_retry is not None or self._on_call_finished is not None or _wants_raw_response(options)
+        observation = _retry.Observation() if observed else None
+        try:
+            result, response = await self._request_with_retries(
+                cast_to, options, stream=stream, stream_cls=stream_cls, observation=observation
+            )
+        except BaseException as exc:
+            if self._on_call_finished is not None and observation is not None:
+                scope_cancelled = isinstance(exc, anyio.get_cancelled_exc_class())
+                cancelled = scope_cancelled or isinstance(exc, concurrent.futures.CancelledError)
+                # A cancelled AnyIO scope would interrupt the callback at its first await.
+                with anyio.CancelScope(shield=scope_cancelled):
+                    await _retry.notify_async(
+                        self._on_call_finished,
+                        observation.finish("cancelled" if cancelled else "error"),
+                    )
+            raise
+        summary = _finish_success(observation, result)
+        if self._on_call_finished is not None and summary is not None:
+            try:
+                await _retry.notify_async(self._on_call_finished, summary)
+            except BaseException:
+                # An interrupted callback prevents the caller from taking ownership of a live stream.
+                with anyio.CancelScope(shield=True), suppress(Exception):
+                    await response.aclose()
+                raise
+        return result
+
+    async def _request_with_retries(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: bool,
+        stream_cls: type[_AsyncStreamT] | None,
+        observation: _retry.Observation | None,
+    ) -> tuple[ResponseT | _AsyncStreamT, httpx2.Response]:
         if self._platform is None:
             # `get_platform` can make blocking IO calls so we
             # execute it earlier while we are in an async context
@@ -1789,6 +1987,8 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
 
         retries_taken = 0
         for retries_taken in range(max_retries + 1):
+            if observation is not None:
+                observation.reset_response()
             options = model_copy(input_options)
             options = await self._prepare_options(options)
             request_body_replay = _RequestBodyReplay(options)
@@ -1797,7 +1997,9 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
             request = self._build_request(options, retries_taken=retries_taken)
             await self._prepare_request(request)
 
-            kwargs: HttpxSendArgs = {}
+            kwargs: _SendRequestArgs = {}
+            if observation is not None:
+                kwargs["observation"] = observation
             if self.custom_auth is not None:
                 kwargs["auth"] = (
                     normalize_httpx2_auth(self.custom_auth)
@@ -1820,9 +2022,11 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
             except timeout_exceptions() as err:
                 log.debug("Encountered a timeout exception: %s", type(err).__name__)
 
-                if remaining_retries > 0 and request_body_replay.rewind():
+                if self._can_retry(remaining_retries, request_body_replay, observation):
                     await self._sleep_for_retry(
                         retries_taken=retries_taken,
+                        observation=observation,
+                        reason="timeout",
                         max_retries=max_retries,
                         options=input_options,
                         response=None,
@@ -1837,9 +2041,11 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
             except request_exceptions() as err:
                 log.debug("Encountered exception: %s", type(err).__name__)
 
-                if remaining_retries > 0 and request_body_replay.rewind():
+                if self._can_retry(remaining_retries, request_body_replay, observation):
                     await self._sleep_for_retry(
                         retries_taken=retries_taken,
+                        observation=observation,
+                        reason="connection",
                         max_retries=max_retries,
                         options=input_options,
                         response=None,
@@ -1855,16 +2061,21 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
                 response.status_code,
             )
             log.debug("request_id: %s", response.headers.get("x-request-id"))
+            if observation is not None:
+                observation.status_code = response.status_code
+                observation.request_id = response.headers.get("x-request-id")
 
             try:
                 response.raise_for_status()
             except status_exceptions() as err:  # thrown on 4xx and 5xx status code
                 log.debug("Encountered an HTTP status error: %i", response.status_code)
 
-                if remaining_retries > 0 and self._should_retry(err.response) and request_body_replay.rewind():
+                if self._can_retry(remaining_retries, request_body_replay, observation, err.response):
                     await err.response.aclose()
                     await self._sleep_for_retry(
                         retries_taken=retries_taken,
+                        observation=observation,
+                        reason="http",
                         max_retries=max_retries,
                         options=input_options,
                         response=response,
@@ -1882,7 +2093,7 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
             break
 
         assert response is not None, "could not resolve response (should never happen)"
-        return await self._process_response(
+        result = await self._process_response(
             cast_to=cast_to,
             options=options,
             response=response,
@@ -1890,20 +2101,35 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
             stream_cls=stream_cls,
             retries_taken=retries_taken,
         )
+        return result, response
 
     async def _sleep_for_retry(
-        self, *, retries_taken: int, max_retries: int, options: FinalRequestOptions, response: httpx2.Response | None
+        self,
+        *,
+        retries_taken: int,
+        max_retries: int,
+        options: FinalRequestOptions,
+        response: httpx2.Response | None,
+        observation: _retry.Observation | None,
+        reason: _retry.RetryReason,
     ) -> None:
-        remaining_retries = max_retries - retries_taken
-        if remaining_retries == 1:
-            log.debug("1 retry left")
-        else:
-            log.debug("%i retries left", remaining_retries)
-
-        timeout = self._calculate_retry_timeout(remaining_retries, options, response.headers if response else None)
+        timeout, event = self._retry_plan(
+            retries_taken=retries_taken,
+            max_retries=max_retries,
+            options=options,
+            response=response,
+            observation=observation if self._on_retry is not None else None,
+            reason=reason,
+        )
         log.info("Retrying request in %f seconds (retry %i of %s)", timeout, retries_taken + 1, max_retries)
+        if self._on_retry is not None and event is not None:
+            await _retry.notify_async(self._on_retry, event)
 
-        await anyio.sleep(timeout)
+        if observation is None:
+            await anyio.sleep(timeout)
+        else:
+            with observation.measure_wait():
+                await anyio.sleep(timeout)
 
     async def _process_response(
         self,

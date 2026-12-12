@@ -8,6 +8,7 @@ from typing_extensions import Unpack
 
 import httpx2
 
+from .. import _retry
 from ..auth import WorkloadIdentity, X509WorkloadIdentity
 from .._types import (
     Omit,
@@ -113,6 +114,8 @@ def sync__init__(
     websocket_base_url: str | httpx2.URL | None = None,
     timeout: float | Timeout | None | NotGiven = not_given,
     max_retries: int = DEFAULT_MAX_RETRIES,
+    on_retry: _retry.RetryCallback | None = None,
+    on_call_finished: _retry.CallFinishedCallback | None = None,
     default_headers: Mapping[str, str] | None = None,
     default_query: Mapping[str, object] | None = None,
     http_client: httpx2.Client | None = None,
@@ -249,6 +252,8 @@ def sync__init__(
                 (value for name, value in parsed.items() if name.lower() == "authorization")
             )
         default_headers = {**_sdk_client.x509_safe_environment_headers(parsed, x509_identity), **explicit_headers}
+    self._on_retry = on_retry
+    self._on_call_finished = on_call_finished
     super(_owner, self).__init__(
         version=_sdk_client.__version__,
         base_url=base_url,
@@ -277,6 +282,7 @@ def sync_send_with_auth_retry(
     request: httpx2.Request,
     *,
     stream: bool,
+    observation: _retry.Observation | None = None,
     retried: bool = False,
     **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
@@ -302,6 +308,8 @@ def sync_send_with_auth_retry(
             request.headers["Authorization"] = f"Bearer {used_access_token}"
             request_is_replayable = x509_auth._can_retry_request(request)
     if isinstance(x509_auth, _sdk_client.SyncX509WorkloadIdentityAuth):
+        if observation is not None:
+            observation.begin_attempt()
         response = x509_auth.send_api_request(
             request,
             expected_origin=self.base_url,
@@ -310,7 +318,7 @@ def sync_send_with_auth_retry(
             **kwargs,
         )
     else:
-        response = super(_owner, self)._send_request(request, stream=stream, **kwargs)
+        response = super(_owner, self)._send_request(request, stream=stream, observation=observation, **kwargs)
     if response.status_code != 401 or self._workload_identity_auth is None or used_access_token is None:
         return response
     self._workload_identity_auth.invalidate_token(used_access_token)
@@ -319,13 +327,19 @@ def sync_send_with_auth_retry(
     response.close()
     self._workload_identity_auth._prepare_retry_request(request)
     request.headers["Authorization"] = f"Bearer {_sdk_client.WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER}"
-    return self._send_with_auth_retry(request, stream=stream, retried=True, **kwargs)
+    # A refresh replay is another API send within the same retry-budget attempt.
+    return self._send_with_auth_retry(request, stream=stream, observation=observation, retried=True, **kwargs)
 
 
 def sync_send_request(
-    self: _sdk_client.OpenAI, request: httpx2.Request, *, stream: bool, **kwargs: Unpack[HttpxSendArgs]
+    self: _sdk_client.OpenAI,
+    request: httpx2.Request,
+    *,
+    stream: bool,
+    observation: _retry.Observation | None = None,
+    **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
-    response = self._send_with_auth_retry(request, stream=stream, **kwargs)
+    response = self._send_with_auth_retry(request, stream=stream, observation=observation, **kwargs)
     if self._provider_runtime is not None and self._provider_runtime.normalize_response is not None:
         response = self._provider_runtime.normalize_response(response)
     return response
@@ -426,6 +440,8 @@ def synccopy(
     timeout: float | Timeout | None | NotGiven = not_given,
     http_client: httpx2.Client | None = None,
     max_retries: int | NotGiven = not_given,
+    on_retry: _retry.RetryCallback | None | NotGiven = not_given,
+    on_call_finished: _retry.CallFinishedCallback | None | NotGiven = not_given,
     default_headers: Mapping[str, str] | None = None,
     set_default_headers: Mapping[str, str] | None = None,
     default_query: Mapping[str, object] | None = None,
@@ -546,6 +562,8 @@ def synccopy(
         copied._data_residency = data_residency
     elif not explicit_base_url and (not provider_changed):
         copied._data_residency = self._data_residency
+    copied._on_retry = self._on_retry if isinstance(on_retry, NotGiven) else on_retry
+    copied._on_call_finished = self._on_call_finished if isinstance(on_call_finished, NotGiven) else on_call_finished
     return copied
 
 
@@ -579,6 +597,8 @@ def async__init__(
     websocket_base_url: str | httpx2.URL | None = None,
     timeout: float | Timeout | None | NotGiven = not_given,
     max_retries: int = DEFAULT_MAX_RETRIES,
+    on_retry: _retry.AsyncRetryCallback | None = None,
+    on_call_finished: _retry.AsyncCallFinishedCallback | None = None,
     default_headers: Mapping[str, str] | None = None,
     default_query: Mapping[str, object] | None = None,
     http_client: httpx2.AsyncClient | None = None,
@@ -715,6 +735,8 @@ def async__init__(
                 (value for name, value in parsed.items() if name.lower() == "authorization")
             )
         default_headers = {**_sdk_client.x509_safe_environment_headers(parsed, x509_identity), **explicit_headers}
+    self._on_retry = on_retry
+    self._on_call_finished = on_call_finished
     super(_owner, self).__init__(
         version=_sdk_client.__version__,
         base_url=base_url,
@@ -743,6 +765,7 @@ async def async_send_with_auth_retry(
     request: httpx2.Request,
     *,
     stream: bool,
+    observation: _retry.Observation | None = None,
     retried: bool = False,
     **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
@@ -768,6 +791,8 @@ async def async_send_with_auth_retry(
             request.headers["Authorization"] = f"Bearer {used_access_token}"
             request_is_replayable = x509_auth._can_retry_request(request)
     if isinstance(x509_auth, _sdk_client.AsyncX509WorkloadIdentityAuth):
+        if observation is not None:
+            observation.begin_attempt()
         response = await x509_auth.send_api_request(
             request,
             expected_origin=self.base_url,
@@ -776,7 +801,7 @@ async def async_send_with_auth_retry(
             **kwargs,
         )
     else:
-        response = await super(_owner, self)._send_request(request, stream=stream, **kwargs)
+        response = await super(_owner, self)._send_request(request, stream=stream, observation=observation, **kwargs)
     if response.status_code != 401 or self._workload_identity_auth is None or used_access_token is None:
         return response
     self._workload_identity_auth.invalidate_token(used_access_token)
@@ -785,13 +810,19 @@ async def async_send_with_auth_retry(
     await response.aclose()
     self._workload_identity_auth._prepare_retry_request(request)
     request.headers["Authorization"] = f"Bearer {_sdk_client.WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER}"
-    return await self._send_with_auth_retry(request, stream=stream, retried=True, **kwargs)
+    # A refresh replay is another API send within the same retry-budget attempt.
+    return await self._send_with_auth_retry(request, stream=stream, observation=observation, retried=True, **kwargs)
 
 
 async def async_send_request(
-    self: _sdk_client.AsyncOpenAI, request: httpx2.Request, *, stream: bool, **kwargs: Unpack[HttpxSendArgs]
+    self: _sdk_client.AsyncOpenAI,
+    request: httpx2.Request,
+    *,
+    stream: bool,
+    observation: _retry.Observation | None = None,
+    **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
-    response = await self._send_with_auth_retry(request, stream=stream, **kwargs)
+    response = await self._send_with_auth_retry(request, stream=stream, observation=observation, **kwargs)
     if self._provider_runtime is not None:
         if self._provider_runtime.normalize_async_response is not None:
             response = await self._provider_runtime.normalize_async_response(response)
@@ -899,6 +930,8 @@ def asynccopy(
     timeout: float | Timeout | None | NotGiven = not_given,
     http_client: httpx2.AsyncClient | None = None,
     max_retries: int | NotGiven = not_given,
+    on_retry: _retry.AsyncRetryCallback | None | NotGiven = not_given,
+    on_call_finished: _retry.AsyncCallFinishedCallback | None | NotGiven = not_given,
     default_headers: Mapping[str, str] | None = None,
     set_default_headers: Mapping[str, str] | None = None,
     default_query: Mapping[str, object] | None = None,
@@ -1019,4 +1052,6 @@ def asynccopy(
         copied._data_residency = data_residency
     elif not explicit_base_url and (not provider_changed):
         copied._data_residency = self._data_residency
+    copied._on_retry = self._on_retry if isinstance(on_retry, NotGiven) else on_retry
+    copied._on_call_finished = self._on_call_finished if isinstance(on_call_finished, NotGiven) else on_call_finished
     return copied

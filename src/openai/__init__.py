@@ -7,6 +7,7 @@ import typing as _t
 from typing_extensions import override
 
 from . import types
+from ._retry import RetryEvent, CallFinishedEvent
 from ._types import NOT_GIVEN, Omit, NoneType, NotGiven, Transport, ProxiesTypes, omit, not_given
 from ._utils import file_from_path
 from ._client import Client, OpenAI, Stream, Timeout, Transport, AsyncClient, AsyncOpenAI, AsyncStream, RequestOptions
@@ -78,6 +79,8 @@ __all__ = [
     "ContentFilterFinishReasonError",
     "InvalidWebhookSignatureError",
     "Timeout",
+    "RetryEvent",
+    "CallFinishedEvent",
     "RequestOptions",
     "DataResidency",
     "Client",

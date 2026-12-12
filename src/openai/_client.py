@@ -16,7 +16,7 @@ from typing_extensions import Self as Self, Unpack as Unpack, override as overri
 
 import httpx2 as httpx2
 
-from . import _exceptions as _exceptions
+from . import _retry as _retry, _exceptions as _exceptions
 from ._qs import Querystring as Querystring
 from .auth import (
     WorkloadIdentity as WorkloadIdentity,
@@ -187,6 +187,7 @@ class OpenAI(SyncAPIClient):
         request: httpx2.Request,
         *,
         stream: bool,
+        observation: _retry.Observation | None = None,
         retried: bool = False,
         **kwargs: Unpack[HttpxSendArgs],
     ) -> httpx2.Response:
@@ -195,7 +196,13 @@ class OpenAI(SyncAPIClient):
         from .lib._client_auth import sync_send_with_auth_retry
 
         return sync_send_with_auth_retry(
-            _runtime_cast(_RuntimeAny, super()).__thisclass__, self, request, stream=stream, retried=retried, **kwargs
+            _runtime_cast(_RuntimeAny, super()).__thisclass__,
+            self,
+            request,
+            stream=stream,
+            observation=observation,
+            retried=retried,
+            **kwargs,
         )
 
     @override
@@ -204,11 +211,12 @@ class OpenAI(SyncAPIClient):
         request: httpx2.Request,
         *,
         stream: bool,
+        observation: _retry.Observation | None = None,
         **kwargs: Unpack[HttpxSendArgs],
     ) -> httpx2.Response:
         from .lib._client_auth import sync_send_request
 
-        return sync_send_request(self, request, stream=stream, **kwargs)
+        return sync_send_request(self, request, stream=stream, observation=observation, **kwargs)
 
     @property
     @override
@@ -297,6 +305,8 @@ class OpenAI(SyncAPIClient):
         websocket_base_url: str | httpx2.URL | None = None,
         timeout: float | Timeout | None | NotGiven = not_given,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        on_retry: _retry.RetryCallback | None = None,
+        on_call_finished: _retry.CallFinishedCallback | None = None,
         default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
         http_client: httpx2.Client | None = None,
@@ -335,6 +345,8 @@ class OpenAI(SyncAPIClient):
             websocket_base_url=websocket_base_url,
             timeout=timeout,
             max_retries=max_retries,
+            on_retry=on_retry,
+            on_call_finished=on_call_finished,
             default_headers=default_headers,
             default_query=default_query,
             http_client=http_client,
@@ -591,6 +603,8 @@ class OpenAI(SyncAPIClient):
         timeout: float | Timeout | None | NotGiven = not_given,
         http_client: httpx2.Client | None = None,
         max_retries: int | NotGiven = not_given,
+        on_retry: _retry.RetryCallback | None | NotGiven = not_given,
+        on_call_finished: _retry.CallFinishedCallback | None | NotGiven = not_given,
         default_headers: Mapping[str, str] | None = None,
         set_default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
@@ -619,6 +633,8 @@ class OpenAI(SyncAPIClient):
             timeout=timeout,
             http_client=http_client,
             max_retries=max_retries,
+            on_retry=on_retry,
+            on_call_finished=on_call_finished,
             default_headers=default_headers,
             set_default_headers=set_default_headers,
             default_query=default_query,
@@ -714,6 +730,7 @@ class AsyncOpenAI(AsyncAPIClient):
         request: httpx2.Request,
         *,
         stream: bool,
+        observation: _retry.Observation | None = None,
         retried: bool = False,
         **kwargs: Unpack[HttpxSendArgs],
     ) -> httpx2.Response:
@@ -722,7 +739,13 @@ class AsyncOpenAI(AsyncAPIClient):
         from .lib._client_auth import async_send_with_auth_retry
 
         return await async_send_with_auth_retry(
-            _runtime_cast(_RuntimeAny, super()).__thisclass__, self, request, stream=stream, retried=retried, **kwargs
+            _runtime_cast(_RuntimeAny, super()).__thisclass__,
+            self,
+            request,
+            stream=stream,
+            observation=observation,
+            retried=retried,
+            **kwargs,
         )
 
     @override
@@ -731,11 +754,12 @@ class AsyncOpenAI(AsyncAPIClient):
         request: httpx2.Request,
         *,
         stream: bool,
+        observation: _retry.Observation | None = None,
         **kwargs: Unpack[HttpxSendArgs],
     ) -> httpx2.Response:
         from .lib._client_auth import async_send_request
 
-        return await async_send_request(self, request, stream=stream, **kwargs)
+        return await async_send_request(self, request, stream=stream, observation=observation, **kwargs)
 
     @property
     @override
@@ -824,6 +848,8 @@ class AsyncOpenAI(AsyncAPIClient):
         websocket_base_url: str | httpx2.URL | None = None,
         timeout: float | Timeout | None | NotGiven = not_given,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        on_retry: _retry.AsyncRetryCallback | None = None,
+        on_call_finished: _retry.AsyncCallFinishedCallback | None = None,
         default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
         http_client: httpx2.AsyncClient | None = None,
@@ -862,6 +888,8 @@ class AsyncOpenAI(AsyncAPIClient):
             websocket_base_url=websocket_base_url,
             timeout=timeout,
             max_retries=max_retries,
+            on_retry=on_retry,
+            on_call_finished=on_call_finished,
             default_headers=default_headers,
             default_query=default_query,
             http_client=http_client,
@@ -1118,6 +1146,8 @@ class AsyncOpenAI(AsyncAPIClient):
         timeout: float | Timeout | None | NotGiven = not_given,
         http_client: httpx2.AsyncClient | None = None,
         max_retries: int | NotGiven = not_given,
+        on_retry: _retry.AsyncRetryCallback | None | NotGiven = not_given,
+        on_call_finished: _retry.AsyncCallFinishedCallback | None | NotGiven = not_given,
         default_headers: Mapping[str, str] | None = None,
         set_default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
@@ -1146,6 +1176,8 @@ class AsyncOpenAI(AsyncAPIClient):
             timeout=timeout,
             http_client=http_client,
             max_retries=max_retries,
+            on_retry=on_retry,
+            on_call_finished=on_call_finished,
             default_headers=default_headers,
             set_default_headers=set_default_headers,
             default_query=default_query,

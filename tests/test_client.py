@@ -21,7 +21,7 @@ import pytest
 import httpcore2
 from pydantic import ValidationError
 
-from openai import OpenAI, AsyncOpenAI, OpenAIError, APIResponseValidationError
+from openai import OpenAI, AsyncOpenAI, OpenAIError, CallFinishedEvent, APIResponseValidationError
 from openai.auth import SubjectTokenWorkloadIdentity
 from tests.respx2 import MockRouter
 from openai._types import Omit
@@ -3197,8 +3197,10 @@ class TestWorkloadIdentity401Retry:
             ]
         )
 
+        finished: list[CallFinishedEvent] = []
         with OpenAI(
             base_url=base_url,
+            on_call_finished=finished.append,
             workload_identity={
                 **workload_identity,
                 "provider": {
@@ -3212,6 +3214,9 @@ class TestWorkloadIdentity401Retry:
         ) as client:
             client.chat.completions.create(messages=[], model="gpt-4")
 
+            (summary,) = finished
+            assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (2, 1, 0)
+            assert "openai-access-token" not in repr(summary)
             calls = cast("list[MockRequestCall]", respx2_mock.calls)
             assert len(calls) == 4
 
@@ -3345,8 +3350,10 @@ class TestAsyncWorkloadIdentity401Retry:
             ]
         )
 
+        finished: list[CallFinishedEvent] = []
         async with AsyncOpenAI(
             base_url=base_url,
+            on_call_finished=finished.append,
             workload_identity={
                 **workload_identity,
                 "provider": {
@@ -3360,6 +3367,9 @@ class TestAsyncWorkloadIdentity401Retry:
         ) as client:
             await client.chat.completions.create(messages=[], model="gpt-4")
 
+            (summary,) = finished
+            assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (2, 1, 0)
+            assert "openai-access-token" not in repr(summary)
             calls = cast("list[MockRequestCall]", respx2_mock.calls)
             assert len(calls) == 4
 
@@ -3517,6 +3527,7 @@ async def test_retry_limits_and_backoff(
 )
 async def test_application_exceptions_are_not_retried(is_async: bool, error: BaseException) -> None:
     calls = 0
+    finished: list[CallFinishedEvent] = []
 
     def handler(_request: httpx2.Request) -> httpx2.Response:
         nonlocal calls
@@ -3530,13 +3541,17 @@ async def test_application_exceptions_are_not_retried(is_async: bool, error: Bas
         else OpenAI(api_key="fake-key", max_retries=1, http_client=httpx2.Client(transport=transport))
     )
     try:
+        observed = client.with_options(on_call_finished=finished.append)
         with pytest.raises(type(error)) as caught:
-            if isinstance(client, AsyncOpenAI):
-                await client.get("/test", cast_to=object)
+            if isinstance(observed, AsyncOpenAI):
+                await observed.get("/test", cast_to=object)
             else:
-                client.get("/test", cast_to=object)
+                observed.get("/test", cast_to=object)
         assert caught.value is error
         assert calls == 1
+        (summary,) = finished
+        expected = "cancelled" if isinstance(error, asyncio.CancelledError) else "error"
+        assert (summary.outcome, summary.stop_reason) == (expected, expected)
     finally:
         if isinstance(client, AsyncOpenAI):
             await client.close()

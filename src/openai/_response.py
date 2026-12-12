@@ -24,6 +24,7 @@ import anyio
 import httpx2
 import pydantic
 
+from ._retry import CallFinishedEvent
 from ._types import NoneType
 from ._utils import is_given, extract_type_arg, is_annotated_type, is_type_alias_type, extract_type_var_from_base
 from ._httpx2 import http_response_types, stream_consumed_exceptions
@@ -58,6 +59,9 @@ class BaseAPIResponse(Generic[R]):
 
     retries_taken: int
     """The number of retries made. If no retries happened this will be `0`"""
+
+    call_summary: CallFinishedEvent | None = None
+    """Timing and API send counts at SDK handoff. Available even without callbacks."""
 
     def __init__(
         self,

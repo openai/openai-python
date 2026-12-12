@@ -5,6 +5,10 @@ call functions, generate images and speech, or build browser and desktop agents.
 Start with `demo.py` for a short text example, then choose a folder below to try
 an interactive application. Each guide explains what you'll see and how it works.
 
+Run `python examples/retries.py` from the checkout root to watch a simulated
+429 and 503 recover. This example uses the SDK from this checkout and runs
+without credentials or a network connection.
+
 Use Python 3.10+ and this SDK version (3.61.0 or later). Each application folder
 contains its own code and fixtures and can be copied independently after installing
 the SDK. Helpers and guest build assets are components, not separate applications.

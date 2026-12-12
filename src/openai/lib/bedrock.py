@@ -9,6 +9,7 @@ from typing_extensions import Self, override
 
 import httpx2
 
+from .. import _retry
 from ..auth import WorkloadIdentity, X509WorkloadIdentity
 from .._types import NOT_GIVEN, Timeout, NotGiven
 from .._utils import is_given
@@ -436,6 +437,8 @@ class BedrockOpenAI(OpenAI):
         websocket_base_url: str | httpx2.URL | None = None,
         timeout: float | Timeout | None | NotGiven = NOT_GIVEN,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        on_retry: _retry.RetryCallback | None = None,
+        on_call_finished: _retry.CallFinishedCallback | None = None,
         default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
         http_client: httpx2.Client | None = None,
@@ -473,6 +476,8 @@ class BedrockOpenAI(OpenAI):
             websocket_base_url=websocket_base_url,
             timeout=timeout,
             max_retries=max_retries,
+            on_retry=on_retry,
+            on_call_finished=on_call_finished,
             default_headers=default_headers,
             default_query=default_query,
             http_client=http_client,
@@ -555,6 +560,8 @@ class BedrockOpenAI(OpenAI):
         timeout: float | Timeout | None | NotGiven = NOT_GIVEN,
         http_client: httpx2.Client | None = None,
         max_retries: int | NotGiven = NOT_GIVEN,
+        on_retry: _retry.RetryCallback | None | NotGiven = NOT_GIVEN,
+        on_call_finished: _retry.CallFinishedCallback | None | NotGiven = NOT_GIVEN,
         default_headers: Mapping[str, str] | None = None,
         set_default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
@@ -639,7 +646,12 @@ class BedrockOpenAI(OpenAI):
                 for name, value in constructor_kwargs.items()
                 if value is not None or _constructor_accepts_keyword(self.__class__.__init__, name)
             }
-        return self.__class__(**constructor_kwargs)
+        copied = self.__class__(**constructor_kwargs)
+        copied._on_retry = self._on_retry if isinstance(on_retry, NotGiven) else on_retry
+        copied._on_call_finished = (
+            self._on_call_finished if isinstance(on_call_finished, NotGiven) else on_call_finished
+        )
+        return copied
 
     with_options = copy
 
@@ -672,6 +684,8 @@ class AsyncBedrockOpenAI(AsyncOpenAI):
         websocket_base_url: str | httpx2.URL | None = None,
         timeout: float | Timeout | None | NotGiven = NOT_GIVEN,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        on_retry: _retry.AsyncRetryCallback | None = None,
+        on_call_finished: _retry.AsyncCallFinishedCallback | None = None,
         default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
         http_client: httpx2.AsyncClient | None = None,
@@ -709,6 +723,8 @@ class AsyncBedrockOpenAI(AsyncOpenAI):
             websocket_base_url=websocket_base_url,
             timeout=timeout,
             max_retries=max_retries,
+            on_retry=on_retry,
+            on_call_finished=on_call_finished,
             default_headers=default_headers,
             default_query=default_query,
             http_client=http_client,
@@ -793,6 +809,8 @@ class AsyncBedrockOpenAI(AsyncOpenAI):
         timeout: float | Timeout | None | NotGiven = NOT_GIVEN,
         http_client: httpx2.AsyncClient | None = None,
         max_retries: int | NotGiven = NOT_GIVEN,
+        on_retry: _retry.AsyncRetryCallback | None | NotGiven = NOT_GIVEN,
+        on_call_finished: _retry.AsyncCallFinishedCallback | None | NotGiven = NOT_GIVEN,
         default_headers: Mapping[str, str] | None = None,
         set_default_headers: Mapping[str, str] | None = None,
         default_query: Mapping[str, object] | None = None,
@@ -877,7 +895,12 @@ class AsyncBedrockOpenAI(AsyncOpenAI):
                 for name, value in constructor_kwargs.items()
                 if value is not None or _constructor_accepts_keyword(self.__class__.__init__, name)
             }
-        return self.__class__(**constructor_kwargs)
+        copied = self.__class__(**constructor_kwargs)
+        copied._on_retry = self._on_retry if isinstance(on_retry, NotGiven) else on_retry
+        copied._on_call_finished = (
+            self._on_call_finished if isinstance(on_call_finished, NotGiven) else on_call_finished
+        )
+        return copied
 
     with_options = copy
 
