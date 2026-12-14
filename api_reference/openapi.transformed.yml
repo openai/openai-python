@@ -56239,7 +56239,14 @@ components:
       - $ref: '#/components/schemas/ModelIdsResponses'
       - type: string
       - type: 'null'
-      description: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+      description: |
+        Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+
+        The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+        organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a
+        supported explicit model ID available to your project. For response creation requests, choose
+        an access_programs.cyber value compatible with the model and your approved access. See
+        https://developers.openai.com/api/docs/guides/daybreak.
     ModelIdsLive:
       description: The Live model. Required in the session configuration for every transport; do not pass it as a URL query parameter.
       example: gpt-live-1.1
@@ -56312,6 +56319,10 @@ components:
             message: 'Announced shutdown date: 2026-12-11. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
           gpt-5.1-codex-max:
             message: 'Announced shutdown date: 2026-07-23. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
+          gpt-daybreak-blue-latest:
+            message: The gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated. For organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a supported explicit model ID available to your project. For response creation requests, choose an access_programs.cyber value compatible with the model and your approved access. See https://developers.openai.com/api/docs/guides/daybreak.
+          gpt-daybreak-red-latest:
+            message: The gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated. For organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a supported explicit model ID available to your project. For response creation requests, choose an access_programs.cyber value compatible with the model and your approved access. See https://developers.openai.com/api/docs/guides/daybreak.
           o3-pro:
             message: 'Announced shutdown date: 2026-12-11. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
           gpt-5-pro:
@@ -69665,6 +69676,12 @@ components:
             offers a wide range of models with different capabilities, performance
             characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
             to browse and compare available models.
+
+            The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+            organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a
+            supported explicit model ID available to your project. For response creation requests,
+            choose an access_programs.cyber value compatible with the model and your approved access.
+            See https://developers.openai.com/api/docs/guides/daybreak.
           $ref: '#/components/schemas/ModelIdsResponses'
         background:
           anyOf:
@@ -107926,7 +107943,14 @@ components:
       - $ref: '#/components/schemas/BetaModelIdsResponses'
       - type: string
       - type: 'null'
-      description: Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+      description: |
+        Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+
+        The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+        organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a
+        supported explicit model ID available to your project. For response creation requests, choose
+        an access_programs.cyber value compatible with the model and your approved access. See
+        https://developers.openai.com/api/docs/guides/daybreak.
     BetaModelIdsResponses:
       example: gpt-6.3-astra
       anyOf:
@@ -107989,6 +108013,10 @@ components:
             message: 'Announced shutdown date: 2026-12-11. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
           gpt-5.1-codex-max:
             message: 'Announced shutdown date: 2026-07-23. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
+          gpt-daybreak-blue-latest:
+            message: The gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated. For organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a supported explicit model ID available to your project. For response creation requests, choose an access_programs.cyber value compatible with the model and your approved access. See https://developers.openai.com/api/docs/guides/daybreak.
+          gpt-daybreak-red-latest:
+            message: The gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated. For organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a supported explicit model ID available to your project. For response creation requests, choose an access_programs.cyber value compatible with the model and your approved access. See https://developers.openai.com/api/docs/guides/daybreak.
           o3-pro:
             message: 'Announced shutdown date: 2026-12-11. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
           gpt-5-pro:
@@ -110460,6 +110488,12 @@ components:
             offers a wide range of models with different capabilities, performance
             characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
             to browse and compare available models.
+
+            The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+            organizations with an approved exception, retirement is scheduled for 2026-12-14. Use a
+            supported explicit model ID available to your project. For response creation requests,
+            choose an access_programs.cyber value compatible with the model and your approved access.
+            See https://developers.openai.com/api/docs/guides/daybreak.
           $ref: '#/components/schemas/BetaModelIdsResponses'
         background:
           anyOf:
