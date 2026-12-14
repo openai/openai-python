@@ -601,6 +601,13 @@ class Responses(SyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
+
           moderation: Configuration for running moderation on the input and output of this response.
 
           parallel_tool_calls: Whether to allow the model to run tool calls in parallel.
@@ -913,6 +920,13 @@ class Responses(SyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
+
           moderation: Configuration for running moderation on the input and output of this response.
 
           parallel_tool_calls: Whether to allow the model to run tool calls in parallel.
@@ -1217,6 +1231,13 @@ class Responses(SyncAPIResource):
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
+
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
 
           moderation: Configuration for running moderation on the input and output of this response.
 
@@ -1915,6 +1936,13 @@ class Responses(SyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -1991,6 +2019,13 @@ class Responses(SyncAPIResource):
               - "gpt-3.5-turbo-1106": Announced shutdown date: 2026-09-28. See
                 https://developers.openai.com/api/docs/deprecations for details and
                 recommended replacements.
+              - "gpt-daybreak-blue-latest", "gpt-daybreak-red-latest": The
+                gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated.
+                For organizations with an approved exception, retirement is scheduled for
+                2026-12-14. Use a supported explicit model ID available to your project. For
+                response creation requests, choose an access_programs.cyber value compatible
+                with the model and your approved access. See
+                https://developers.openai.com/api/docs/guides/daybreak.
 
           image: Request level image options.
 
@@ -2620,6 +2655,13 @@ class AsyncResponses(AsyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
+
           moderation: Configuration for running moderation on the input and output of this response.
 
           parallel_tool_calls: Whether to allow the model to run tool calls in parallel.
@@ -2932,6 +2974,13 @@ class AsyncResponses(AsyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
+
           moderation: Configuration for running moderation on the input and output of this response.
 
           parallel_tool_calls: Whether to allow the model to run tool calls in parallel.
@@ -3236,6 +3285,13 @@ class AsyncResponses(AsyncAPIResource):
               and price points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
+
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
 
           moderation: Configuration for running moderation on the input and output of this response.
 
@@ -3934,6 +3990,13 @@ class AsyncResponses(AsyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
+              organizations with an approved exception, retirement is scheduled for
+              2026-12-14. Use a supported explicit model ID available to your project. For
+              response creation requests, choose an access_programs.cyber value compatible
+              with the model and your approved access. See
+              https://developers.openai.com/api/docs/guides/daybreak.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -4010,6 +4073,13 @@ class AsyncResponses(AsyncAPIResource):
               - "gpt-3.5-turbo-1106": Announced shutdown date: 2026-09-28. See
                 https://developers.openai.com/api/docs/deprecations for details and
                 recommended replacements.
+              - "gpt-daybreak-blue-latest", "gpt-daybreak-red-latest": The
+                gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated.
+                For organizations with an approved exception, retirement is scheduled for
+                2026-12-14. Use a supported explicit model ID available to your project. For
+                response creation requests, choose an access_programs.cyber value compatible
+                with the model and your approved access. See
+                https://developers.openai.com/api/docs/guides/daybreak.
 
           image: Request level image options.
 
