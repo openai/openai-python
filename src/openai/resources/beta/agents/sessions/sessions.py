@@ -433,6 +433,7 @@ class Sessions(SyncAPIResource):
         *,
         after: str | Omit = omit,
         agent_id: str | Omit = omit,
+        fleet_id: str | Omit = omit,
         limit: int | Omit = omit,
         metadata: Dict[str, str] | Omit = omit,
         order: Literal["asc", "desc"] | Omit = omit,
@@ -453,6 +454,8 @@ class Sessions(SyncAPIResource):
 
           agent_id: Only return sessions whose root agent has this ID. Omit to return sessions for
               all agents.
+
+          fleet_id: Filter by authenticated fleet membership, including finalizers.
 
           limit: The maximum number of resources to return, between 1 and 100. Defaults to 20.
 
@@ -487,6 +490,7 @@ class Sessions(SyncAPIResource):
                     {
                         "after": after,
                         "agent_id": agent_id,
+                        "fleet_id": fleet_id,
                         "limit": limit,
                         "metadata": metadata,
                         "order": order,
@@ -897,6 +901,7 @@ class AsyncSessions(AsyncAPIResource):
         *,
         after: str | Omit = omit,
         agent_id: str | Omit = omit,
+        fleet_id: str | Omit = omit,
         limit: int | Omit = omit,
         metadata: Dict[str, str] | Omit = omit,
         order: Literal["asc", "desc"] | Omit = omit,
@@ -917,6 +922,8 @@ class AsyncSessions(AsyncAPIResource):
 
           agent_id: Only return sessions whose root agent has this ID. Omit to return sessions for
               all agents.
+
+          fleet_id: Filter by authenticated fleet membership, including finalizers.
 
           limit: The maximum number of resources to return, between 1 and 100. Defaults to 20.
 
@@ -951,6 +958,7 @@ class AsyncSessions(AsyncAPIResource):
                     {
                         "after": after,
                         "agent_id": agent_id,
+                        "fleet_id": fleet_id,
                         "limit": limit,
                         "metadata": metadata,
                         "order": order,

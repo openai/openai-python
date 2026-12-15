@@ -302,6 +302,7 @@ class TestSessions:
         session = client.beta.agents.sessions.list(
             after="after",
             agent_id="agent_id",
+            fleet_id="fleet_id",
             limit=1,
             metadata={"foo": "string"},
             order="asc",
@@ -656,6 +657,7 @@ class TestAsyncSessions:
         session = await async_client.beta.agents.sessions.list(
             after="after",
             agent_id="agent_id",
+            fleet_id="fleet_id",
             limit=1,
             metadata={"foo": "string"},
             order="asc",
