@@ -33,7 +33,7 @@ async def main() -> None:
         # The deployment name of the model you want to use is required. You can set it in the AZURE_OPENAI_DEPLOYMENT_NAME
         # environment variable.
         # You can find it in the Foundry portal in the "Models + endpoints" page of your Azure OpenAI resource.
-        # Example: gpt-realtime
+        # Example deployment name: my-realtime-deployment
         deployment_name = os.environ["AZURE_OPENAI_DEPLOYMENT_NAME"]
 
         base_url = endpoint.replace("https://", "wss://").rstrip("/") + "/openai/v1"

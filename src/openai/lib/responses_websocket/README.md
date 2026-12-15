@@ -31,7 +31,7 @@ async def run():
                 await lane.send(
                     {
                         "type": "response.create",
-                        "model": "gpt-4o-mini",
+                        "model": "gpt-6-luna",
                         "input": "Say hello.",
                     }
                 )

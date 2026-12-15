@@ -163,7 +163,8 @@ class Query(BaseModel):
 
 client = openai.OpenAI()
 completion = client.chat.completions.parse(
-    model="gpt-4o-2024-08-06",
+    model="gpt-6-luna",
+    reasoning_effort="none",
     messages=[
         {
             "role": "system",
@@ -177,6 +178,7 @@ completion = client.chat.completions.parse(
     tools=[
         openai.pydantic_function_tool(Query),
     ],
+    tool_choice="required",
 )
 
 tool_call = (completion.choices[0].message.tool_calls or [])[0]
