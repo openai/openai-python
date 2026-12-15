@@ -53,7 +53,11 @@ class Graders(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderRunResponse:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Run a grader.
 
         Args:
@@ -109,7 +113,11 @@ class Graders(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderValidateResponse:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Validate a grader.
 
         Args:
@@ -172,7 +180,11 @@ class AsyncGraders(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderRunResponse:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Run a grader.
 
         Args:
@@ -228,7 +240,11 @@ class AsyncGraders(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderValidateResponse:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Validate a grader.
 
         Args:

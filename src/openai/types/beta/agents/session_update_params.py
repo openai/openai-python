@@ -75,7 +75,7 @@ class AccessPrograms(TypedDict, total=False):
 class AgentReasoning(TypedDict, total=False):
     """Reasoning settings to update. Omit to keep the current effort."""
 
-    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]]
+    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent"]]
     """Omit to keep the current effort. Null selects the model's default effort."""
 
 

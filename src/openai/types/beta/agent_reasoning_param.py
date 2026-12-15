@@ -11,7 +11,7 @@ __all__ = ["AgentReasoningParam"]
 class AgentReasoningParam(TypedDict, total=False):
     """Reasoning configuration for the agent."""
 
-    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]]
+    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent"]]
     """The amount of reasoning effort the model should use.
 
     Omission lets the model select it.

@@ -78,9 +78,15 @@ class TextWatermarking(SyncAPIResource):
     ) -> OrganizationTextWatermarking:
         """Replace the organization's default text watermarking model selection.
 
-        Available
-        only to organizations enabled for text watermarking. Otherwise, returns HTTP 403
-        with code text_watermarking_unavailable, even with a valid Admin API key.
+        The bare
+        model ID covers every `service_tier` except `ultrafast`, including `default`,
+        `flex`, `fast`, and `priority`. For `auto`, the resolved tier determines the
+        selection. To enable both regular and ultrafast requests where supported, send
+        `{"enabled_model_ids": ["gpt-5.6-sol", "gpt-5.6-sol (ultrafast)"]}`. Use the
+        suffix only in watermarking settings. Keep the bare model ID in generation
+        requests. Available only to organizations enabled for text watermarking.
+        Otherwise, returns HTTP 403 with code text_watermarking_unavailable, even with a
+        valid Admin API key.
 
         Args:
           enabled_model_ids: Replace the selected model IDs. An empty list disables watermarking. Accepts at
@@ -171,9 +177,15 @@ class AsyncTextWatermarking(AsyncAPIResource):
     ) -> OrganizationTextWatermarking:
         """Replace the organization's default text watermarking model selection.
 
-        Available
-        only to organizations enabled for text watermarking. Otherwise, returns HTTP 403
-        with code text_watermarking_unavailable, even with a valid Admin API key.
+        The bare
+        model ID covers every `service_tier` except `ultrafast`, including `default`,
+        `flex`, `fast`, and `priority`. For `auto`, the resolved tier determines the
+        selection. To enable both regular and ultrafast requests where supported, send
+        `{"enabled_model_ids": ["gpt-5.6-sol", "gpt-5.6-sol (ultrafast)"]}`. Use the
+        suffix only in watermarking settings. Keep the bare model ID in generation
+        requests. Available only to organizations enabled for text watermarking.
+        Otherwise, returns HTTP 403 with code text_watermarking_unavailable, even with a
+        valid Admin API key.
 
         Args:
           enabled_model_ids: Replace the selected model IDs. An empty list disables watermarking. Accepts at

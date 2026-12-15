@@ -1,10 +1,11 @@
 # File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
 
 from typing import List, Optional
+from typing_extensions import Literal
 
 from ..._models import BaseModel
 
-__all__ = ["BetaResponseVideoMediaInput", "Audio", "Frame"]
+__all__ = ["BetaResponseVideoMediaInput", "Audio", "Frame", "PromptCacheBreakpoint"]
 
 
 class Audio(BaseModel):
@@ -38,6 +39,16 @@ class Frame(BaseModel):
     """
 
 
+class PromptCacheBreakpoint(BaseModel):
+    """Marks the end of the prompt prefix through all frames and audio in this read."""
+
+    mode: Literal["explicit"]
+    """The breakpoint mode. Always `explicit`."""
+
+    ttl: Optional[Literal["30m", "12h"]] = None
+    """The minimum lifetime of this cache breakpoint. Defaults to the request TTL."""
+
+
 class BetaResponseVideoMediaInput(BaseModel):
     """Timestamped frames and audio for a requested video interval."""
 
@@ -50,3 +61,6 @@ class BetaResponseVideoMediaInput(BaseModel):
     server read, replay the returned media unchanged. The requested interval may
     contain only audio or only frames, even when both were requested.
     """
+
+    prompt_cache_breakpoint: Optional[PromptCacheBreakpoint] = None
+    """Marks the end of the prompt prefix through all frames and audio in this read."""
