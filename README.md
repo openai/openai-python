@@ -383,7 +383,7 @@ from openai import AsyncOpenAI, OpenAIError
 async def main():
     client = AsyncOpenAI()
 
-    async with client.realtime.connect(model="gpt-realtime-2") as connection:
+    async with client.realtime.connect(model="gpt-realtime-2.1") as connection:
         await connection.session.update(session={"type": "realtime", "output_modalities": ["text"]})
 
         await connection.conversation.item.create(
@@ -426,7 +426,7 @@ to your event loop without raising an exception.
 ```py
 client = AsyncOpenAI()
 
-async with client.realtime.connect(model="gpt-realtime-2") as connection:
+async with client.realtime.connect(model="gpt-realtime-2.1") as connection:
     ...
     async for event in connection:
         if event.type == "error":
@@ -562,7 +562,7 @@ import io
 
 audio = io.BytesIO(audio_bytes)
 transcription = client.audio.transcriptions.create(
-    model="gpt-4o-transcribe",
+    model="gpt-transcribe",
     file=("audio.wav", audio, "audio/wav"),
 )
 ```
@@ -677,9 +677,11 @@ from openai import OpenAI
 client = OpenAI()
 
 try:
-    client.fine_tuning.jobs.create(
-        model="gpt-4o",
-        training_file="file-abc123",
+    # A negative token limit triggers an HTTP 400 BadRequestError.
+    client.responses.create(
+        model="gpt-6.2-sol",
+        input="Hello!",
+        max_output_tokens=-1,
     )
 except openai.APIConnectionError as e:
     print("The server could not be reached")
