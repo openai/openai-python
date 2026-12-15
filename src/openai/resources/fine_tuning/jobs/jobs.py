@@ -79,7 +79,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Creates a fine-tuning job which begins the process of creating a new model from
         a given dataset.
 
@@ -194,7 +198,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Get info about a fine-tuning job.
 
         [Learn more about fine-tuning](https://developers.openai.com/api/docs/guides/model-optimization)
@@ -235,7 +243,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[FineTuningJob]:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         List your organization's fine-tuning jobs
 
         Args:
@@ -291,7 +303,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Immediately cancel a fine-tune job.
 
         Args:
@@ -330,7 +346,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[FineTuningJobEvent]:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Get status updates for a fine-tuning job.
 
         Args:
@@ -379,7 +399,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Pause a fine-tune job.
 
         Args:
@@ -416,7 +440,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Resume a fine-tune job.
 
         Args:
@@ -491,7 +519,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Creates a fine-tuning job which begins the process of creating a new model from
         a given dataset.
 
@@ -606,7 +638,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Get info about a fine-tuning job.
 
         [Learn more about fine-tuning](https://developers.openai.com/api/docs/guides/model-optimization)
@@ -647,7 +683,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[FineTuningJob, AsyncCursorPage[FineTuningJob]]:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         List your organization's fine-tuning jobs
 
         Args:
@@ -703,7 +743,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Immediately cancel a fine-tune job.
 
         Args:
@@ -742,7 +786,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[FineTuningJobEvent, AsyncCursorPage[FineTuningJobEvent]]:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Get status updates for a fine-tuning job.
 
         Args:
@@ -791,7 +839,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Pause a fine-tune job.
 
         Args:
@@ -828,7 +880,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         Resume a fine-tune job.
 
         Args:

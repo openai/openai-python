@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Iterable
-from typing_extensions import Required, TypedDict
+from typing import Iterable, Optional
+from typing_extensions import Literal, Required, TypedDict
 
-__all__ = ["ResponseVideoMediaInputParam", "Audio", "Frame"]
+__all__ = ["ResponseVideoMediaInputParam", "Audio", "Frame", "PromptCacheBreakpoint"]
 
 
 class Audio(TypedDict, total=False):
@@ -39,6 +39,16 @@ class Frame(TypedDict, total=False):
     """
 
 
+class PromptCacheBreakpoint(TypedDict, total=False):
+    """Marks the end of the prompt prefix through all frames and audio in this read."""
+
+    mode: Required[Literal["explicit"]]
+    """The breakpoint mode. Always `explicit`."""
+
+    ttl: Literal["30m", "12h"]
+    """The minimum lifetime of this cache breakpoint. Defaults to the request TTL."""
+
+
 class ResponseVideoMediaInputParam(TypedDict, total=False):
     """Timestamped frames and audio for a requested video interval."""
 
@@ -51,3 +61,6 @@ class ResponseVideoMediaInputParam(TypedDict, total=False):
     server read, replay the returned media unchanged. The requested interval may
     contain only audio or only frames, even when both were requested.
     """
+
+    prompt_cache_breakpoint: Optional[PromptCacheBreakpoint]
+    """Marks the end of the prompt prefix through all frames and audio in this read."""

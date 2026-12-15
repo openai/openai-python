@@ -11,7 +11,7 @@ __all__ = ["AgentReasoning"]
 class AgentReasoning(BaseModel):
     """The reasoning configuration used by an agent."""
 
-    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]] = None
+    effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "persistent"]] = None
     """
     The requested reasoning effort, or `null` when the model selects its own
     default.

@@ -53,7 +53,11 @@ class Checkpoints(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[FineTuningJobCheckpoint]:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         List checkpoints for a fine-tuning job.
 
         Args:
@@ -127,7 +131,11 @@ class AsyncCheckpoints(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[FineTuningJobCheckpoint, AsyncCursorPage[FineTuningJobCheckpoint]]:
-        """
+        """This endpoint shuts down on December 15, 2026.
+
+        See the
+        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
         List checkpoints for a fine-tuning job.
 
         Args:
