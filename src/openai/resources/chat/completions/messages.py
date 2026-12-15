@@ -58,10 +58,8 @@ class Messages(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[ChatCompletionStoreMessage]:
-        """Get the messages in a stored chat completion.
-
-        Only Chat Completions that have
-        been created with the `store` parameter set to `true` will be returned.
+        """
+        Get the messages in a stored chat completion.
 
         Args:
           after: Identifier for the last message from the previous pagination request.
@@ -141,10 +139,8 @@ class AsyncMessages(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[ChatCompletionStoreMessage, AsyncCursorPage[ChatCompletionStoreMessage]]:
-        """Get the messages in a stored chat completion.
-
-        Only Chat Completions that have
-        been created with the `store` parameter set to `true` will be returned.
+        """
+        Get the messages in a stored chat completion.
 
         Args:
           after: Identifier for the last message from the previous pagination request.
