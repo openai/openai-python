@@ -499,11 +499,11 @@
     },
     "src/openai/resources/chat/completions/completions.py": {
       "mode": "100644",
-      "sha256": "68f60bc8ae28f4ea8e290b5ad1024bccd720aa8523802657eef2f1b1667b4ea3"
+      "sha256": "1bea07cef105bd68d22fdf6fae572251dd559c9d20da0d78c1042a8ec1cc9f30"
     },
     "src/openai/resources/chat/completions/messages.py": {
       "mode": "100644",
-      "sha256": "25bd83719085da7f6dbbef53718229a9dfa0571c20db94986fa7a57b99cadd35"
+      "sha256": "812f38cfa17db033ac5343b0e091315f3104ac1924ebb6995a7d9147500cc757"
     },
     "src/openai/resources/completions.py": {
       "mode": "100644",
@@ -4551,7 +4551,7 @@
     },
     "src/openai/types/chat/completion_create_params.py": {
       "mode": "100644",
-      "sha256": "3104ce99e52ac176e08070429c2919e40a20e745b14fd697a09a5def69b7dbb2"
+      "sha256": "468fd4981898ffe7da3536ce1c334e781dde0b86167e985fb99fe99c78551643"
     },
     "src/openai/types/chat/completion_list_params.py": {
       "mode": "100644",
