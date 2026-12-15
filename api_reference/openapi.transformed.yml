@@ -34467,6 +34467,14 @@ paths:
           minLength: 0
           maxLength: 1048576
         description: Return resources after this resource ID in the selected order.
+      - name: fleet_id
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        description: Filter by authenticated fleet membership, including finalizers.
       - name: agent_id
         in: query
         required: false
