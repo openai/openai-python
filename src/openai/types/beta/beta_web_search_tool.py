@@ -5,7 +5,7 @@ from typing_extensions import Literal
 
 from ..._models import BaseModel
 
-__all__ = ["BetaWebSearchTool", "Filters", "UserLocation"]
+__all__ = ["BetaWebSearchTool", "Filters", "ImageSettings", "UserLocation"]
 
 
 class Filters(BaseModel):
@@ -19,6 +19,16 @@ class Filters(BaseModel):
 
     Example: `["pubmed.ncbi.nlm.nih.gov"]`
     """
+
+
+class ImageSettings(BaseModel):
+    """Image settings applied to web search."""
+
+    caption: Optional[bool] = None
+    """Whether to include captions for image results."""
+
+    max_results: Optional[int] = None
+    """The maximum number of image results to return."""
 
 
 class UserLocation(BaseModel):
@@ -73,6 +83,12 @@ class BetaWebSearchTool(BaseModel):
 
     filters: Optional[Filters] = None
     """Filters for the search."""
+
+    image_settings: Optional[ImageSettings] = None
+    """Image settings applied to web search."""
+
+    search_content_types: Optional[List[Literal["text", "image"]]] = None
+    """The content types to include in web search results."""
 
     search_context_size: Optional[Literal["low", "medium", "high"]] = None
     """High level guidance for the amount of context window space to use for the

@@ -14,6 +14,9 @@ __all__ = [
     "ActionSearchSource",
     "ActionOpenPage",
     "ActionFind",
+    "Result",
+    "ResultText",
+    "ResultImage",
 ]
 
 
@@ -69,6 +72,63 @@ class ActionFind(TypedDict, total=False):
 Action: TypeAlias = Union[ActionSearch, ActionOpenPage, ActionFind]
 
 
+class ResultText(TypedDict, total=False):
+    type: Required[Literal["text_result"]]
+
+    snippet: str
+    """The snippet of the webpage result."""
+
+    title: str
+    """The title of the webpage result."""
+
+    url: str
+    """The URL of the webpage result."""
+
+
+class ResultImage(TypedDict, total=False):
+    caption: Required[Optional[str]]
+    """An optional caption describing the image result."""
+
+    image_url: Required[str]
+    """The canonical image URL for the result."""
+
+    source_website_url: Required[str]
+    """The source website that published the image."""
+
+    thumbnail_url: Required[Optional[str]]
+    """An optional thumbnail URL for the image result."""
+
+    type: Required[Literal["image_result"]]
+    """The result type. Always `image_result`."""
+
+    image_height: int
+    """Indexed original image height in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+    image_width: int
+    """Indexed original image width in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+    thumbnail_height: int
+    """Indexed thumbnail height in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+    thumbnail_width: int
+    """Indexed thumbnail width in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+
+Result: TypeAlias = Union[ResultText, ResultImage]
+
+
 class ResponseFunctionWebSearchParam(TypedDict, total=False):
     """The results of a web search tool call.
 
@@ -90,3 +150,5 @@ class ResponseFunctionWebSearchParam(TypedDict, total=False):
 
     type: Required[Literal["web_search_call"]]
     """The type of the web search tool call. Always `web_search_call`."""
+
+    results: Optional[Iterable[Result]]

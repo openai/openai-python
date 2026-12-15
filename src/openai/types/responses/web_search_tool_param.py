@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import List, Optional
 from typing_extensions import Literal, Required, TypedDict
 
 from ..._types import SequenceNotStr
 
-__all__ = ["WebSearchToolParam", "Filters", "UserLocation"]
+__all__ = ["WebSearchToolParam", "Filters", "ImageSettings", "UserLocation"]
 
 
 class Filters(TypedDict, total=False):
@@ -21,6 +21,16 @@ class Filters(TypedDict, total=False):
 
     Example: `["pubmed.ncbi.nlm.nih.gov"]`
     """
+
+
+class ImageSettings(TypedDict, total=False):
+    """Image settings applied to web search."""
+
+    caption: Optional[bool]
+    """Whether to include captions for image results."""
+
+    max_results: Optional[int]
+    """The maximum number of image results to return."""
 
 
 class UserLocation(TypedDict, total=False):
@@ -75,6 +85,12 @@ class WebSearchToolParam(TypedDict, total=False):
 
     filters: Optional[Filters]
     """Filters for the search."""
+
+    image_settings: ImageSettings
+    """Image settings applied to web search."""
+
+    search_content_types: List[Literal["text", "image"]]
+    """The content types to include in web search results."""
 
     search_context_size: Literal["low", "medium", "high"]
     """High level guidance for the amount of context window space to use for the
