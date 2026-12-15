@@ -750,11 +750,15 @@ except openai.APIStatusError as exc:
 
 ## Retries
 
-For HTTP requests, certain errors are automatically retried 2 times by default, with a short exponential backoff.
-Connection errors (for example, due to a network connectivity problem), 408 Request Timeout, 409 Conflict,
-429 Rate Limit, and >=500 Internal errors are all retried by default.
+By default, the SDK retries HTTP requests up to twice for connection errors and
+HTTP 408, 409, 429, and 5xx responses. It retries only if it can safely resend
+the request body.
 
-Requests are retried only when their body can be safely resent.
+The SDK checks `retry-after-ms` before `Retry-After` and uses exponential backoff
+if it finds no positive delay. In version 2.52.0 and later, the SDK honors delays
+up to 120 seconds. For longer delays, it raises the original error without retrying.
+If you [manage retries yourself](https://developers.openai.com/api/docs/guides/rate-limits#when-to-manage-retries-yourself),
+wait for the full delay before retrying a temporary failure.
 
 You can use the `max_retries` option to configure or disable retry settings:
 
