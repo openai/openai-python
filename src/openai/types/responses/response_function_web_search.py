@@ -6,7 +6,17 @@ from typing_extensions import Literal, Annotated, TypeAlias
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
 
-__all__ = ["ResponseFunctionWebSearch", "Action", "ActionSearch", "ActionSearchSource", "ActionOpenPage", "ActionFind"]
+__all__ = [
+    "ResponseFunctionWebSearch",
+    "Action",
+    "ActionSearch",
+    "ActionSearchSource",
+    "ActionOpenPage",
+    "ActionFind",
+    "Result",
+    "ResultText",
+    "ResultImage",
+]
 
 
 class ActionSearchSource(BaseModel):
@@ -61,6 +71,63 @@ class ActionFind(BaseModel):
 Action: TypeAlias = Annotated[Union[ActionSearch, ActionOpenPage, ActionFind], PropertyInfo(discriminator="type")]
 
 
+class ResultText(BaseModel):
+    type: Literal["text_result"]
+
+    snippet: Optional[str] = None
+    """The snippet of the webpage result."""
+
+    title: Optional[str] = None
+    """The title of the webpage result."""
+
+    url: Optional[str] = None
+    """The URL of the webpage result."""
+
+
+class ResultImage(BaseModel):
+    caption: Optional[str] = None
+    """An optional caption describing the image result."""
+
+    image_url: str
+    """The canonical image URL for the result."""
+
+    source_website_url: str
+    """The source website that published the image."""
+
+    thumbnail_url: Optional[str] = None
+    """An optional thumbnail URL for the image result."""
+
+    type: Literal["image_result"]
+    """The result type. Always `image_result`."""
+
+    image_height: Optional[int] = None
+    """Indexed original image height in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+    image_width: Optional[int] = None
+    """Indexed original image width in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+    thumbnail_height: Optional[int] = None
+    """Indexed thumbnail height in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+    thumbnail_width: Optional[int] = None
+    """Indexed thumbnail width in pixels, when available.
+
+    May differ from the current asset.
+    """
+
+
+Result: TypeAlias = Annotated[Union[ResultText, ResultImage], PropertyInfo(discriminator="type")]
+
+
 class ResponseFunctionWebSearch(BaseModel):
     """The results of a web search tool call.
 
@@ -82,3 +149,5 @@ class ResponseFunctionWebSearch(BaseModel):
 
     type: Literal["web_search_call"]
     """The type of the web search tool call. Always `web_search_call`."""
+
+    results: Optional[List[Result]] = None
