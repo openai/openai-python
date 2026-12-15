@@ -1919,7 +1919,7 @@
     },
     "src/openai/types/beta/agent_session.py": {
       "mode": "100644",
-      "sha256": "91d22a3912116270448bd9f44118b7196315760ce5e0b6ee07f7f1c4dd4d7571"
+      "sha256": "5633a914cecf78fda967299f3923613235b6f43a18e93c0b4bd33d01cf8ed6cd"
     },
     "src/openai/types/beta/agent_session_assistant_message.py": {
       "mode": "100644",
