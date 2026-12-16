@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-from typing import Callable, get_args, get_type_hints
+from typing import Any, Callable, get_args, get_type_hints
 from dataclasses import FrozenInstanceError
 from unittest.mock import patch
 from collections.abc import Iterator, AsyncIterator
+from typing_extensions import override
 
 import anyio
 import httpx2
@@ -695,6 +696,67 @@ class _InterruptedBody(httpx2.SyncByteStream, httpx2.AsyncByteStream):
 
     async def aclose(self) -> None:
         self.closed = True
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_custom_send_leaves_buffering_to_sdk(is_async: bool) -> None:
+    sizes: list[tuple[int, int | None]] = []
+
+    def record(response: httpx2.Response, stream: bool) -> httpx2.Response:
+        if stream:
+            assert not response.is_stream_consumed
+        sizes.append((response.status_code, None if stream else len(response.content)))
+        return response
+
+    class SyncClient(httpx2.Client):
+        @override
+        def send(self, request: httpx2.Request, *, stream: bool = False, **kwargs: Any) -> httpx2.Response:
+            return record(super().send(request, stream=stream, **kwargs), stream)
+
+    class AsyncClient(httpx2.AsyncClient):
+        @override
+        async def send(self, request: httpx2.Request, *, stream: bool = False, **kwargs: Any) -> httpx2.Response:
+            return record(await super().send(request, stream=stream, **kwargs), stream)
+
+    payload = b'{"object":"list","data":[]}'
+    interrupted = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body"))
+    responses = iter(
+        [
+            httpx2.Response(200, stream=httpx2.ByteStream(payload)),
+            httpx2.Response(503, headers={"x-should-retry": "false"}, stream=interrupted),
+        ]
+    )
+    transport = httpx2.MockTransport(lambda _: next(responses))
+    finished: list[CallFinishedEvent] = []
+    if is_async:
+        client: OpenAI | AsyncOpenAI = AsyncOpenAI(
+            api_key="synthetic-key", base_url=BASE_URL, http_client=AsyncClient(transport=transport, trust_env=False)
+        )
+    else:
+        client = OpenAI(
+            api_key="synthetic-key", base_url=BASE_URL, http_client=SyncClient(transport=transport, trust_env=False)
+        )
+
+    try:
+        client = client.with_options(on_call_finished=finished.append)
+        if isinstance(client, AsyncOpenAI):
+            raw = await client.models.with_raw_response.list()
+        else:
+            raw = client.models.with_raw_response.list()
+        assert raw.http_response.content == payload
+        assert raw.http_response.is_closed
+        assert raw.parse().data == []
+        assert raw.call_summary is finished[0]
+        assert sizes == [(200, None)]
+        with pytest.raises(APIConnectionError) as caught:
+            await send(client)
+    finally:
+        await close(client)
+
+    assert sizes == [(200, None), (503, None)]
+    assert interrupted.closed and caught.value.__cause__ is interrupted.error
+    assert [event.outcome for event in finished] == ["success", "error"]
+    assert (finished[1].status_code, finished[1].attempts_sent, finished[1].stop_reason) == (503, 1, "non_retryable")
 
 
 @pytest.mark.parametrize("is_async", [False, True])

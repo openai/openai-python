@@ -153,6 +153,51 @@ If you subclass an HTTP authentication or transport interface, subclass the
 matching `httpx2` class. Third-party instrumentation, tracing middleware, and
 auth integrations must explicitly support HTTPX2.
 
+## If you override `send()`
+
+The SDK now calls `send(request, stream=True)` even for non-streaming
+requests. It reads the headers first so it can honor `x-should-retry: false`
+if the body read fails. The SDK still buffers non-streaming responses,
+including those from `.with_raw_response`.
+
+In a custom `send()`, pass `stream` through to `super().send()`. When
+`stream=True`, inspect only the status and headers. Return the response unread.
+Accessing `.content` too early raises `ResponseNotRead`, and `.elapsed`
+isn't available until the response closes. If your override raises before
+returning the response, close it with `response.close()` or
+`await response.aclose()`.
+
+Code inside `if not stream` now skips these calls. Only buffered responses
+let you read `.content` as soon as the SDK call returns. To track failures
+and elapsed seconds, including retry waits, use
+[`on_call_finished`](README.md#observing-retries) on your existing `OpenAI`
+client. The callback and `CallFinishedEvent` require SDK 3.69.0 or later.
+
+```python
+from openai import CallFinishedEvent
+
+
+def record_call(event: CallFinishedEvent) -> None:
+    print(event.outcome, event.elapsed)
+
+
+observed = client.with_options(on_call_finished=record_call)
+response = observed.models.with_raw_response.list()
+print(len(response.http_response.content))
+```
+
+With `AsyncOpenAI`, use `await observed.models.with_raw_response.list()`.
+If you set `stream=True` on the SDK request, `.with_raw_response` leaves
+the body unread. For successful streaming calls, the callback runs when
+the SDK hands you the stream. Time the read and handle errors separately.
+
+A custom client or response hook might read the body before the SDK gets
+the response. If that read raises a transport error, the SDK can't see
+the stop header and may retry. Set `max_retries=0` to disable the SDK's
+API retry loop. With workload identity, the SDK can still refresh the
+token and resend a replayable request after a 401. Your HTTP transport
+can also retry independently.
+
 ## Raw responses, streaming, and exceptions
 
 Parsed SDK response models are unchanged. When using a native HTTPX2 client,
