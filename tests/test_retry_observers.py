@@ -3,14 +3,14 @@ from __future__ import annotations
 import json
 import asyncio
 import inspect
+import contextlib
+import email.parser
+import email.policy
+import collections.abc
 import concurrent.futures
-from email import policy
 from typing import Callable, get_args, get_type_hints
-from contextlib import AbstractAsyncContextManager
 from dataclasses import FrozenInstanceError
-from email.parser import BytesParser
 from unittest.mock import patch
-from collections.abc import Iterator, AsyncIterator
 
 import anyio
 import httpx2
@@ -549,11 +549,11 @@ AUDIO_INPUT = b"\x00private audio\xff"
 
 def truncated_audio_reply(endpoint: str) -> httpx2.Response:
     class Body(httpx2.SyncByteStream, httpx2.AsyncByteStream):
-        def __iter__(self) -> Iterator[bytes]:
+        def __iter__(self) -> collections.abc.Iterator[bytes]:
             yield b"private prefix" if endpoint == "speech" else b'{"text":"private'
             raise httpx2.RemoteProtocolError("incomplete body")
 
-        async def __aiter__(self) -> AsyncIterator[bytes]:
+        async def __aiter__(self) -> collections.abc.AsyncIterator[bytes]:
             for chunk in self:
                 yield chunk
 
@@ -568,7 +568,7 @@ async def send_audio(client: OpenAI | AsyncOpenAI, method: str, chunks: list[byt
         stream = client.audio.speech.with_streaming_response.create(
             model="synthetic", voice="alloy", input="private text", response_format="wav"
         )
-        if isinstance(stream, AbstractAsyncContextManager):
+        if isinstance(stream, contextlib.AbstractAsyncContextManager):
             async with stream as response:
                 async for chunk in response.iter_bytes():
                     chunks.append(chunk)
@@ -676,7 +676,7 @@ async def test_audio_post_before_handoff(is_async: bool, method: str, failure: s
                 "response_format": "wav",
             }
         else:
-            message = BytesParser(policy=policy.default).parsebytes(
+            message = email.parser.BytesParser(policy=email.policy.default).parsebytes(
                 f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode() + request.content
             )
             assert message.get_content_type() == "multipart/form-data" and not message.defects

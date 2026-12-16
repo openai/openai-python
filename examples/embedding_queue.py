@@ -104,6 +104,26 @@ class Result:
     _claim: object | None = field(default=None, init=False, repr=False, compare=False)
 
 
+def has_all_embeddings(body: object, count: int) -> bool:
+    """Each input needs one usable vector. Results can arrive out of order."""
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, list):
+        return False
+    missing = set(range(count))
+    for item in data:
+        if not isinstance(item, dict):
+            return False
+        index, vector = item.get("index"), item.get("embedding")
+        if type(index) is not int or index not in missing:
+            return False
+        if not isinstance(vector, list) or not vector:
+            return False
+        if not all(type(value) in (int, float) and math.isfinite(value) for value in vector):
+            return False
+        missing.remove(index)
+    return not missing
+
+
 def batches(inputs: list[list[int]], token_limit: int) -> list[list[list[int]]]:
     """Pack whole inputs; a single oversized input needs caller correction."""
     token_limit = min(token_limit, MAX_REQUEST_TOKENS)
@@ -270,7 +290,9 @@ class QueueRunner:
             previous = progress[job.name]
             progress[job.name] = pending
             try:
-                output = await client.embeddings.create(model=self.model, input=job.inputs, encoding_format="float")
+                response = await client.embeddings.with_raw_response.create(
+                    model=self.model, input=job.inputs, encoding_format="float"
+                )
             except (asyncio.CancelledError, concurrent.futures.CancelledError):
                 if events and events[0].attempts_sent == 0:
                     progress[job.name] = previous
@@ -287,7 +309,16 @@ class QueueRunner:
                 else:
                     raise
             else:
-                progress[job.name] = Result("completed", attempts, output=output)
+                try:
+                    # Check the JSON before parsing can turn a boolean into a float.
+                    if not has_all_embeddings(response.http_response.json(), len(job.inputs)):
+                        raise ValueError("Expected one nonempty vector of finite numbers per input index")
+                    output = response.parse()
+                except (ValueError, OverflowError, OpenAIError) as error:
+                    # The service may have processed the batch. Keep the original unknown result for reconciliation.
+                    pending.error = error
+                else:
+                    progress[job.name] = Result("completed", attempts, output=output)
             finally:
                 if events and observer is not None:
                     # During cancellation cleanup the timer can no longer interrupt a slow observer.
@@ -431,7 +462,7 @@ async def main() -> None:
             200,
             json={
                 "object": "list",
-                "data": [],
+                "data": [{"object": "embedding", "index": 0, "embedding": [0.5]}],
                 "model": "synthetic-embedding-model",
                 "usage": {"prompt_tokens": 2, "total_tokens": 2},
             },

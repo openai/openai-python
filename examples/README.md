@@ -14,6 +14,9 @@ contains its own code and fixtures and can be copied independently after install
 the SDK. Helpers and guest build assets are components, not separate applications.
 No example needs imports from another example folder.
 
+The [embedding queue](#recover-from-failed-requests) and its offline test
+require SDK 3.69.0 or later.
+
 From the checkout root, install into a virtual environment:
 
 ```sh
@@ -89,10 +92,19 @@ applications, see [Realtime speech](realtime/speech.py).
 
 ## Recover from failed requests
 
+The embedding queue uses `CallFinishedEvent`, available in SDK 3.69.0 or later.
+If you copied the example, install the SDK in your virtual environment with
+`python -m pip install 'openai>=3.69.0'`.
+
 Run `python examples/embedding_queue.py` from the checkout root. The offline
-example finishes two jobs in three sends. Its workers reserve requests and
-tokens before dispatch and share a cooldown after a temporary throttle. The
-queue owns the retry budget, so it disables SDK retries.
+example prints `Completed 2 jobs in 3 sends`. Its workers reserve requests
+and tokens before dispatch and share a cooldown after a temporary throttle.
+The queue owns the retry budget, so it disables SDK retries.
+
+The queue uses private SDK interfaces. It reads `_on_call_finished` and calls
+`_retry.notify_async` to forward the client's completion callback. It also
+uses `_exceptions.SubjectTokenProviderError` to recognize failures before
+dispatch. Retest these paths when you upgrade the SDK.
 
 For real work, create a `Profile` with your configured client and local aliases
 for its organization, project, and API key. Give each job the matching profile
@@ -115,8 +127,16 @@ await runner.run(jobs, progress=progress)
 ```
 
 Keep completed outputs. `unsent` jobs never started. A `deferred` job has a
-known rejection. A timeout or disconnect after a send can leave the outcome
-`unknown`. Check whether the job finished before you consider another send.
+known rejection. Each input index needs one nonempty vector of finite numbers.
+The vectors can arrive in any order. An unusable result, a timeout, or a
+disconnect after a send can leave the outcome `unknown`. Check whether the
+job finished before you consider another send.
+
+For large batches, allow for the cost of decoding the JSON twice. The queue
+checks the raw coordinates before the SDK parses the typed response.
+The `on_call_finished` callback can report success even if the vectors are
+unusable. Count completed jobs from the entries in `progress` whose `state`
+is `completed`.
 
 A confirmed billing denial pauses the affected organization, project, or key.
 The notice links to settings. Use the paused result's `scope` to identify the
@@ -148,8 +168,11 @@ From the checkout root, run either program.
 
 - `python examples/stream_outcomes.py` prints the stream outcome. Connect your
   stop button to the example's event to cancel a read. An HTTP success can
-  still end in a failed or interrupted stream. Track the terminal event
-  separately and keep a billing pause across scheduled runs.
+  still end in a failed or interrupted stream. For a `response.completed`
+  event, the example checks for a nonempty response ID and an output list.
+  A conflicting status, an error, or incomplete details signal failure.
+  The example keeps any error code. Track the stream outcome separately
+  and keep a billing pause across scheduled runs.
 - `python examples/stateless_responses.py` sends two text requests with
   storage disabled. It passes the full first output to the second request
   in order. A refusal counts as a reply. Reasoning and intermediate
@@ -233,7 +256,8 @@ DALL-E URL. Azure and Bedrock deployment IDs remain provider-specific.
 
 ## Tests
 
-Offline check, no API credentials required:
+Run the offline checks from `examples/` without API credentials. The
+embedding queue check requires SDK 3.69.0 or later.
 
 ```sh
 python test_examples.py -v

@@ -26,6 +26,10 @@ def job(sdk: AsyncOpenAI, name: str, *, org: Scope = ORG, project: Scope = PROJE
     return Job(name, [[int(name)]], Profile(sdk, org.name, project.name, "key-a"), rate)
 
 
+def embedding(index: int) -> dict[str, object]:
+    return {"object": "embedding", "index": index, "embedding": [index + 0.5]}
+
+
 def response(status: int = 200, code: str = "rate_limit_exceeded", **headers: str) -> httpx2.Response:
     if status != 200:
         return httpx2.Response(status, headers=headers, json={"error": {"code": code, "message": "synthetic failure"}})
@@ -33,7 +37,7 @@ def response(status: int = 200, code: str = "rate_limit_exceeded", **headers: st
         200,
         json={
             "object": "list",
-            "data": [],
+            "data": [embedding(0)],
             "model": "synthetic-embedding-model",
             "usage": {"prompt_tokens": 1, "total_tokens": 1},
         },
@@ -50,6 +54,59 @@ def client(
         base_url="https://queue.test/v1",
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler), trust_env=False),
     )
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        None,
+        [],
+        [embedding(0)],
+        [embedding(0), embedding(0)],
+        [embedding(0), embedding(2)],
+        [embedding(-1), embedding(0)],
+        [embedding(0), embedding(1), embedding(2)],
+        [embedding(0), {"index": 1}],
+        [embedding(0), {"index": 1, "embedding": []}],
+        [embedding(0), {"index": 1, "embedding": [None]}],
+        [embedding(0), {"index": 1, "embedding": ["not-a-number"]}],
+        [embedding(0), {"index": 1, "embedding": [0.5, True]}],
+        [embedding(0), {"index": 1, "embedding": [float("nan")]}],
+        [embedding(0), {"index": 1, "embedding": [float("inf")]}],
+        [embedding(0), {"embedding": [0.5]}],
+        [embedding(0), {"index": True, "embedding": [0.5]}],
+    ],
+)
+async def test_unusable_embeddings_need_reconciliation(data: object) -> None:
+    sends = 0
+
+    def send(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        # The transport's JSON encoder rejects non-finite numbers before the SDK sees them.
+        body = json.dumps({**response().json(), "data": data})
+        return httpx2.Response(200, content=body, headers={"content-type": "application/json"})
+
+    async with client(send) as sdk:
+        runner = QueueRunner("synthetic")
+        pair = Job("pair", [[1], [2]], Profile(sdk, ORG.name, PROJECT.name, "key"), "pool")
+        result = (await runner.run([pair]))["pair"]
+        assert result.state == "unknown"
+        assert result.output is None and result.error is not None
+        assert result.attempts == sends == 1
+        with pytest.raises(RuntimeError):
+            runner.resume_after_billing_change(ORG)
+        runner.resume_after_billing_change(ORG, reconciled=[result])
+
+
+async def test_complete_embeddings_can_arrive_out_of_order() -> None:
+    data = [{**embedding(1), "embedding": [0, -1, 1.5]}, embedding(0)]
+    async with client(lambda _: httpx2.Response(200, json={**response().json(), "data": data})) as sdk:
+        pair = Job("pair", [[1], [2]], Profile(sdk, ORG.name, PROJECT.name, "key"), "pool")
+        result = (await QueueRunner("synthetic").run([pair]))["pair"]
+        assert result.state == "completed"
+        assert result.output is not None
+        assert [(row.index, row.embedding) for row in result.output.data] == [(1, [0, -1, 1.5]), (0, [0.5])]
 
 
 async def test_subject_token_failure_does_not_strand_a_billing_pause() -> None:

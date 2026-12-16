@@ -117,6 +117,57 @@ async def test_stream_outcomes_send_once(
     assert "synthetic-private" not in captured.out + captured.err + caplog.text
 
 
+@pytest.mark.parametrize(
+    "response, kind, code",
+    [
+        ({"id": "resp_test", "output": []}, "completed", None),
+        ({}, "failed", None),
+        ({"id": "", "output": []}, "failed", None),
+        ({"id": " ", "output": []}, "failed", None),
+        ({"id": 1, "output": []}, "failed", None),
+        ({"id": "resp_test"}, "failed", None),
+        ({"id": "resp_test", "output": None}, "failed", None),
+        ({"id": "resp_test", "output": {}}, "failed", None),
+        (
+            {"id": "resp_test", "output": [], "status": "failed", "error": {"code": "billing_not_active"}},
+            "failed",
+            "billing_not_active",
+        ),
+        ({"status": "completed", "error": {"code": "billing_not_active"}}, "failed", "billing_not_active"),
+        ({"id": "resp_test", "output": [], "status": "failed"}, "failed", None),
+        ({"id": "resp_test", "output": [], "status": "incomplete"}, "failed", None),
+        (
+            {
+                "id": "resp_test",
+                "output": [],
+                "status": "completed",
+                "incomplete_details": {"reason": "max_output_tokens"},
+            },
+            "failed",
+            None,
+        ),
+        (None, "failed", None),
+    ],
+)
+async def test_completed_event_cannot_hide_failure(response: object, kind: str, code: str | None) -> None:
+    sends = 0
+
+    def send(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        event = {"type": "response.completed", "response": response}
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, content=f"data: {json.dumps(event)}\n\n"
+        )
+
+    async with AsyncOpenAI(
+        api_key="synthetic-key", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(send))
+    ) as client:
+        result = await consume(client, model="synthetic", stop=asyncio.Event())
+    assert sends == 1
+    assert (result.kind, result.code) == (kind, code)
+
+
 async def test_invalid_utf8_is_not_a_disconnect() -> None:
     with server_for([], tail=b"data: \xff\n\n") as (url, sends):
         async with AsyncOpenAI(
@@ -282,7 +333,7 @@ async def test_stop_competes_with_stream_ending(ending: str) -> None:
             if ending == "timeout":
                 raise httpx2.ReadTimeout("synthetic")
             if ending == "completed":
-                yield b'data: {"type":"response.completed","response":{"status":"completed"}}\n\n'
+                yield b'data: {"type":"response.completed","response":{"id":"resp_test","status":"completed","output":[]}}\n\n'
             if ending == "failed":
                 yield b'data: {"type":"response.failed","response":{"error":{"code":"billing_not_active"}}}\n\n'
 
@@ -318,26 +369,37 @@ async def test_stop_competes_with_stream_ending(ending: str) -> None:
         ("failed", "error"),
         ("nested_error", "error"),
         ("nested_error", "wrapped"),
+        ("completed", "socket"),
+        ("failed", "socket"),
+        ("nested_error", "socket"),
+        ("eof", "socket"),
+        ("eof", "timeout"),
         ("unrelated_error", "error"),
     ],
 )
-async def test_stop_during_close_preserves_terminal_result(status: str, closing: str) -> None:
+@pytest.mark.parametrize("request_stop", [True, False], ids=["stop", "no-stop"])
+async def test_stop_during_close_preserves_terminal_result(status: str, closing: str, request_stop: bool) -> None:
     stop = asyncio.Event()
     close_finished = False
 
     class Feed(httpx2.AsyncByteStream):
         async def __aiter__(self) -> AsyncIterator[bytes]:
-            if status == "unrelated_error":
+            if status in ("eof", "unrelated_error"):
                 return
             if status == "nested_error":
                 yield b'data: {"error":{"code":"billing_not_active","message":"synthetic","type":"billing_error"}}\n\n'
                 return
-            payload = {"type": f"response.{status}", "response": {"status": status}}
+            payload = {"type": f"response.{status}", "response": {"id": "resp_test", "status": status, "output": []}}
             yield f"data: {json.dumps(payload)}\n\n".encode()
 
         async def aclose(self) -> None:
             nonlocal close_finished
-            stop.set()
+            if request_stop:
+                stop.set()
+            if closing == "socket":
+                raise OSError("synthetic socket failure")
+            if closing == "timeout":
+                raise TimeoutError("synthetic close timeout")
             if closing == "wrapped":
                 try:
                     raise OSError("synthetic socket failure")
@@ -366,8 +428,60 @@ async def test_stop_during_close_preserves_terminal_result(status: str, closing:
         result = await consume(client, model="synthetic-model", stop=stop)
     if status == "nested_error":
         assert (result.kind, result.code) == ("failed", "billing_not_active")
-    elif status == "unrelated_error":
-        assert (result.kind, result.code) == ("user_stop", None)
+    elif status in ("eof", "unrelated_error"):
+        interrupted = "disconnect" if closing == "socket" else "timeout"
+        assert (result.kind, result.code) == ("user_stop" if request_stop else interrupted, None)
     else:
         assert result.kind == status
     assert close_finished is (closing == "slow")
+
+
+async def test_key_error_before_stream_is_not_a_disconnect() -> None:
+    async def key() -> str:
+        raise OSError("synthetic key store failure")
+
+    def send(_: httpx2.Request) -> httpx2.Response:
+        pytest.fail("A missing key must prevent dispatch")
+
+    async with AsyncOpenAI(api_key=key, http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(send))) as client:
+        with pytest.raises(OSError, match="synthetic key store failure"):
+            await consume(client, model="synthetic", stop=asyncio.Event())
+
+
+@pytest.mark.parametrize("failure", ["cancel", "value", "timeout", "eof"])
+async def test_close_error_after_read_failure(failure: str) -> None:
+    class Feed(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b'data: {"type":"response.output_text.delta","delta":"hello"}\n\n'
+            if failure == "cancel":
+                reader = asyncio.current_task()
+                assert reader is not None
+                reader.cancel()
+                await asyncio.sleep(0)
+            if failure == "value":
+                raise ValueError("reader failure")
+            if failure == "timeout":
+                raise httpx2.ReadTimeout("reader timeout")
+
+        async def aclose(self) -> None:
+            raise OSError("synthetic close failure")
+
+    def send(_: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=Feed())
+
+    async with AsyncOpenAI(
+        api_key="synthetic-key", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(send))
+    ) as client:
+        try:
+            raise ValueError("unrelated caller failure")
+        except ValueError:
+            reading = consume(client, model="synthetic", stop=asyncio.Event())
+            if failure == "cancel":
+                with pytest.raises(asyncio.CancelledError):
+                    await reading
+            elif failure == "value":
+                with pytest.raises(ValueError, match="reader failure"):
+                    await reading
+            else:
+                result = await reading
+                assert result.kind == ("timeout" if failure == "timeout" else "disconnect")

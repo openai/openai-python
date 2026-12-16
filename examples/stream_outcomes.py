@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import httpx2
 
 from openai import APIError, AsyncOpenAI, APITimeoutError, APIConnectionError
+from openai.types.responses import Response
 
 
 @dataclass(frozen=True)
@@ -42,13 +43,23 @@ async def consume(client: AsyncOpenAI, *, model: str, stop: asyncio.Event) -> St
                 async for event in stream:
                     if event.type == "error":
                         terminal = StreamOutcome("failed", event.code)
-                    elif event.type == "response.completed":
-                        terminal = StreamOutcome("completed")
-                    elif event.type == "response.failed":
-                        error = event.response.error
-                        terminal = StreamOutcome("failed", error.code if error else None)
-                    elif event.type == "response.incomplete":
-                        terminal = StreamOutcome("failed")
+                    elif event.type in ("response.completed", "response.failed", "response.incomplete"):
+                        final = getattr(event, "response", None)
+                        response_id = getattr(final, "id", None)
+                        if not isinstance(final, Response):
+                            terminal = StreamOutcome("failed")
+                        elif (
+                            event.type == "response.completed"
+                            and isinstance(response_id, str)
+                            and response_id.strip()
+                            and isinstance(getattr(final, "output", None), list)
+                            and final.status in (None, "completed")
+                            and final.error is None
+                            and final.incomplete_details is None
+                        ):
+                            terminal = StreamOutcome("completed")
+                        else:
+                            terminal = StreamOutcome("failed", getattr(final.error, "code", None))
                     if terminal is not None:
                         return terminal
                 return interrupted("disconnect")
@@ -62,16 +73,24 @@ async def consume(client: AsyncOpenAI, *, model: str, stop: asyncio.Event) -> St
             ):
                 return interrupted("disconnect")
             raise
-        except (APIConnectionError, httpx2.TransportError) as exc:
+        except (APIConnectionError, httpx2.TransportError, OSError) as exc:
+            # A local failure, such as reading a key, can precede the stream.
+            if response is None and isinstance(exc, OSError):
+                raise
             if terminal is not None:
                 return terminal
-            # Both the iterator and the context manager can wrap socket
-            # failures while closing the stream after a nested API error.
+            # The iterator and context manager can each fail while closing
+            # the socket. Recover the original reader error if it survived.
+            timed_out = isinstance(exc, (APITimeoutError, httpx2.TimeoutException, TimeoutError))
             prior = exc.__context__
             seen = {id(exc)}
             while isinstance(prior, (httpx2.TransportError, OSError)) and id(prior) not in seen:
                 seen.add(id(prior))
+                if isinstance(prior, (httpx2.TimeoutException, TimeoutError)):
+                    timed_out = True
                 prior = prior.__context__
+            if isinstance(exc, OSError) and isinstance(prior, (asyncio.CancelledError, ValueError)):
+                raise prior from None
             # The SDK redacts headers on a copy of the original request.
             # Match the request stream so we ignore unrelated errors.
             if (
@@ -81,7 +100,7 @@ async def consume(client: AsyncOpenAI, *, model: str, stop: asyncio.Event) -> St
                 and prior.request.stream is response.request.stream
             ):
                 return StreamOutcome("failed", prior.code)
-            if isinstance(exc, (APITimeoutError, httpx2.TimeoutException)):
+            if timed_out:
                 return interrupted("timeout")
             return interrupted("disconnect")
         except APIError as error:
