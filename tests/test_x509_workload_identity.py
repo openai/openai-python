@@ -23,6 +23,7 @@ import openai.auth._x509 as x509_auth
 from openai import OpenAI, OAuthError, AsyncOpenAI, OpenAIError, APIStatusError, APITimeoutError, APIConnectionError
 from openai.auth import X509WorkloadIdentity, x509_workload_identity
 from openai._client import WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER
+from openai._base_client import _RequestBodyReplay
 
 _TOKEN_URL = "https://mtls.auth.openai.com/oauth/token"
 _API_URL = "https://mtls.api.openai.com/v1/models"
@@ -760,7 +761,7 @@ def test_x509_does_not_retry_one_shot_sync_request_stream() -> None:
         yield b"body"
 
     request = httpx2.Request("POST", _API_URL, content=chunks())
-    assert not x509_auth._is_replayable_request(request)
+    assert not _RequestBodyReplay.from_request(request).rewind()
 
 
 async def test_x509_does_not_retry_one_shot_async_request_stream() -> None:
@@ -768,7 +769,7 @@ async def test_x509_does_not_retry_one_shot_async_request_stream() -> None:
         yield b"body"
 
     request = httpx2.Request("POST", _API_URL, content=chunks())
-    assert not x509_auth._is_replayable_request(request)
+    assert not _RequestBodyReplay.from_request(request, is_async=True).rewind()
 
 
 @pytest.mark.skipif(os.getenv("OPENAI_TEST_LEGACY_HTTPX") != "1", reason="requires legacy HTTPX compatibility lane")

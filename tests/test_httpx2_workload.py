@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
-from typing import Any
+import asyncio
+import concurrent.futures
+from typing import Any, Iterable, Iterator, AsyncIterable, AsyncIterator, cast
+from typing_extensions import override
 
 import httpx2
 import pytest
@@ -14,6 +18,7 @@ from openai import (
     AsyncOpenAI,
     APITimeoutError,
     APIConnectionError,
+    AuthenticationError,
     DefaultHttpx2Client,
     DefaultAsyncHttpx2Client,
 )
@@ -259,3 +264,230 @@ def test_httpx2_workload_exchange_transport_failure(
             client.models.list()
 
     assert type(exc_info.value.__cause__).__module__ == "httpx2"
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("body", ["one_shot", "mixed", "closed", "binary", "seekable", "cursor", "wrong_reader"])
+async def test_subject_token_401_replays_only_rewindable_bodies(
+    monkeypatch: pytest.MonkeyPatch, is_async: bool, body: str
+) -> None:
+    class OneShot(io.BytesIO):
+        @override
+        def seekable(self) -> bool:
+            return False
+
+        @override
+        def seek(self, offset: int, whence: int = 0) -> int:
+            raise io.UnsupportedOperation("seek")
+
+    first = io.BytesIO(b"first file")
+    upload = (OneShot if body in ("one_shot", "mixed") else io.BytesIO)(b"payload")
+    if body == "seekable":
+        upload.seek(2)
+    positions: list[int] = []
+    bodies: list[bytes] = []
+    exchanges = 0
+
+    def exchange(request: httpx2.Request) -> httpx2.Response:
+        nonlocal exchanges
+        exchanges += 1
+        return httpx2.Response(200, request=request, json=exchange_payload(f"token-{exchanges}"))
+
+    monkeypatch.setattr(
+        workload,
+        "DefaultHttpx2Client",
+        lambda **kwargs: httpx2.Client(transport=httpx2.MockTransport(exchange), trust_env=False, **kwargs),
+    )
+
+    # MockTransport reads and caches request.content before invoking its handler.
+    class ConsumingTransport(httpx2.BaseTransport, httpx2.AsyncBaseTransport):
+        @override
+        def handle_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "POST":
+                positions.append(upload.tell())
+                bodies.append(b"".join(cast(Iterable[bytes], request.stream)))
+            return self.respond(request)
+
+        @override
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "POST":
+                positions.append(upload.tell())
+                bodies.append(b"".join([part async for part in cast(AsyncIterable[bytes], request.stream)]))
+            return self.respond(request)
+
+        def respond(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "GET":
+                return httpx2.Response(200, json={"object": "list", "data": []})
+            if len(bodies) == 1:
+                if body == "closed":
+                    upload.close()
+                headers = {"x-request-id": "first"}
+                if body == "wrong_reader":
+                    headers["x-should-retry"] = "true"
+                return httpx2.Response(401, headers=headers, json={"error": {"message": "denied"}})
+            return httpx2.Response(200, json={"object": "file", "id": "file_123"})
+
+    async def chunks() -> AsyncIterator[bytes]:
+        while chunk := upload.read(4):
+            yield chunk
+
+    class Cursor:
+        # Seeking the backing file cannot restart a single-use iterator.
+        seekable = upload.seekable
+        seek = upload.seek
+        tell = upload.tell
+
+    class SyncChunks(Cursor):
+        def __init__(self) -> None:
+            self.parts = iter(lambda: upload.read(4), b"")
+
+        def __iter__(self) -> Iterator[bytes]:
+            return self.parts
+
+    class AsyncChunks(Cursor):
+        def __init__(self) -> None:
+            self.parts = chunks()
+
+        def __aiter__(self) -> AsyncIterator[bytes]:
+            return self.parts
+
+    class WithRead(AsyncChunks):
+        read = upload.read
+
+    class WithAsyncRead(SyncChunks):
+        async def aread(self, count: int) -> bytes:
+            return upload.read(count)
+
+    client: OpenAI | AsyncOpenAI
+    if is_async:
+        client = AsyncOpenAI(
+            workload_identity=workload_identity(), http_client=httpx2.AsyncClient(transport=ConsumingTransport())
+        )
+    else:
+        client = OpenAI(
+            workload_identity=workload_identity(), http_client=httpx2.Client(transport=ConsumingTransport())
+        )
+
+    async def send() -> None:
+        if isinstance(client, AsyncOpenAI):
+            if body == "binary":
+                await client.post("/upload", content=chunks(), cast_to=httpx2.Response)
+            elif body in ("cursor", "wrong_reader"):
+                await client.post(
+                    "/upload", content=AsyncChunks() if body == "cursor" else WithRead(), cast_to=httpx2.Response
+                )
+            elif body == "mixed":
+                await client.post("/upload", files={"first": first, "second": upload}, cast_to=httpx2.Response)
+            else:
+                await client.files.create(file=("sample.txt", upload), purpose="assistants")
+        elif body == "binary":
+            client.post("/upload", content=iter([b"payload"]), cast_to=httpx2.Response)
+        elif body in ("cursor", "wrong_reader"):
+            client.post(
+                "/upload", content=SyncChunks() if body == "cursor" else WithAsyncRead(), cast_to=httpx2.Response
+            )
+        elif body == "mixed":
+            client.post("/upload", files={"first": first, "second": upload}, cast_to=httpx2.Response)
+        else:
+            client.files.create(file=("sample.txt", upload), purpose="assistants")
+
+    try:
+        if body == "seekable":
+            await send()
+            assert positions == [2, 2]
+            assert len(bodies) == 2 and bodies[0] == bodies[1]
+        else:
+            with pytest.raises(AuthenticationError) as caught:
+                await send()
+            assert caught.value.request_id == "first"
+            assert len(bodies) == exchanges == 1
+            if body == "mixed":
+                assert b"first file" in bodies[0]
+                assert first.tell() == len(b"first file")
+        assert b"payload" in bodies[0]
+        if isinstance(client, AsyncOpenAI):
+            await client.models.list()
+        else:
+            client.models.list()
+        assert exchanges == 2
+    finally:
+        if isinstance(client, AsyncOpenAI):
+            await client.close()
+        else:
+            client.close()
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("status", [401, 429])
+async def test_closes_stream_on_cancelled_rewind(monkeypatch: pytest.MonkeyPatch, is_async: bool, status: int) -> None:
+    rejection = httpx2.Response(status, headers={"retry-after-ms": "1"}, stream=httpx2.ByteStream(b"denied"))
+    cancelled = asyncio.CancelledError() if is_async else concurrent.futures.CancelledError()
+    sent = False
+
+    class Upload(io.BytesIO):
+        @override
+        def seek(self, offset: int, whence: int = 0) -> int:
+            if sent and status == 401:
+                raise cancelled
+            return super().seek(offset, whence)
+
+        @override
+        def tell(self) -> int:
+            if sent and status == 429:
+                raise cancelled
+            return super().tell()
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        nonlocal sent
+        if request.url.path == "/oauth/token":
+            return httpx2.Response(200, json=exchange_payload("token"))
+        sent = True
+        return rejection
+
+    transport = httpx2.MockTransport(handle)
+    monkeypatch.setattr(
+        workload, "DefaultHttpx2Client", lambda **kwargs: httpx2.Client(transport=transport, trust_env=False, **kwargs)
+    )
+    files = {"file": Upload(b"payload")}
+    with pytest.raises(type(cancelled)) as caught:
+        if is_async:
+            async with AsyncOpenAI(
+                workload_identity=workload_identity(), http_client=httpx2.AsyncClient(transport=transport)
+            ) as async_client:
+                await async_client.post("/upload", files=files, cast_to=httpx2.Response, stream=True)
+        else:
+            with OpenAI(
+                workload_identity=workload_identity(), http_client=httpx2.Client(transport=transport)
+            ) as client:
+                client.post("/upload", files=files, cast_to=httpx2.Response, stream=True)
+    assert caught.value is cancelled
+    assert rejection.is_closed
+
+
+@pytest.mark.parametrize("kind", ["list", "tuple", "seekable"])
+def test_subject_token_401_preserves_repeatable_binary_content(monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    bodies: list[bytes] = []
+
+    def exchange(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, request=request, json=exchange_payload("token"))
+
+    monkeypatch.setattr(
+        workload,
+        "DefaultHttpx2Client",
+        lambda **kwargs: httpx2.Client(transport=httpx2.MockTransport(exchange), trust_env=False, **kwargs),
+    )
+
+    class ConsumingTransport(httpx2.BaseTransport):
+        @override
+        def handle_request(self, request: httpx2.Request) -> httpx2.Response:
+            bodies.append(b"".join(cast(Iterable[bytes], request.stream)))
+            return httpx2.Response(401 if len(bodies) == 1 else 200, json={})
+
+    stream = io.BytesIO(b"prefix-payload")
+    stream.seek(len(b"prefix-"))
+    content = stream if kind == "seekable" else [b"payload"] if kind == "list" else (b"payload",)
+    with OpenAI(
+        workload_identity=workload_identity(), http_client=httpx2.Client(transport=ConsumingTransport()), max_retries=0
+    ) as client:
+        assert client.post("/upload", content=content, cast_to=httpx2.Response).status_code == 200
+    assert bodies == [b"payload", b"payload"]
