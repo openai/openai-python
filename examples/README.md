@@ -69,6 +69,47 @@ optionally `OPENAI_MTLS_CA_BUNDLE` / `OPENAI_MTLS_PRIVATE_KEY_PASSWORD`.
 X.509 mode also requires `OPENAI_IDENTITY_PROVIDER_ID`,
 `OPENAI_SERVICE_ACCOUNT_ID`, and the appropriate `OPENAI_BASE_URL`.
 
+### Check job inputs offline
+
+Run this [example](check_job_inputs.py) from the repository root to check sample
+requests without an API key or a network connection.
+
+```sh
+python examples/check_job_inputs.py
+```
+
+The demo prints one JSON warning per line. For example, `image_url_syntax`
+at `/content/1/image_url/url` points to the second image. In the script,
+replace `file:///synthetic.png` with `https://example.test/image.png`.
+Run the demo again. The image warning disappears.
+
+For other warnings, see `allowed` for suggestions and `source` for the guide.
+
+To check your own inputs, copy the script and [job_input_rules.json](job_input_rules.json)
+into the same folder as your code. Import the functions you need from `check_job_inputs`.
+
+| Function | What it checks |
+| --- | --- |
+| `check_settings(model, settings)` | Model settings, such as `temperature` and reasoning effort. |
+| `check_responses_request(body)` | A non-null top-level `prompt` field in a Responses request. [Migrate saved prompts](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object). |
+| `check_image_url(value)` | The URL format, without fetching the image. |
+| `check_image_content(content)` | Image sources in one message's content list. |
+| `lint_schema(schema)` | Common errors in strict schemas for Structured Outputs. |
+
+Each function returns a list of warnings and leaves your inputs unchanged.
+An empty list means the local rules found no issues. The API can still reject the request.
+
+<details>
+<summary>Update the rules</summary>
+
+Check the linked guides, record the source revision, and increase `version` by one.
+Keep `job_input_rules.json` identical to the Node example's `examples/client/job_input_rules.json`.
+Use the same `tests/fixtures/job-inputs.json` in both repositories.
+Run `python -m unittest tests.test_check_job_inputs` from the repository root.
+Test the Node fixtures and run both demos.
+
+</details>
+
 ## Applications
 
 - [Responses](responses/README.md): structured output, background, WebSocket and multi-agent examples.

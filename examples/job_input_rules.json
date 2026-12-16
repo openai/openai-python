@@ -1,0 +1,37 @@
+{
+  "image_source": "https://developers.openai.com/api/docs/guides/images-vision#image-input-requirements",
+  "schema_source": "https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas",
+  "settings": {
+    "gpt-5.1": {
+      "chat_effort": true,
+      "default_effort": "none",
+      "efforts": ["none", "low", "medium", "high"],
+      "none_only": ["temperature", "top_p", "logprobs"],
+      "source": "https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.1"
+    },
+    "gpt-5.2": {
+      "chat_effort": true,
+      "default_effort": "none",
+      "efforts": ["none", "low", "medium", "high", "xhigh"],
+      "none_only": ["temperature", "top_p", "logprobs"],
+      "source": "https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.2"
+    },
+    "gpt-5.3-codex": {
+      "efforts": ["low", "medium", "high", "xhigh"],
+      "source": "https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.3-codex"
+    },
+    "gpt-5.4": {
+      "chat_effort": true,
+      "default_effort": "none",
+      "efforts": ["none", "low", "medium", "high", "xhigh"],
+      "none_only": ["temperature", "top_p", "logprobs"],
+      "source": "https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.4"
+    },
+    "gpt-6.3-astra": {
+      "chat_effort": true,
+      "efforts": ["low", "medium", "high", "xhigh", "max"],
+      "source": "https://developers.openai.com/api/docs/guides/reasoning"
+    }
+  },
+  "version": 4
+}
