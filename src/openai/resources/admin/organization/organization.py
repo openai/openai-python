@@ -132,6 +132,14 @@ from .text_watermarking import (
     TextWatermarkingWithStreamingResponse,
     AsyncTextWatermarkingWithStreamingResponse,
 )
+from .webhooks.webhooks import (
+    Webhooks,
+    AsyncWebhooks,
+    WebhooksWithRawResponse,
+    AsyncWebhooksWithRawResponse,
+    WebhooksWithStreamingResponse,
+    AsyncWebhooksWithStreamingResponse,
+)
 from .workload_identity_providers.workload_identity_providers import (
     WorkloadIdentityProviders,
     AsyncWorkloadIdentityProviders,
@@ -213,6 +221,10 @@ class Organization(SyncAPIResource):
     @cached_property
     def text_watermarking(self) -> TextWatermarking:
         return TextWatermarking(self._client)
+
+    @cached_property
+    def webhooks(self) -> Webhooks:
+        return Webhooks(self._client)
 
     @cached_property
     def with_raw_response(self) -> OrganizationWithRawResponse:
@@ -303,6 +315,10 @@ class AsyncOrganization(AsyncAPIResource):
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarking:
         return AsyncTextWatermarking(self._client)
+
+    @cached_property
+    def webhooks(self) -> AsyncWebhooks:
+        return AsyncWebhooks(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncOrganizationWithRawResponse:
@@ -397,6 +413,10 @@ class OrganizationWithRawResponse:
     def text_watermarking(self) -> TextWatermarkingWithRawResponse:
         return TextWatermarkingWithRawResponse(self._organization.text_watermarking)
 
+    @cached_property
+    def webhooks(self) -> WebhooksWithRawResponse:
+        return WebhooksWithRawResponse(self._organization.webhooks)
+
 
 class AsyncOrganizationWithRawResponse:
     def __init__(self, organization: AsyncOrganization) -> None:
@@ -470,6 +490,10 @@ class AsyncOrganizationWithRawResponse:
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
         return AsyncTextWatermarkingWithRawResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def webhooks(self) -> AsyncWebhooksWithRawResponse:
+        return AsyncWebhooksWithRawResponse(self._organization.webhooks)
 
 
 class OrganizationWithStreamingResponse:
@@ -545,6 +569,10 @@ class OrganizationWithStreamingResponse:
     def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
         return TextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
 
+    @cached_property
+    def webhooks(self) -> WebhooksWithStreamingResponse:
+        return WebhooksWithStreamingResponse(self._organization.webhooks)
+
 
 class AsyncOrganizationWithStreamingResponse:
     def __init__(self, organization: AsyncOrganization) -> None:
@@ -618,3 +646,7 @@ class AsyncOrganizationWithStreamingResponse:
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
         return AsyncTextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def webhooks(self) -> AsyncWebhooksWithStreamingResponse:
+        return AsyncWebhooksWithStreamingResponse(self._organization.webhooks)

@@ -59,6 +59,14 @@ if _t.TYPE_CHECKING:
         ProjectsWithStreamingResponse as ProjectsWithStreamingResponse,
         AsyncProjectsWithStreamingResponse as AsyncProjectsWithStreamingResponse,
     )
+    from .webhooks import (
+        Webhooks as Webhooks,
+        AsyncWebhooks as AsyncWebhooks,
+        WebhooksWithRawResponse as WebhooksWithRawResponse,
+        AsyncWebhooksWithRawResponse as AsyncWebhooksWithRawResponse,
+        WebhooksWithStreamingResponse as WebhooksWithStreamingResponse,
+        AsyncWebhooksWithStreamingResponse as AsyncWebhooksWithStreamingResponse,
+    )
     from .audit_logs import (
         AuditLogs as AuditLogs,
         AsyncAuditLogs as AsyncAuditLogs,
@@ -267,6 +275,12 @@ else:
             ".text_watermarking",
             "AsyncTextWatermarkingWithStreamingResponse",
         ),
+        "Webhooks": (".webhooks", "Webhooks"),
+        "AsyncWebhooks": (".webhooks", "AsyncWebhooks"),
+        "WebhooksWithRawResponse": (".webhooks", "WebhooksWithRawResponse"),
+        "AsyncWebhooksWithRawResponse": (".webhooks", "AsyncWebhooksWithRawResponse"),
+        "WebhooksWithStreamingResponse": (".webhooks", "WebhooksWithStreamingResponse"),
+        "AsyncWebhooksWithStreamingResponse": (".webhooks", "AsyncWebhooksWithStreamingResponse"),
         "Organization": (".organization", "Organization"),
         "AsyncOrganization": (".organization", "AsyncOrganization"),
         "OrganizationWithRawResponse": (".organization", "OrganizationWithRawResponse"),
@@ -292,6 +306,7 @@ else:
         "text_watermarking",
         "usage",
         "users",
+        "webhooks",
         "workload_identity_providers",
     }
 
@@ -415,6 +430,12 @@ __all__ = [
     "AsyncTextWatermarkingWithRawResponse",
     "TextWatermarkingWithStreamingResponse",
     "AsyncTextWatermarkingWithStreamingResponse",
+    "Webhooks",
+    "AsyncWebhooks",
+    "WebhooksWithRawResponse",
+    "AsyncWebhooksWithRawResponse",
+    "WebhooksWithStreamingResponse",
+    "AsyncWebhooksWithStreamingResponse",
     "Organization",
     "AsyncOrganization",
     "OrganizationWithRawResponse",
