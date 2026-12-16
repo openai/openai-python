@@ -24,9 +24,13 @@ def require_response_id(value: object) -> str:
 
 
 def job_status(response: Response) -> str:
-    if response.status == "completed" and response.error is None and response.incomplete_details is None:
-        return "completed"
-    if response.status in ("queued", "in_progress", "failed", "incomplete", "cancelled"):
+    if response.status in ("failed", "incomplete", "cancelled"):
+        return response.status
+    if (
+        response.status in ("queued", "in_progress", "completed")
+        and response.error is None
+        and response.incomplete_details is None
+    ):
         return response.status
     return "unknown"
 

@@ -86,11 +86,18 @@ async def test_submit_persist_resume_and_duplicate(harness: Any, window: example
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status", ["failed", "incomplete", "cancelled"])
-async def test_failure_after_acceptance_and_cancel(harness: Any, status: str) -> None:
+@pytest.mark.parametrize(
+    ("status", "details"),
+    [
+        ("failed", {"error": {"code": "server_error", "message": "Synthetic failure"}}),
+        ("incomplete", {"incomplete_details": {"reason": "max_output_tokens"}}),
+        ("cancelled", {}),
+    ],
+)
+async def test_failure_after_acceptance_and_cancel(harness: Any, status: str, details: Any) -> None:
     client, checkpoint, records, steps = harness
     async with client:
-        steps.extend([response("queued"), response(status)])
+        steps.extend([response("queued"), httpx2.Response(200, json={**response(status).json(), **details})])
         await example.submit(
             client, checkpoint, model="synthetic-model", text="Synthetic task", window="2h", consent=True
         )
@@ -220,6 +227,8 @@ async def test_missing_id_preserves_unknown_submission(harness: Any, invalid_id:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["submit", "poll", "cancel"])
+@pytest.mark.parametrize("status", ["queued", "in_progress", "completed"])
 @pytest.mark.parametrize(
     "details",
     [
@@ -227,17 +236,21 @@ async def test_missing_id_preserves_unknown_submission(harness: Any, invalid_id:
         {"incomplete_details": {"reason": "max_output_tokens"}},
     ],
 )
-async def test_contradictory_completion_retains_only_id_and_unknown_status(harness: Any, details: Any) -> None:
+async def test_conflicting_reply_retains_only_id_and_unknown_status(
+    harness: Any, operation: str, status: str, details: Any
+) -> None:
     client, checkpoint, records, steps = harness
-    steps.extend([response("queued"), httpx2.Response(200, json={**response("completed").json(), **details})])
+    conflict = httpx2.Response(200, json={**response(status).json(), **details})
+    steps.extend([conflict] if operation == "submit" else [response("queued"), conflict])
     async with client:
-        await example.submit(
+        result = await example.submit(
             client, checkpoint, model="synthetic-model", text="Synthetic task", window="2h", consent=True
         )
-        result = await example.resume(client, checkpoint)
-        assert example.describe(result).startswith("unknown status")
+        if operation != "submit":
+            result = await example.resume(client, checkpoint, cancel=operation == "cancel")
+        assert example.describe(result) == "unknown status: inspect before taking further action"
         assert json.loads(checkpoint.read_text()) == {"response_id": "resp_synthetic", "status": "unknown"}
-        assert len(records) == 2
+        assert len(records) == (1 if operation == "submit" else 2)
 
 
 @pytest.mark.asyncio
