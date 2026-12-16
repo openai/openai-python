@@ -1923,7 +1923,9 @@
         },
         "required": ["secret"]
       },
-      "codes": []
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/properties/@0/additionalProperties"],
+      "allowed": [[false]]
     },
     {
       "value": {
@@ -1933,9 +1935,9 @@
         },
         "properties": {}
       },
-      "codes": ["schema_items"],
-      "paths": ["/schema/additionalProperties/items"],
-      "allowed": [["object schema"]]
+      "codes": ["schema_additional_properties", "schema_items"],
+      "paths": ["/schema/additionalProperties", "/schema/additionalProperties/items"],
+      "allowed": [[false], ["object schema"]]
     },
     {
       "value": {
@@ -1945,6 +1947,30 @@
           "additionalProperties": false
         },
         "properties": {}
+      },
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/additionalProperties"],
+      "allowed": [[false]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/additionalProperties"],
+      "allowed": [[false]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
       },
       "codes": []
     },

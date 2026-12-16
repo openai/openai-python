@@ -266,7 +266,8 @@ def check_image_url(value: object) -> list[dict[str, Any]]:
                     parsed = urlsplit(authority)
                     valid = parsed.port != 0 and _valid_image_host(parsed)
                 except ValueError:
-                    pass
+                    # Report malformed hosts and ports without echoing the URL.
+                    valid = False
     return (
         []
         if valid
@@ -386,8 +387,7 @@ def lint_schema(schema: object) -> list[dict[str, Any]]:
         is_array = plain and not root and "array" in types
         in_union = in_union or len(types) > 1
         if is_object:
-            additional = node.get("additionalProperties")
-            if additional is not False and not isinstance(additional, dict):
+            if node.get("additionalProperties") is not False:
                 issue("schema_additional_properties", "additionalProperties", [False])
             props, required = node.get("properties"), node.get("required", [])
             if not isinstance(required, list):

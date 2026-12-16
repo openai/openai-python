@@ -88,9 +88,10 @@ class InputChecksTests(unittest.TestCase):
 
     def test_image_content_budget_counts_parts_and_limits_warnings(self):
         class TrackedList(list):
+            highest_index = -1
+
             def __getitem__(self, index):
-                if index >= 3000:
-                    raise AssertionError("read past the advisory budget")
+                self.highest_index = max(self.highest_index, index)
                 return super().__getitem__(index)
 
         bad = {"type": "input_image", "image_url": "file:///private"}
@@ -99,7 +100,9 @@ class InputChecksTests(unittest.TestCase):
         content[-1] = bad
         result = checks.check_image_content(content)
         self.assertEqual([r["path"] for r in result], ["/content/2999/image_url"])
-        result = checks.check_image_content(TrackedList([bad] * 20000))
+        parts = TrackedList([bad] * 20000)
+        result = checks.check_image_content(parts)
+        self.assertEqual(parts.highest_index, 2999)
         self.assertEqual(len(result), 3001)
         self.assertEqual(result[-1]["code"], "image_content_budget")
         self.assertEqual(result[-1]["path"], "/content")

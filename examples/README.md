@@ -143,9 +143,13 @@ The demo flags `temperature` with high effort. For that model, omit `temperature
 or set `reasoning_effort` to `"none"` in Chat Completions. If you supply both
 `reasoning_effort` and `reasoning`, the check warns instead of choosing one.
 
-Only rules marked `chat_effort` cover Chat Completions. A missing rule or an
-unlisted effort produces a warning. Check the linked guide before changing
-your request. The example ignores unknown fields.
+The Python and Node examples share a [snapshot of the rules](job_input_rules.json)
+so workers can check the same settings offline. Version 4 covers five exact
+model IDs. Only rules marked `chat_effort` cover Chat Completions.
+If you get `unknown_model_settings`, the example has no rule for that model
+and API. The API may still accept the request. For `unsupported_effort`,
+compare the values in `allowed` with the linked guide before changing your
+request. The example ignores unknown fields.
 
 If you omit the effort setting, include `messages` for Chat Completions or
 `input` for Responses. Null values do not identify the API. The check warns if
@@ -281,9 +285,10 @@ Positions start at zero for each call.
 `lint_schema` checks the root object, nested and nullable objects, required
 names, array items and root definitions. For a strict object, include
 `properties`, list each property once in `required` and set
-`additionalProperties` to `false`. The check also inspects schema-valued
-`additionalProperties`. It does not expand references or validate the full
-JSON Schema grammar.
+`additionalProperties` to `false`. A schema in `additionalProperties` triggers
+`schema_additional_properties` even if that schema is valid on its own.
+The check also reports issues inside that schema. It does not expand
+references or validate the full JSON Schema grammar.
 
 If both root maps exist, the check uses `$defs`, even when a property refers
 to `#/definitions/item`. Keep one map and use matching references such as
@@ -323,7 +328,7 @@ fixed guidance and documentation links. They omit submitted values.
 
 ### Refresh the rules
 
-The rules cover a limited set of exact model IDs and cannot determine access.
+The snapshot does not refresh automatically or determine model access.
 Review each linked guide for supported settings, defaults, and restrictions.
 Set `chat_effort` only when the guide confirms the rules for Chat Completions.
 Update the rules, increment `version`, and record the source revision in the
