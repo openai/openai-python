@@ -17,6 +17,14 @@ class UsageCompletionsParams(TypedDict, total=False):
     api_key_ids: SequenceNotStr[str]
     """Return only usage for these API keys."""
 
+    api_source: Literal["agents_api", "unlabeled"]
+    """
+    Filter by product attribution. agents_api selects activity attributed to Agents;
+    unlabeled selects all other activity this endpoint reports, including missing or
+    unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit
+    to include all eligible sources.
+    """
+
     batch: bool
     """If `true`, return batch jobs only.
 

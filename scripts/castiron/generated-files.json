@@ -227,7 +227,7 @@
     },
     "src/openai/resources/admin/organization/usage.py": {
       "mode": "100644",
-      "sha256": "47105ae29600408f5a1945350845ec9a33c8dc2302d0725ccf07d0d2c123fbf4"
+      "sha256": "9c2519c67ec3de4baa0ba684547a11a956c5ad7548a6e8e5d3b2a1b97c5db45a"
     },
     "src/openai/resources/admin/organization/users/__init__.py": {
       "mode": "100644",
@@ -1527,7 +1527,7 @@
     },
     "src/openai/types/admin/organization/usage_completions_params.py": {
       "mode": "100644",
-      "sha256": "3877a857c7f355b3df42cadaa4809ed1c3b8cc43b0c7b7ad3da57e105af92f42"
+      "sha256": "fe977869e5df810494fbf38df9257f383f1283e356965e67348d2aa9e7687754"
     },
     "src/openai/types/admin/organization/usage_completions_response.py": {
       "mode": "100644",
@@ -1535,11 +1535,11 @@
     },
     "src/openai/types/admin/organization/usage_costs_params.py": {
       "mode": "100644",
-      "sha256": "a65f0fdd44500fe3d415904a62282e28adaf023844edf8e779c38ca69f603699"
+      "sha256": "177a7031afe319576fcafe3722c8df805c5f7af1c4fdae920761110af1f41e9c"
     },
     "src/openai/types/admin/organization/usage_costs_response.py": {
       "mode": "100644",
-      "sha256": "8cb6f4efbf0090886d87c7dc63b8322eb69feb88eead52eb34c479c7c8db7537"
+      "sha256": "647f90e562d415746e1b787e90ec2f4212160e2ec893a3a2bbacaaa6751cc139"
     },
     "src/openai/types/admin/organization/usage_decisions_params.py": {
       "mode": "100644",
@@ -8607,7 +8607,7 @@
     },
     "tests/api_resources/admin/organization/test_usage.py": {
       "mode": "100644",
-      "sha256": "b75cac81c4de2f67a7bbd4d1e950162b98e87d98a41ac44cb3a4c3bf46156272"
+      "sha256": "5be9b22526a90f41ed683aa1146c2d0e64c841a208fa23b6d585d1fce6a4c578"
     },
     "tests/api_resources/admin/organization/test_users.py": {
       "mode": "100644",
