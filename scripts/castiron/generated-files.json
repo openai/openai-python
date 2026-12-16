@@ -1971,7 +1971,7 @@
     },
     "src/openai/types/beta/agent_session.py": {
       "mode": "100644",
-      "sha256": "5633a914cecf78fda967299f3923613235b6f43a18e93c0b4bd33d01cf8ed6cd"
+      "sha256": "eef580edc5208422fa907f22e4fe904417f231c923df1b3d72a1436df7f22825"
     },
     "src/openai/types/beta/agent_session_assistant_message.py": {
       "mode": "100644",
