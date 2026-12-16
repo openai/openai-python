@@ -468,7 +468,12 @@ async def test_ambiguous_post_delivery_preserves_idempotency(
         elif input_key_source == "header":
             options["extra_headers"]["iDeMpOtEnCy-KeY"] = explicit_key
         await consume(client, input="Hello", tool_handlers={"search": handler}, **options)
-        posts = [r for r in server.requests[start:] if r.method == "POST"]
+        requests = server.requests[start:]
+        gets = [r for r in requests if r.method == "GET"]
+        assert len(gets) == 2
+        assert all("OpenAI-Agents-Event-Version" not in r.headers for r in requests)
+        assert all(r.headers["OpenAI-Beta"] == "agents=v1" for r in requests)
+        posts = [r for r in requests if r.method == "POST"]
         assert len(posts) == 6
         for first, retry in zip(posts[::2], posts[1::2], strict=True):
             key = first.headers["idempotency-key"]

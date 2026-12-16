@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "8bfb19156bb0e8fad6c7265f10279fc0820f30462d783dadc44cac1c46ea6d3f"
+      "sha256": "33bb539278bcfb4bb72a795cfc9b3e3fc139ab9f60d281dc641d290e4443ca2b"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -1803,7 +1803,7 @@
     },
     "src/openai/types/beta/__init__.py": {
       "mode": "100644",
-      "sha256": "3f6b820ce41ad78f8add1c264f5d3c8a6d3c01c4f8f8d6d2b8ff3c62f0d7529b"
+      "sha256": "40c305c6a7358935d0ad1b624a8dba4f04a10168c148765132aae750c5ab4eb4"
     },
     "src/openai/types/beta/agent.py": {
       "mode": "100644",
@@ -1925,6 +1925,10 @@
       "mode": "100644",
       "sha256": "cd658ea7c56193403b7188950c00702190c929a72fc3d0be0e7853d710c4f57a"
     },
+    "src/openai/types/beta/agent_session_budget_consumed_percentage_event.py": {
+      "mode": "100644",
+      "sha256": "56fe364acdaa13d21e79be96aa8e4b5afdddeada84a3e230bd3bb5fddaed8528"
+    },
     "src/openai/types/beta/agent_session_budget_reached_event.py": {
       "mode": "100644",
       "sha256": "d4a4be2e3366b97aa8d9256c53b2278a6cbebafb0004fc5f49951bc7d05d437a"
@@ -1979,7 +1983,7 @@
     },
     "src/openai/types/beta/agent_session_event.py": {
       "mode": "100644",
-      "sha256": "aff6d374236611bf04797f5bdbfd9c9afbfd192df1f013595a2c61dfd8299dde"
+      "sha256": "3f65d0eedebf95f1419fbaa13aca367bcc9c6c50a471c6c06cb1751b6243774c"
     },
     "src/openai/types/beta/agent_session_expiration.py": {
       "mode": "100644",

@@ -95399,6 +95399,62 @@ components:
       - limit
       additionalProperties: false
       description: Sets the session-wide limit without changing recorded spend.
+    SessionBudgetPercentageSpendControlResource:
+      type: object
+      properties:
+        currency:
+          type: string
+          const: usd
+          default: usd
+          description: The currency of the limit, always USD.
+        limit:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 4503599627370495
+          description: The positive limit in USD cents at the time of this event.
+      required:
+      - currency
+      - limit
+      additionalProperties: false
+      description: The spending limit captured when a percentage threshold was crossed.
+    SessionEventAgentSessionBudgetConsumedPercentage:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.budget_consumed_percentage
+          default: agent.session.budget_consumed_percentage
+          description: The type of the object. Always `agent.session.budget_consumed_percentage`.
+        event_id:
+          type: string
+          minLength: 0
+          description: The unique event ID. Retries of this crossing retain the same ID.
+        session_id:
+          type: string
+          minLength: 0
+          description: The session whose spending crossed the threshold.
+        threshold_percentage:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+          description: The highest newly crossed integer percentage. Additional values may be enabled.
+        spend_control:
+          $ref: '#/components/schemas/SessionBudgetPercentageSpendControlResource'
+          description: The limit used for this crossing, unaffected by later budget edits.
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - threshold_percentage
+      - spend_control
+      additionalProperties: false
+      description: Emitted when recorded spend crosses an OpenAI-defined percentage of the session limit. A jump across several thresholds emits only the highest newly crossed threshold.
     SessionEventAgentSessionBudgetReached:
       type: object
       properties:
@@ -97306,6 +97362,7 @@ components:
           agent.session.turn.reasoning_summary_part.done: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryPartDone'
           agent.session.turn.reasoning_summary_text.done: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryTextDone'
           error: '#/components/schemas/SessionEventError'
+          agent.session.budget_consumed_percentage: '#/components/schemas/SessionEventAgentSessionBudgetConsumedPercentage'
           agent.session.environment.ready: '#/components/schemas/SessionEventAgentSessionEnvironmentReady'
           agent.session.environment.suspended: '#/components/schemas/SessionEventAgentSessionEnvironmentSuspended'
           agent.session.environment.expired: '#/components/schemas/SessionEventAgentSessionEnvironmentExpired'
@@ -97339,6 +97396,7 @@ components:
           agent.session.turn.reasoning_summary_part.added: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryPartAdded'
       x-oai-discriminator-values:
       - error
+      - agent.session.budget_consumed_percentage
       - agent.session.environment.ready
       - agent.session.environment.suspended
       - agent.session.environment.expired
@@ -97375,6 +97433,7 @@ components:
       - agent.session.turn.reasoning_summary_text.done
       anyOf:
       - $ref: '#/components/schemas/SessionEventError'
+      - $ref: '#/components/schemas/SessionEventAgentSessionBudgetConsumedPercentage'
       - $ref: '#/components/schemas/SessionEventAgentSessionEnvironmentReady'
       - $ref: '#/components/schemas/SessionEventAgentSessionEnvironmentSuspended'
       - $ref: '#/components/schemas/SessionEventAgentSessionEnvironmentExpired'

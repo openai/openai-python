@@ -550,6 +550,7 @@ from openai.types.beta import (
     AgentSendSubagentInputCallItem,
     AgentSession,
     AgentSessionAssistantMessage,
+    AgentSessionBudgetConsumedPercentageEvent,
     AgentSessionBudgetReachedEvent,
     AgentSessionCreatedEvent,
     AgentSessionDeleted,

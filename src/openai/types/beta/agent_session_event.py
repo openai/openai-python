@@ -34,6 +34,7 @@ from .agent_session_turn_content_part_done_event import AgentSessionTurnContentP
 from .agent_session_turn_output_text_delta_event import AgentSessionTurnOutputTextDeltaEvent
 from .agent_session_turn_content_part_added_event import AgentSessionTurnContentPartAddedEvent
 from .agent_session_environment_disconnected_event import AgentSessionEnvironmentDisconnectedEvent
+from .agent_session_budget_consumed_percentage_event import AgentSessionBudgetConsumedPercentageEvent
 from .agent_output_command_execution_output_delta_event import AgentOutputCommandExecutionOutputDeltaEvent
 from .agent_session_turn_reasoning_summary_part_done_event import AgentSessionTurnReasoningSummaryPartDoneEvent
 from .agent_session_turn_reasoning_summary_text_done_event import AgentSessionTurnReasoningSummaryTextDoneEvent
@@ -45,6 +46,7 @@ __all__ = ["AgentSessionEvent"]
 AgentSessionEvent: TypeAlias = Annotated[
     Union[
         AgentSessionErrorEvent,
+        AgentSessionBudgetConsumedPercentageEvent,
         AgentSessionEnvironmentReadyEvent,
         AgentSessionEnvironmentSuspendedEvent,
         AgentSessionEnvironmentExpiredEvent,

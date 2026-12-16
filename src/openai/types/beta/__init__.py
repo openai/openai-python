@@ -591,6 +591,9 @@ from .beta_response_web_search_call_completed_event import (
 from .beta_response_web_search_call_searching_event import (
     BetaResponseWebSearchCallSearchingEvent as BetaResponseWebSearchCallSearchingEvent,
 )
+from .agent_session_budget_consumed_percentage_event import (
+    AgentSessionBudgetConsumedPercentageEvent as AgentSessionBudgetConsumedPercentageEvent,
+)
 from .beta_response_code_interpreter_tool_call_param import (
     BetaResponseCodeInterpreterToolCallParam as BetaResponseCodeInterpreterToolCallParam,
 )
