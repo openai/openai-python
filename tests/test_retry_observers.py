@@ -146,6 +146,10 @@ async def test_waits_and_completion(is_async: bool) -> None:
     "headers, budget, reason",
     [
         ({"retry-after": "121"}, 2, "retry_delay_exceeded"),
+        ({"x-should-retry": "true", "retry-after": "121"}, 2, "retry_delay_exceeded"),
+        ({"x-should-retry": "false", "retry-after": "121"}, 2, "non_retryable"),
+        ({"x-should-retry": "false", "retry-after-ms": "120001"}, 0, "non_retryable"),
+        ({"x-should-retry": "false", "retry-after": "1e999"}, 2, "non_retryable"),
         ({"x-should-retry": "false"}, 2, "non_retryable"),
         ({"x-should-retry": "false"}, 0, "non_retryable"),
         ({}, 0, "retries_exhausted"),
