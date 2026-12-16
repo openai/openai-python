@@ -897,10 +897,16 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             return None, "backoff"
 
         # Prefer milliseconds, then seconds (allowing nonstandard floats).
+        rejected: tuple[float | None, _retry.DelaySource] = (None, "backoff")
         for header, divisor in (("retry-after-ms", 1000), ("retry-after", 1)):
             value = response_headers.get(header)
             if value is None:
                 continue
+            # float() accepts Unicode digits, non-HTTP whitespace and underscores.
+            if rejected[0] is not None and (
+                "_" in value or not value.isascii() or not value.strip(" \t").isprintable()
+            ):
+                return rejected
             try:
                 delay = float(value)
             except ValueError:
@@ -910,6 +916,12 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                 # infinity literal. Keep a finite sentinel so retry eligibility
                 # refuses it instead of falling back to a shorter wait.
                 return MAX_RETRY_AFTER_DELAY + 1, header
+            if header == "retry-after-ms" and math.isfinite(delay) and delay < 0:
+                # Preserve the rejected hint for observers if Retry-After gives no usable delay.
+                rejected = delay / divisor, header
+                continue
+            if rejected[0] is not None and (not math.isfinite(delay) or delay < 0):
+                return rejected
             return delay / divisor, header
 
         # Last, try parsing `retry-after` as a date.
@@ -917,11 +929,32 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         try:
             retry_date_tuple = email.utils.parsedate_tz(retry_header)
             if retry_date_tuple is None:
-                return None, "backoff"
+                return rejected
+
+            # Only dates exposed by a rejected millisecond hint need the stricter check.
+            checked = (retry_header or "").strip(" \t") if rejected[0] is not None else None
+            if checked is not None and checked.find(",") > 3:
+                # RFC 850 uses a two-digit year with a rolling 50-year cutoff.
+                now = time.gmtime(time.time())
+                limit = now.tm_year + 50
+                year = limit // 100 * 100 + retry_date_tuple[0] % 100
+                if (year, *retry_date_tuple[1:6]) > (limit, *now[1:6]):
+                    year -= 100
+                retry_date_tuple = (year, *retry_date_tuple[1:])
 
             retry_date = email.utils.mktime_tz(retry_date_tuple)
+            if checked is not None:
+                # The mail parser accepts extra text and normalizes impossible dates.
+                utc = time.gmtime(retry_date)
+                standard = email.utils.formatdate(retry_date, usegmt=True)
+                short, day, month, year_text, clock, _ = standard.split()
+                weekdays = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+                rfc850 = f"{weekdays[utc.tm_wday]}, {day}-{month}-{year_text[-2:]} {clock} GMT"
+                asctime = f"{short[:3]} {month} {day} {clock} {year_text}"
+                if checked not in (standard, rfc850, asctime, time.asctime(utc)):
+                    return rejected
         except (TypeError, ValueError, OverflowError, OSError):
-            return None, "backoff"
+            return rejected
 
         delay = float(retry_date - time.time())
         # The duration until an HTTP date shrinks while the policy runs. Preserve
@@ -932,6 +965,8 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             and delay <= planned_delay <= retry_date - planning_started
         ):
             return planned_delay, "retry-after"
+        if rejected[0] is not None and delay < 0:
+            return rejected
         return delay, "retry-after"
 
     @staticmethod
