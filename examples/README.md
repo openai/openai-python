@@ -128,6 +128,13 @@ Save completed results and any unfinished jobs before the process exits.
 - **Unknown** means the server may have processed the request. Check the
   outcome before you try again. Cancelling a send can also leave this unclear.
 
+If you set `on_call_finished`, the queue records each reply before it calls
+your callback. Cancellation or the queue deadline can interrupt the callback.
+This step uses internal SDK hooks. If you copy the example with a callback,
+use the matching SDK release. After each upgrade, run
+`python -m pytest tests/test_flex_queue.py` from the checkout root in the
+[development environment](../CONTRIBUTING.md#with-uv).
+
 The queue always requests Flex. Get explicit consent before switching to
 another tier that could cost more.
 

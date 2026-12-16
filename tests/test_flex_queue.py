@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import httpx2
 import pytest
 
-from openai import AsyncOpenAI, APIStatusError, APIConnectionError
+from openai import AsyncOpenAI, APIStatusError, CallFinishedEvent, APIConnectionError
 from examples import flex_queue
 
 
@@ -220,6 +220,11 @@ async def test_deadline_before_dispatch(queue: Any, monkeypatch: pytest.MonkeyPa
 @pytest.mark.parametrize(("status", "state"), [("completed", "completed"), ("incomplete", "failed")])
 async def test_reply_during_deadline_cleanup_replaces_timeout(queue: Any, status: str, state: str) -> None:
     run, records = queue
+    observed: list[int | None] = []
+
+    async def finished(event: CallFinishedEvent) -> None:
+        observed.append(event.status_code)
+        await asyncio.Event().wait()
 
     async def late_reply() -> httpx2.Response:
         try:
@@ -228,7 +233,10 @@ async def test_reply_during_deadline_cleanup_replaces_timeout(queue: Any, status
             return success(status)
         raise AssertionError("Only cancellation can wake this transport")
 
-    settled, pending = await run({"a": [late_reply], "b": [success()]}, budget_seconds=0.2)
+    settled, pending = await asyncio.wait_for(
+        run({"a": [late_reply], "b": [success()]}, budget_seconds=0.2, on_call_finished=finished), timeout=2
+    )
+    assert observed == [200]
     assert settled.state == state
     assert settled.response is not None and settled.response.status == status
     assert settled.error is None
@@ -310,6 +318,46 @@ async def test_cancel_after_reply_keeps_result_and_billing_pause(
         assert progress[1].response is not None and progress[1].response.id == "resp_synthetic"
     else:
         assert isinstance(progress[1].error, APIStatusError) and progress[1].error.code == code
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("observer", ["cancel", "deadline", "error"])
+@pytest.mark.parametrize("billing", [False, True])
+async def test_record_reply_before_async_observer(queue: Any, observer: str, billing: bool) -> None:
+    run, records = queue
+    progress: list[flex_queue.Result] = []
+    observed: list[int | None] = []
+
+    async def finished(event: CallFinishedEvent) -> None:
+        observed.append(event.status_code)
+        if observer == "error":
+            raise RuntimeError("Synthetic observer failure")
+        if observer == "cancel":
+            runner.cancel()
+        await asyncio.Event().wait()
+
+    reply = error(code="credit_balance_exhausted", **{"x-should-retry": "false"}) if billing else success()
+    budget = 0.2 if observer == "deadline" else 60
+    runner = asyncio.create_task(
+        run({"a": [reply], "b": [success()]}, progress=progress, on_call_finished=finished, budget_seconds=budget)
+    )
+    if observer == "cancel":
+        with pytest.raises(asyncio.CancelledError):
+            await runner
+    else:
+        await asyncio.wait_for(runner, 2)
+
+    first, second = progress
+    if billing:
+        assert first.state == "paused" and isinstance(first.error, APIStatusError)
+        assert first.error.code == "credit_balance_exhausted"
+        assert (second.state, second.attempts) == ("paused", 0)
+    else:
+        assert first.state == "completed" and first.error is None
+        assert first.response is not None and first.response.id == "resp_synthetic"
+        assert (second.state, second.attempts) == (("completed", 1) if observer == "error" else ("deferred", 0))
+    assert observed == ([429] if billing else [200] * (1 + second.attempts))
+    assert first.attempts == 1 and len(records) == len(observed)
 
 
 @pytest.mark.asyncio

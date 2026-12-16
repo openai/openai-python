@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from dataclasses import field, dataclass
 from email.utils import parsedate_to_datetime
 
+import anyio
 import httpx2
 
 from openai import APIError, AsyncOpenAI, APIStatusError
@@ -89,7 +90,17 @@ async def run_flex(
     if results:
         raise ValueError("Pass a new, empty progress list for each queue")
     results.extend(Result() for _ in inputs)
-    sdk = client.with_options(max_retries=0)
+    observer = getattr(client, "_on_call_finished", None)
+    if observer is None:
+        sdk = client.with_options(max_retries=0)
+    else:
+        # Older SDKs have no observers. On newer ones, record the reply before
+        # awaiting the callback by capturing its event on this client copy.
+        from openai import CallFinishedEvent, _retry
+
+        events: list[CallFinishedEvent] = []
+        sdk = client.with_options(max_retries=0, on_call_finished=events.append)
+    stopping = False
 
     async def send(text: str, result: Result) -> Response | None:
         # The event loop may start this task after the queue deadline.
@@ -120,12 +131,18 @@ async def run_flex(
         except (APIError, asyncio.TimeoutError) as error:
             result.error = error
             raise
-        # A custom transport can return a reply during deadline cleanup.
-        result.error = None
-        result.response = response
-        complete = response.status == "completed" and response.error is None and response.incomplete_details is None
-        result.state = "completed" if complete else "failed"
-        return response
+        else:
+            # A custom transport can return a reply during deadline cleanup.
+            result.error = None
+            result.response = response
+            complete = response.status == "completed" and response.error is None and response.incomplete_details is None
+            result.state = "completed" if complete else "failed"
+            return response
+        finally:
+            if observer is not None and events:
+                # During cleanup the queue can no longer interrupt a slow callback.
+                with anyio.move_on_after(0 if stopping else None):
+                    await _retry.notify_async(observer, events.pop())
 
     while pending:
         ready, i = heapq.heappop(pending)
@@ -153,6 +170,7 @@ async def run_flex(
                 heapq.heappush(pending, (clock() + delay(error, result.attempts), i))
         finally:
             if not task.done():
+                stopping = True
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
     return results
