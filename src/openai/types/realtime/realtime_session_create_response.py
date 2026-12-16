@@ -186,7 +186,7 @@ class AudioInput(BaseModel):
     transcription: Optional[AudioTranscription] = None
 
     turn_detection: Optional[AudioInputTurnDetection] = None
-    """Configuration for turn detection, ether Server VAD or Semantic VAD.
+    """Configuration for turn detection, either Server VAD or Semantic VAD.
 
     This can be set to `null` to turn off, in which case the client must manually
     trigger model response.
@@ -201,8 +201,8 @@ class AudioInput(BaseModel):
     wait longer for the user to continue speaking. This can be useful for more
     natural conversations, but may have a higher latency.
 
-    For `gpt-realtime-whisper` transcription sessions, turn detection must be set to
-    `null`; VAD is not supported.
+    For `gpt-live-transcribe` or `gpt-realtime-whisper` transcription sessions, turn
+    detection must be set to `null`. These models do not support VAD.
     """
 
 
@@ -509,6 +509,21 @@ class RealtimeSessionCreateResponse(BaseModel):
       Announced shutdown date: 2027-01-20. See
       https://developers.openai.com/api/docs/deprecations for details and
       recommended replacements.
+    - "gpt-realtime-2": Announced shutdown date: 2027-06-01. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "gpt-4o-realtime-preview", "gpt-4o-realtime-preview-2024-12-17",
+      "gpt-4o-realtime-preview-2025-06-03", "gpt-4o-mini-realtime-preview",
+      "gpt-4o-mini-realtime-preview-2024-12-17": Announced shutdown date:
+      2026-05-07. See https://developers.openai.com/api/docs/deprecations for
+      details and recommended replacements.
+    - "gpt-4o-realtime-preview-2024-10-01": Announced shutdown date: 2025-10-10. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "gpt-realtime-mini-2025-10-06", "gpt-audio-mini-2025-10-06": Announced
+      shutdown date: 2026-07-23. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
     """
 
     output_modalities: Optional[List[Literal["text", "audio"]]] = None
@@ -528,7 +543,7 @@ class RealtimeSessionCreateResponse(BaseModel):
     """
 
     reasoning: Optional[RealtimeReasoning] = None
-    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`."""
+    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`."""
 
     tool_choice: Optional[ToolChoice] = None
     """How the model chooses tools.

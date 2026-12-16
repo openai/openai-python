@@ -18,10 +18,22 @@ class JobCreateParams(TypedDict, total=False):
     model: Required[
         Union[str, Literal["gpt-4.1-mini-2025-04-14", "babbage-002", "davinci-002", "gpt-3.5-turbo", "gpt-4o-mini"]]
     ]
-    """The name of the model to fine-tune.
+    """
+    The base model of a historical or restricted-access fine-tuning job. Self-serve
+    training ended on December 15, 2026. See the
+    [fine-tuning timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
-    You can select one of the
-    [supported models](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods).
+    Deprecated values:
+
+    - "gpt-4.1-mini-2025-04-14", "gpt-4o-mini": Announced shutdown date: 2027-01-14.
+      See https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "babbage-002", "davinci-002": Announced shutdown date: 2026-09-28. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "gpt-3.5-turbo": Announced shutdown date: 2026-10-23. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
     """
 
     training_file: Required[str]

@@ -67,10 +67,14 @@ class Moderations(SyncAPIResource):
           input: Input (or inputs) to classify. Can be a single string, an array of strings, or
               an array of multi-modal input objects similar to other models.
 
-          model: The content moderation model you would like to use. Learn more in
-              [the moderation guide](https://developers.openai.com/api/docs/guides/moderation),
-              and learn about available models
-              [here](https://developers.openai.com/api/docs/guides/moderation).
+          model: Use `omni-moderation-latest` for
+              [text and image moderation](https://developers.openai.com/api/docs/guides/moderation).
+
+              Deprecated values:
+
+              - "text-moderation-latest", "text-moderation-stable": Announced shutdown date:
+                2025-10-27. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           extra_headers: Send extra headers
 
@@ -146,10 +150,14 @@ class AsyncModerations(AsyncAPIResource):
           input: Input (or inputs) to classify. Can be a single string, an array of strings, or
               an array of multi-modal input objects similar to other models.
 
-          model: The content moderation model you would like to use. Learn more in
-              [the moderation guide](https://developers.openai.com/api/docs/guides/moderation),
-              and learn about available models
-              [here](https://developers.openai.com/api/docs/guides/moderation).
+          model: Use `omni-moderation-latest` for
+              [text and image moderation](https://developers.openai.com/api/docs/guides/moderation).
+
+              Deprecated values:
+
+              - "text-moderation-latest", "text-moderation-stable": Announced shutdown date:
+                2025-10-27. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           extra_headers: Send extra headers
 

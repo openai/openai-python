@@ -87,8 +87,7 @@ class Evals(SyncAPIResource):
         We support several types of graders and datasources. For more information, see
         the [Evals guide](https://developers.openai.com/api/docs/guides/evals).
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -154,8 +153,7 @@ class Evals(SyncAPIResource):
         """
         Get an evaluation by ID.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -200,8 +198,7 @@ class Evals(SyncAPIResource):
         """
         Update certain properties of an evaluation.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -259,12 +256,10 @@ class Evals(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[EvalListResponse]:
-        """List evaluations for a project.
+        """
+        List evaluations for a project.
 
-        Deprecated.
-
-        OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -325,8 +320,7 @@ class Evals(SyncAPIResource):
         """
         Delete an evaluation.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -405,8 +399,7 @@ class AsyncEvals(AsyncAPIResource):
         We support several types of graders and datasources. For more information, see
         the [Evals guide](https://developers.openai.com/api/docs/guides/evals).
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -472,8 +465,7 @@ class AsyncEvals(AsyncAPIResource):
         """
         Get an evaluation by ID.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -518,8 +510,7 @@ class AsyncEvals(AsyncAPIResource):
         """
         Update certain properties of an evaluation.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -577,12 +568,10 @@ class AsyncEvals(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[EvalListResponse, AsyncCursorPage[EvalListResponse]]:
-        """List evaluations for a project.
+        """
+        List evaluations for a project.
 
-        Deprecated.
-
-        OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -643,8 +632,7 @@ class AsyncEvals(AsyncAPIResource):
         """
         Delete an evaluation.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:

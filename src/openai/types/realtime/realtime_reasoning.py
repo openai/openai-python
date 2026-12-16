@@ -9,10 +9,10 @@ __all__ = ["RealtimeReasoning"]
 
 
 class RealtimeReasoning(BaseModel):
-    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`."""
+    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`."""
 
     effort: Optional[RealtimeReasoningEffort] = None
     """
     Constrains effort on reasoning for reasoning-capable Realtime models such as
-    `gpt-realtime-2`.
+    `gpt-realtime-2.1`.
     """

@@ -154,7 +154,8 @@ class Translations(SyncAPIResource):
 
         This endpoint supports only `whisper-1`. The endpoint and model are deprecated
         and scheduled to shut down on February 26, 2027. Migrate to
-        `/v1/realtime/translations`, which requires a separate integration. See the
+        `/v1/realtime/translations` with `gpt-realtime-translate` for streaming
+        translation. This requires a separate integration. See the
         [deprecation schedule](https://developers.openai.com/api/docs/deprecations) for
         details.
 
@@ -164,8 +165,9 @@ class Translations(SyncAPIResource):
               format metadata for the file to be identified. We recommend an extension-bearing
               filename and an appropriate content type.
 
-          model: ID of the model to use. Only `whisper-1` (which is powered by our open source
-              Whisper V2 model) is currently available.
+          model: This legacy endpoint accepts only `whisper-1` and is scheduled to shut down on
+              February 26, 2027. For streaming translation, use `gpt-realtime-translate` on
+              `/v1/realtime/translations`.
 
               Deprecated values:
 
@@ -342,7 +344,8 @@ class AsyncTranslations(AsyncAPIResource):
 
         This endpoint supports only `whisper-1`. The endpoint and model are deprecated
         and scheduled to shut down on February 26, 2027. Migrate to
-        `/v1/realtime/translations`, which requires a separate integration. See the
+        `/v1/realtime/translations` with `gpt-realtime-translate` for streaming
+        translation. This requires a separate integration. See the
         [deprecation schedule](https://developers.openai.com/api/docs/deprecations) for
         details.
 
@@ -352,8 +355,9 @@ class AsyncTranslations(AsyncAPIResource):
               format metadata for the file to be identified. We recommend an extension-bearing
               filename and an appropriate content type.
 
-          model: ID of the model to use. Only `whisper-1` (which is powered by our open source
-              Whisper V2 model) is currently available.
+          model: This legacy endpoint accepts only `whisper-1` and is scheduled to shut down on
+              February 26, 2027. For streaming translation, use `gpt-realtime-translate` on
+              `/v1/realtime/translations`.
 
               Deprecated values:
 

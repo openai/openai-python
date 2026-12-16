@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import typing_extensions
+
 import httpx2
 
 from .... import _legacy_response
@@ -40,6 +42,7 @@ class Graders(SyncAPIResource):
         """
         return GradersWithStreamingResponse(self)
 
+    @typing_extensions.deprecated("deprecated")
     def run(
         self,
         *,
@@ -53,10 +56,11 @@ class Graders(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderRunResponse:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Run a grader.
 
@@ -102,6 +106,7 @@ class Graders(SyncAPIResource):
             cast_to=GraderRunResponse,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def validate(
         self,
         *,
@@ -113,10 +118,11 @@ class Graders(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderValidateResponse:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Validate a grader.
 
@@ -167,6 +173,7 @@ class AsyncGraders(AsyncAPIResource):
         """
         return AsyncGradersWithStreamingResponse(self)
 
+    @typing_extensions.deprecated("deprecated")
     async def run(
         self,
         *,
@@ -180,10 +187,11 @@ class AsyncGraders(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderRunResponse:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Run a grader.
 
@@ -229,6 +237,7 @@ class AsyncGraders(AsyncAPIResource):
             cast_to=GraderRunResponse,
         )
 
+    @typing_extensions.deprecated("deprecated")
     async def validate(
         self,
         *,
@@ -240,10 +249,11 @@ class AsyncGraders(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> GraderValidateResponse:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Validate a grader.
 

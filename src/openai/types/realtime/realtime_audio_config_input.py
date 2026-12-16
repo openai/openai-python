@@ -36,6 +36,14 @@ class NoiseReduction(BaseModel):
 
 
 class RealtimeAudioConfigInput(BaseModel):
+    """
+    Leave turn detection at its default for automatic voice replies.
+    For manual turns, send `input_audio_buffer.commit` after each turn.
+    Input transcription runs separately. Only send `response.create` to
+    request a reply from the voice model in a Realtime session.
+    Transcription-only sessions do not generate replies.
+    """
+
     format: Optional[RealtimeAudioFormats] = None
     """The format of the input audio."""
 
@@ -50,19 +58,16 @@ class RealtimeAudioConfigInput(BaseModel):
     """
 
     transcription: Optional[AudioTranscription] = None
-    """
-    Configuration for input audio transcription, defaults to off and can be set to
-    `null` to turn off once on. Input audio transcription is not native to the
-    model, since the model consumes audio directly. Transcription runs
-    asynchronously through
-    [the /audio/transcriptions endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create)
-    and should be treated as guidance of input audio content rather than precisely
-    what the model heard. The client can optionally set the language and prompt for
-    transcription, these offer additional guidance to the transcription service.
+    """Optional input transcription runs separately from the voice model.
+
+    The transcript may differ from what the model heard. Set this field to `null` to
+    turn transcription off. See
+    [Realtime transcription](https://developers.openai.com/api/docs/guides/realtime-transcription)
+    for model and language options.
     """
 
     turn_detection: Optional[RealtimeAudioInputTurnDetection] = None
-    """Configuration for turn detection, ether Server VAD or Semantic VAD.
+    """Configuration for turn detection, either Server VAD or Semantic VAD.
 
     This can be set to `null` to turn off, in which case the client must manually
     trigger model response.
@@ -77,6 +82,6 @@ class RealtimeAudioConfigInput(BaseModel):
     wait longer for the user to continue speaking. This can be useful for more
     natural conversations, but may have a higher latency.
 
-    For `gpt-realtime-whisper` transcription sessions, turn detection must be set to
-    `null`; VAD is not supported.
+    For `gpt-live-transcribe` or `gpt-realtime-whisper` transcription sessions, turn
+    detection must be set to `null`. These models do not support VAD.
     """

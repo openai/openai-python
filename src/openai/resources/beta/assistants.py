@@ -76,8 +76,11 @@ class Assistants(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Assistant:
-        """
-        Create an assistant with a model and instructions.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create an assistant with a model and instructions.
 
         Args:
           model: ID of the model to use. You can use the
@@ -267,8 +270,11 @@ class Assistants(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Assistant:
-        """
-        Retrieves an assistant.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves an assistant.
 
         Args:
           extra_headers: Send extra headers
@@ -364,7 +370,11 @@ class Assistants(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Assistant:
-        """Modifies an assistant.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies an assistant.
 
         Args:
           description: The description of the assistant.
@@ -392,9 +402,36 @@ class Assistants(SyncAPIResource):
                 "gpt-5-mini-2025-08-07", "gpt-5-nano-2025-08-07": Announced shutdown date:
                 2026-12-11. See https://developers.openai.com/api/docs/deprecations for
                 details and recommended replacements.
-              - "gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini": Announced shutdown date:
-                2027-01-14. See https://developers.openai.com/api/docs/deprecations for
+              - "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-2025-04-14", "gpt-4.1-mini-2025-04-14",
+                "gpt-4o", "gpt-4o-2024-11-20", "gpt-4o-2024-08-06", "gpt-4o-mini",
+                "gpt-4o-mini-2024-07-18": Announced shutdown date: 2027-01-14. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4.1-nano", "gpt-4.1-nano-2025-04-14", "o3-mini", "o3-mini-2025-01-31",
+                "o1", "o1-2024-12-17", "gpt-4o-2024-05-13", "gpt-4-turbo",
+                "gpt-4-turbo-2024-04-09", "gpt-4-1106-preview", "gpt-4", "gpt-4-0613",
+                "gpt-3.5-turbo", "gpt-3.5-turbo-0125": Announced shutdown date: 2026-10-23.
+                See https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4.5-preview", "gpt-4.5-preview-2025-02-27": Announced shutdown date:
+                2025-07-14. See https://developers.openai.com/api/docs/deprecations for
                 details and recommended replacements.
+              - "gpt-4-0125-preview", "gpt-4-turbo-preview", "gpt-4-0314": Announced shutdown
+                date: 2026-03-26. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
+              - "gpt-4-vision-preview": Announced shutdown date: 2024-12-06. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4-32k", "gpt-4-32k-0314", "gpt-4-32k-0613": Announced shutdown date:
+                2025-06-06. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
+              - "gpt-3.5-turbo-16k", "gpt-3.5-turbo-0613", "gpt-3.5-turbo-16k-0613": Announced
+                shutdown date: 2024-09-13. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-3.5-turbo-1106": Announced shutdown date: 2026-09-28. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
 
           name: The name of the assistant. The maximum length is 256 characters.
 
@@ -499,12 +536,14 @@ class Assistants(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[Assistant]:
-        """Returns a list of assistants.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of assistants.
 
         Args:
-          after: A cursor for use in pagination.
-
-        `after` is an object ID that defines your place
+          after: A cursor for use in pagination. `after` is an object ID that defines your place
               in the list. For instance, if you make a list request and receive 100 objects,
               ending with obj_foo, your subsequent call can include after=obj_foo in order to
               fetch the next page of the list.
@@ -563,8 +602,11 @@ class Assistants(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AssistantDeleted:
-        """
-        Delete an assistant.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Delete an assistant.
 
         Args:
           extra_headers: Send extra headers
@@ -635,8 +677,11 @@ class AsyncAssistants(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Assistant:
-        """
-        Create an assistant with a model and instructions.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create an assistant with a model and instructions.
 
         Args:
           model: ID of the model to use. You can use the
@@ -826,8 +871,11 @@ class AsyncAssistants(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Assistant:
-        """
-        Retrieves an assistant.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves an assistant.
 
         Args:
           extra_headers: Send extra headers
@@ -923,7 +971,11 @@ class AsyncAssistants(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Assistant:
-        """Modifies an assistant.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies an assistant.
 
         Args:
           description: The description of the assistant.
@@ -951,9 +1003,36 @@ class AsyncAssistants(AsyncAPIResource):
                 "gpt-5-mini-2025-08-07", "gpt-5-nano-2025-08-07": Announced shutdown date:
                 2026-12-11. See https://developers.openai.com/api/docs/deprecations for
                 details and recommended replacements.
-              - "gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini": Announced shutdown date:
-                2027-01-14. See https://developers.openai.com/api/docs/deprecations for
+              - "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-2025-04-14", "gpt-4.1-mini-2025-04-14",
+                "gpt-4o", "gpt-4o-2024-11-20", "gpt-4o-2024-08-06", "gpt-4o-mini",
+                "gpt-4o-mini-2024-07-18": Announced shutdown date: 2027-01-14. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4.1-nano", "gpt-4.1-nano-2025-04-14", "o3-mini", "o3-mini-2025-01-31",
+                "o1", "o1-2024-12-17", "gpt-4o-2024-05-13", "gpt-4-turbo",
+                "gpt-4-turbo-2024-04-09", "gpt-4-1106-preview", "gpt-4", "gpt-4-0613",
+                "gpt-3.5-turbo", "gpt-3.5-turbo-0125": Announced shutdown date: 2026-10-23.
+                See https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4.5-preview", "gpt-4.5-preview-2025-02-27": Announced shutdown date:
+                2025-07-14. See https://developers.openai.com/api/docs/deprecations for
                 details and recommended replacements.
+              - "gpt-4-0125-preview", "gpt-4-turbo-preview", "gpt-4-0314": Announced shutdown
+                date: 2026-03-26. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
+              - "gpt-4-vision-preview": Announced shutdown date: 2024-12-06. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4-32k", "gpt-4-32k-0314", "gpt-4-32k-0613": Announced shutdown date:
+                2025-06-06. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
+              - "gpt-3.5-turbo-16k", "gpt-3.5-turbo-0613", "gpt-3.5-turbo-16k-0613": Announced
+                shutdown date: 2024-09-13. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-3.5-turbo-1106": Announced shutdown date: 2026-09-28. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
 
           name: The name of the assistant. The maximum length is 256 characters.
 
@@ -1058,12 +1137,14 @@ class AsyncAssistants(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[Assistant, AsyncCursorPage[Assistant]]:
-        """Returns a list of assistants.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of assistants.
 
         Args:
-          after: A cursor for use in pagination.
-
-        `after` is an object ID that defines your place
+          after: A cursor for use in pagination. `after` is an object ID that defines your place
               in the list. For instance, if you make a list request and receive 100 objects,
               ending with obj_foo, your subsequent call can include after=obj_foo in order to
               fetch the next page of the list.
@@ -1122,8 +1203,11 @@ class AsyncAssistants(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AssistantDeleted:
-        """
-        Delete an assistant.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Delete an assistant.
 
         Args:
           extra_headers: Send extra headers

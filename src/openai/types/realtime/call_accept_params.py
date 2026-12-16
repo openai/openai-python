@@ -27,7 +27,7 @@ class CallAcceptParams(TypedDict, total=False):
     """Additional fields to include in server outputs.
 
     `item.input_audio_transcription.logprobs`: Include logprobs for input audio
-    transcription.
+    transcription on supported models. Omit this option with `gpt-live-transcribe`.
     """
 
     instructions: str
@@ -86,6 +86,21 @@ class CallAcceptParams(TypedDict, total=False):
       Announced shutdown date: 2027-01-20. See
       https://developers.openai.com/api/docs/deprecations for details and
       recommended replacements.
+    - "gpt-realtime-2": Announced shutdown date: 2027-06-01. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "gpt-4o-realtime-preview", "gpt-4o-realtime-preview-2024-12-17",
+      "gpt-4o-realtime-preview-2025-06-03", "gpt-4o-mini-realtime-preview",
+      "gpt-4o-mini-realtime-preview-2024-12-17": Announced shutdown date:
+      2026-05-07. See https://developers.openai.com/api/docs/deprecations for
+      details and recommended replacements.
+    - "gpt-4o-realtime-preview-2024-10-01": Announced shutdown date: 2025-10-10. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "gpt-realtime-mini-2025-10-06", "gpt-audio-mini-2025-10-06": Announced
+      shutdown date: 2026-07-23. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
     """
 
     output_modalities: List[Literal["text", "audio"]]
@@ -99,7 +114,7 @@ class CallAcceptParams(TypedDict, total=False):
     parallel_tool_calls: bool
     """Whether the model may call multiple tools in parallel.
 
-    Only supported by reasoning Realtime models such as `gpt-realtime-2`.
+    Only supported by reasoning Realtime models such as `gpt-realtime-2.1`.
     """
 
     prompt: Optional[ResponsePromptParam]
@@ -111,7 +126,7 @@ class CallAcceptParams(TypedDict, total=False):
     """
 
     reasoning: RealtimeReasoningParam
-    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`."""
+    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`."""
 
     tool_choice: RealtimeToolChoiceConfigParam
     """How the model chooses tools.

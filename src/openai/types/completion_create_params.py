@@ -13,13 +13,17 @@ __all__ = ["CompletionCreateParamsBase", "CompletionCreateParamsNonStreaming", "
 
 class CompletionCreateParamsBase(TypedDict, total=False):
     model: Required[Union[str, Literal["gpt-3.5-turbo-instruct", "davinci-002", "babbage-002"]]]
-    """ID of the model to use.
+    """The named base models for this legacy endpoint have shut down.
 
-    You can use the
-    [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-    API to see all of your available models, or see our
-    [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-    of them.
+    Use the
+    [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+    for new requests.
+
+    Deprecated values:
+
+    - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+      date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+      details and recommended replacements.
     """
 
     prompt: Required[Union[str, SequenceNotStr[str], Iterable[int], Iterable[Iterable[int]], None]]
@@ -124,7 +128,9 @@ class CompletionCreateParamsBase(TypedDict, total=False):
     """
 
     stop: Union[str, SequenceNotStr[str], None]
-    """Not supported with reasoning models `o3` and `o4-mini`.
+    """
+    Omit `stop` for models that do not support stop sequences, including
+    `gpt-6.3-astra` and `gpt-6-luna`.
 
     Up to 4 sequences where the API will stop generating further tokens. The
     returned text will not contain the stop sequence.

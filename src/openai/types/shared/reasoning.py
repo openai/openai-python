@@ -83,6 +83,6 @@ class Reasoning(BaseModel):
     This can be useful for debugging and understanding the model's reasoning
     process. One of `auto`, `concise`, or `detailed`.
 
-    `concise` is supported for `computer-use-preview` models and all reasoning
-    models after `gpt-5`.
+    Summary formats vary by model. Use `auto` to select the most detailed supported
+    summary.
     """

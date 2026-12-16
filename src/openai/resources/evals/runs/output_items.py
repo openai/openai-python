@@ -63,8 +63,7 @@ class OutputItems(SyncAPIResource):
         """
         Get an evaluation run output item by ID.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -118,12 +117,10 @@ class OutputItems(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[OutputItemListResponse]:
-        """Get a list of output items for an evaluation run.
+        """
+        Get a list of output items for an evaluation run.
 
-        Deprecated.
-
-        OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -213,8 +210,7 @@ class AsyncOutputItems(AsyncAPIResource):
         """
         Get an evaluation run output item by ID.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -268,12 +264,10 @@ class AsyncOutputItems(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[OutputItemListResponse, AsyncCursorPage[OutputItemListResponse]]:
-        """Get a list of output items for an evaluation run.
+        """
+        Get a list of output items for an evaluation run.
 
-        Deprecated.
-
-        OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:

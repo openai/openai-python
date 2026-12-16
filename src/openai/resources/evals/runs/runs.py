@@ -84,7 +84,7 @@ class Runs(SyncAPIResource):
         model configuration to use to test. The datasource will be validated against the
         schema specified in the config of the evaluation.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -146,8 +146,7 @@ class Runs(SyncAPIResource):
         """
         Get an evaluation run by ID.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -193,12 +192,10 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[RunListResponse]:
-        """Get a list of runs for an evaluation.
+        """
+        Get a list of runs for an evaluation.
 
-        Deprecated.
-
-        OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -262,8 +259,7 @@ class Runs(SyncAPIResource):
         """
         Delete an eval run.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -309,8 +305,7 @@ class Runs(SyncAPIResource):
         """
         Cancel an ongoing evaluation run.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -388,7 +383,7 @@ class AsyncRuns(AsyncAPIResource):
         model configuration to use to test. The datasource will be validated against the
         schema specified in the config of the evaluation.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -450,8 +445,7 @@ class AsyncRuns(AsyncAPIResource):
         """
         Get an evaluation run by ID.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -497,12 +491,10 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[RunListResponse, AsyncCursorPage[RunListResponse]]:
-        """Get a list of runs for an evaluation.
+        """
+        Get a list of runs for an evaluation.
 
-        Deprecated.
-
-        OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -566,8 +558,7 @@ class AsyncRuns(AsyncAPIResource):
         """
         Delete an eval run.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:
@@ -613,8 +604,7 @@ class AsyncRuns(AsyncAPIResource):
         """
         Cancel an ongoing evaluation run.
 
-        Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30,
-        2026.
+        The Evals API shut down on November 30, 2026.
         [Migrate to Promptfoo](https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo).
 
         Args:

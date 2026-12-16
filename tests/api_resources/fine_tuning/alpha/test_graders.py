@@ -22,45 +22,50 @@ class TestGraders:
 
     @parametrize
     def test_method_run(self, client: OpenAI) -> None:
-        grader = client.fine_tuning.alpha.graders.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = client.fine_tuning.alpha.graders.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+            )
+
         assert_matches_type(GraderRunResponse, grader, path=["response"])
 
     @parametrize
     def test_method_run_with_all_params(self, client: OpenAI) -> None:
-        grader = client.fine_tuning.alpha.graders.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-            item={},
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = client.fine_tuning.alpha.graders.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+                item={},
+            )
+
         assert_matches_type(GraderRunResponse, grader, path=["response"])
 
     @parametrize
     def test_raw_response_run(self, client: OpenAI) -> None:
-        response = client.fine_tuning.alpha.graders.with_raw_response.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-        )
+        with pytest.warns(DeprecationWarning):
+            response = client.fine_tuning.alpha.graders.with_raw_response.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+            )
 
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -69,61 +74,67 @@ class TestGraders:
 
     @parametrize
     def test_streaming_response_run(self, client: OpenAI) -> None:
-        with client.fine_tuning.alpha.graders.with_streaming_response.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-        ) as response:
-            assert not response.is_closed
-            assert response.http_request.headers.get("X-Stainless-Lang") == "python"
+        with pytest.warns(DeprecationWarning):
+            with client.fine_tuning.alpha.graders.with_streaming_response.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+            ) as response:
+                assert not response.is_closed
+                assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
-            grader = response.parse()
-            assert_matches_type(GraderRunResponse, grader, path=["response"])
+                grader = response.parse()
+                assert_matches_type(GraderRunResponse, grader, path=["response"])
 
         assert cast(Any, response.is_closed) is True
 
     @parametrize
     def test_method_validate(self, client: OpenAI) -> None:
-        grader = client.fine_tuning.alpha.graders.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = client.fine_tuning.alpha.graders.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            )
+
         assert_matches_type(GraderValidateResponse, grader, path=["response"])
 
     @parametrize
     def test_method_validate_with_all_params(self, client: OpenAI) -> None:
-        grader = client.fine_tuning.alpha.graders.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = client.fine_tuning.alpha.graders.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            )
+
         assert_matches_type(GraderValidateResponse, grader, path=["response"])
 
     @parametrize
     def test_raw_response_validate(self, client: OpenAI) -> None:
-        response = client.fine_tuning.alpha.graders.with_raw_response.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        )
+        with pytest.warns(DeprecationWarning):
+            response = client.fine_tuning.alpha.graders.with_raw_response.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            )
 
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -132,20 +143,21 @@ class TestGraders:
 
     @parametrize
     def test_streaming_response_validate(self, client: OpenAI) -> None:
-        with client.fine_tuning.alpha.graders.with_streaming_response.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        ) as response:
-            assert not response.is_closed
-            assert response.http_request.headers.get("X-Stainless-Lang") == "python"
+        with pytest.warns(DeprecationWarning):
+            with client.fine_tuning.alpha.graders.with_streaming_response.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            ) as response:
+                assert not response.is_closed
+                assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
-            grader = response.parse()
-            assert_matches_type(GraderValidateResponse, grader, path=["response"])
+                grader = response.parse()
+                assert_matches_type(GraderValidateResponse, grader, path=["response"])
 
         assert cast(Any, response.is_closed) is True
 
@@ -157,45 +169,50 @@ class TestAsyncGraders:
 
     @parametrize
     async def test_method_run(self, async_client: AsyncOpenAI) -> None:
-        grader = await async_client.fine_tuning.alpha.graders.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = await async_client.fine_tuning.alpha.graders.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+            )
+
         assert_matches_type(GraderRunResponse, grader, path=["response"])
 
     @parametrize
     async def test_method_run_with_all_params(self, async_client: AsyncOpenAI) -> None:
-        grader = await async_client.fine_tuning.alpha.graders.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-            item={},
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = await async_client.fine_tuning.alpha.graders.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+                item={},
+            )
+
         assert_matches_type(GraderRunResponse, grader, path=["response"])
 
     @parametrize
     async def test_raw_response_run(self, async_client: AsyncOpenAI) -> None:
-        response = await async_client.fine_tuning.alpha.graders.with_raw_response.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-        )
+        with pytest.warns(DeprecationWarning):
+            response = await async_client.fine_tuning.alpha.graders.with_raw_response.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+            )
 
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -204,61 +221,67 @@ class TestAsyncGraders:
 
     @parametrize
     async def test_streaming_response_run(self, async_client: AsyncOpenAI) -> None:
-        async with async_client.fine_tuning.alpha.graders.with_streaming_response.run(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-            model_sample="model_sample",
-        ) as response:
-            assert not response.is_closed
-            assert response.http_request.headers.get("X-Stainless-Lang") == "python"
+        with pytest.warns(DeprecationWarning):
+            async with async_client.fine_tuning.alpha.graders.with_streaming_response.run(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+                model_sample="model_sample",
+            ) as response:
+                assert not response.is_closed
+                assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
-            grader = await response.parse()
-            assert_matches_type(GraderRunResponse, grader, path=["response"])
+                grader = await response.parse()
+                assert_matches_type(GraderRunResponse, grader, path=["response"])
 
         assert cast(Any, response.is_closed) is True
 
     @parametrize
     async def test_method_validate(self, async_client: AsyncOpenAI) -> None:
-        grader = await async_client.fine_tuning.alpha.graders.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = await async_client.fine_tuning.alpha.graders.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            )
+
         assert_matches_type(GraderValidateResponse, grader, path=["response"])
 
     @parametrize
     async def test_method_validate_with_all_params(self, async_client: AsyncOpenAI) -> None:
-        grader = await async_client.fine_tuning.alpha.graders.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        )
+        with pytest.warns(DeprecationWarning):
+            grader = await async_client.fine_tuning.alpha.graders.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            )
+
         assert_matches_type(GraderValidateResponse, grader, path=["response"])
 
     @parametrize
     async def test_raw_response_validate(self, async_client: AsyncOpenAI) -> None:
-        response = await async_client.fine_tuning.alpha.graders.with_raw_response.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        )
+        with pytest.warns(DeprecationWarning):
+            response = await async_client.fine_tuning.alpha.graders.with_raw_response.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            )
 
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -267,19 +290,20 @@ class TestAsyncGraders:
 
     @parametrize
     async def test_streaming_response_validate(self, async_client: AsyncOpenAI) -> None:
-        async with async_client.fine_tuning.alpha.graders.with_streaming_response.validate(
-            grader={
-                "input": "input",
-                "name": "name",
-                "operation": "eq",
-                "reference": "reference",
-                "type": "string_check",
-            },
-        ) as response:
-            assert not response.is_closed
-            assert response.http_request.headers.get("X-Stainless-Lang") == "python"
+        with pytest.warns(DeprecationWarning):
+            async with async_client.fine_tuning.alpha.graders.with_streaming_response.validate(
+                grader={
+                    "input": "input",
+                    "name": "name",
+                    "operation": "eq",
+                    "reference": "reference",
+                    "type": "string_check",
+                },
+            ) as response:
+                assert not response.is_closed
+                assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
-            grader = await response.parse()
-            assert_matches_type(GraderValidateResponse, grader, path=["response"])
+                grader = await response.parse()
+                assert_matches_type(GraderValidateResponse, grader, path=["response"])
 
         assert cast(Any, response.is_closed) is True

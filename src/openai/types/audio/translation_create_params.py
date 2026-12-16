@@ -21,10 +21,10 @@ class TranslationCreateParams(TypedDict, total=False):
     """
 
     model: Required[Union[str, AudioModel]]
-    """ID of the model to use.
-
-    Only `whisper-1` (which is powered by our open source Whisper V2 model) is
-    currently available.
+    """
+    This legacy endpoint accepts only `whisper-1` and is scheduled to shut down on
+    February 26, 2027. For streaming translation, use `gpt-realtime-translate` on
+    `/v1/realtime/translations`.
 
     Deprecated values:
 

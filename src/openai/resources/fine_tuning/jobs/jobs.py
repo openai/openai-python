@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import typing_extensions
 from typing import Dict, Union, Iterable, Optional
 from typing_extensions import Literal
 
@@ -58,6 +59,7 @@ class Jobs(SyncAPIResource):
         """
         return JobsWithStreamingResponse(self)
 
+    @typing_extensions.deprecated("deprecated")
     def create(
         self,
         *,
@@ -79,10 +81,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Creates a fine-tuning job which begins the process of creating a new model from
         a given dataset.
@@ -93,8 +96,21 @@ class Jobs(SyncAPIResource):
         [Learn more about fine-tuning](https://developers.openai.com/api/docs/guides/model-optimization)
 
         Args:
-          model: The name of the model to fine-tune. You can select one of the
-              [supported models](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods).
+          model: The base model of a historical or restricted-access fine-tuning job. Self-serve
+              training ended on December 15, 2026. See the
+              [fine-tuning timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
+              Deprecated values:
+
+              - "gpt-4.1-mini-2025-04-14", "gpt-4o-mini": Announced shutdown date: 2027-01-14.
+                See https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "babbage-002", "davinci-002": Announced shutdown date: 2026-09-28. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-3.5-turbo": Announced shutdown date: 2026-10-23. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
 
           training_file: The ID of an uploaded file that contains training data.
 
@@ -187,6 +203,7 @@ class Jobs(SyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def retrieve(
         self,
         fine_tuning_job_id: str,
@@ -198,10 +215,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Get info about a fine-tuning job.
 
@@ -230,6 +248,7 @@ class Jobs(SyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def list(
         self,
         *,
@@ -243,10 +262,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[FineTuningJob]:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         List your organization's fine-tuning jobs
 
@@ -292,6 +312,7 @@ class Jobs(SyncAPIResource):
             model=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def cancel(
         self,
         fine_tuning_job_id: str,
@@ -303,10 +324,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Immediately cancel a fine-tune job.
 
@@ -333,6 +355,7 @@ class Jobs(SyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def list_events(
         self,
         fine_tuning_job_id: str,
@@ -346,10 +369,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[FineTuningJobEvent]:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Get status updates for a fine-tuning job.
 
@@ -388,6 +412,7 @@ class Jobs(SyncAPIResource):
             model=FineTuningJobEvent,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def pause(
         self,
         fine_tuning_job_id: str,
@@ -399,10 +424,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Pause a fine-tune job.
 
@@ -429,6 +455,7 @@ class Jobs(SyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def resume(
         self,
         fine_tuning_job_id: str,
@@ -440,10 +467,11 @@ class Jobs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Resume a fine-tune job.
 
@@ -498,6 +526,7 @@ class AsyncJobs(AsyncAPIResource):
         """
         return AsyncJobsWithStreamingResponse(self)
 
+    @typing_extensions.deprecated("deprecated")
     async def create(
         self,
         *,
@@ -519,10 +548,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Creates a fine-tuning job which begins the process of creating a new model from
         a given dataset.
@@ -533,8 +563,21 @@ class AsyncJobs(AsyncAPIResource):
         [Learn more about fine-tuning](https://developers.openai.com/api/docs/guides/model-optimization)
 
         Args:
-          model: The name of the model to fine-tune. You can select one of the
-              [supported models](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods).
+          model: The base model of a historical or restricted-access fine-tuning job. Self-serve
+              training ended on December 15, 2026. See the
+              [fine-tuning timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
+              Deprecated values:
+
+              - "gpt-4.1-mini-2025-04-14", "gpt-4o-mini": Announced shutdown date: 2027-01-14.
+                See https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "babbage-002", "davinci-002": Announced shutdown date: 2026-09-28. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-3.5-turbo": Announced shutdown date: 2026-10-23. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
 
           training_file: The ID of an uploaded file that contains training data.
 
@@ -627,6 +670,7 @@ class AsyncJobs(AsyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     async def retrieve(
         self,
         fine_tuning_job_id: str,
@@ -638,10 +682,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Get info about a fine-tuning job.
 
@@ -670,6 +715,7 @@ class AsyncJobs(AsyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def list(
         self,
         *,
@@ -683,10 +729,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[FineTuningJob, AsyncCursorPage[FineTuningJob]]:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         List your organization's fine-tuning jobs
 
@@ -732,6 +779,7 @@ class AsyncJobs(AsyncAPIResource):
             model=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     async def cancel(
         self,
         fine_tuning_job_id: str,
@@ -743,10 +791,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Immediately cancel a fine-tune job.
 
@@ -773,6 +822,7 @@ class AsyncJobs(AsyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     def list_events(
         self,
         fine_tuning_job_id: str,
@@ -786,10 +836,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[FineTuningJobEvent, AsyncCursorPage[FineTuningJobEvent]]:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Get status updates for a fine-tuning job.
 
@@ -828,6 +879,7 @@ class AsyncJobs(AsyncAPIResource):
             model=FineTuningJobEvent,
         )
 
+    @typing_extensions.deprecated("deprecated")
     async def pause(
         self,
         fine_tuning_job_id: str,
@@ -839,10 +891,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Pause a fine-tune job.
 
@@ -869,6 +922,7 @@ class AsyncJobs(AsyncAPIResource):
             cast_to=FineTuningJob,
         )
 
+    @typing_extensions.deprecated("deprecated")
     async def resume(
         self,
         fine_tuning_job_id: str,
@@ -880,10 +934,11 @@ class AsyncJobs(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> FineTuningJob:
-        """This endpoint shuts down on December 15, 2026.
-
+        """
+        This operation shut down for self-serve fine-tuning on December 15, 2026.
+        Existing fine-tuned models can serve requests until their base model shuts down.
         See the
-        [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+        [fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
 
         Resume a fine-tune job.
 

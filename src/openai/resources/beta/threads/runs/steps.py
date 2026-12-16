@@ -60,8 +60,11 @@ class Steps(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> RunStep:
-        """
-        Retrieves a run step.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves a run step.
 
         Args:
           include: A list of additional fields to include in the response. Currently the only
@@ -123,8 +126,11 @@ class Steps(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[RunStep]:
-        """
-        Returns a list of run steps belonging to a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of run steps belonging to a run.
 
         Args:
           after: A cursor for use in pagination. `after` is an object ID that defines your place
@@ -225,8 +231,11 @@ class AsyncSteps(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> RunStep:
-        """
-        Retrieves a run step.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves a run step.
 
         Args:
           include: A list of additional fields to include in the response. Currently the only
@@ -288,8 +297,11 @@ class AsyncSteps(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[RunStep, AsyncCursorPage[RunStep]]:
-        """
-        Returns a list of run steps belonging to a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of run steps belonging to a run.
 
         Args:
           after: A cursor for use in pagination. `after` is an object ID that defines your place

@@ -86,9 +86,9 @@ class InputTokens(SyncAPIResource):
               will not be carried over to the next response. This makes it simple to swap out
               system (or developer) messages in new responses.
 
-          model: Model ID used to generate the response, like `gpt-4o` or `o3`. OpenAI offers a
-              wide range of models with different capabilities, performance characteristics,
-              and price points. Refer to the
+          model: Use the same model ID as in your Responses request. OpenAI offers a wide range
+              of models with different capabilities, performance characteristics, and price
+              points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
@@ -103,7 +103,7 @@ class InputTokens(SyncAPIResource):
               [conversation state](https://developers.openai.com/api/docs/guides/conversation-state).
               Cannot be used in conjunction with `conversation`.
 
-          reasoning: **gpt-5 and o-series models only** Configuration options for
+          reasoning: Configuration options for
               [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
 
           text: Configuration options for a text response from the model. Can be plain text or
@@ -233,9 +233,9 @@ class AsyncInputTokens(AsyncAPIResource):
               will not be carried over to the next response. This makes it simple to swap out
               system (or developer) messages in new responses.
 
-          model: Model ID used to generate the response, like `gpt-4o` or `o3`. OpenAI offers a
-              wide range of models with different capabilities, performance characteristics,
-              and price points. Refer to the
+          model: Use the same model ID as in your Responses request. OpenAI offers a wide range
+              of models with different capabilities, performance characteristics, and price
+              points. Refer to the
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
@@ -250,7 +250,7 @@ class AsyncInputTokens(AsyncAPIResource):
               [conversation state](https://developers.openai.com/api/docs/guides/conversation-state).
               Cannot be used in conjunction with `conversation`.
 
-          reasoning: **gpt-5 and o-series models only** Configuration options for
+          reasoning: Configuration options for
               [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
 
           text: Configuration options for a text response from the model. Can be plain text or

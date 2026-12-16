@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import typing_extensions
 from typing import Dict, Union, Iterable, Optional
 from typing_extensions import Literal, overload
 
@@ -47,6 +48,7 @@ class Completions(SyncAPIResource):
         return CompletionsWithStreamingResponse(self)
 
     @overload
+    @typing_extensions.deprecated("deprecated", category=None)
     def create(
         self,
         *,
@@ -76,17 +78,23 @@ class Completions(SyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Completion:
         """
-        Creates a completion for the provided prompt and parameters.
-
-        Returns a completion object, or a sequence of completion objects if the request
-        is streamed.
+        All listed base models for this legacy endpoint shut down on September 28, 2026.
+        [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+        For short text tasks, send `input` instead of `prompt` to `POST /v1/responses`
+        with `gpt-6-luna`. Read `output_text` in the SDK or handle
+        `response.output_text.delta` events when streaming. The legacy `suffix`
+        parameter has no direct equivalent.
 
         Args:
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: The named base models for this legacy endpoint have shut down. Use the
+              [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+              for new requests.
+
+              Deprecated values:
+
+              - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+                date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           prompt: The prompt(s) to generate completions for, encoded as a string, array of
               strings, array of tokens, or array of token arrays.
@@ -162,7 +170,8 @@ class Completions(SyncAPIResource):
               Determinism is not guaranteed, and you should refer to the `system_fingerprint`
               response parameter to monitor changes in the backend.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -207,6 +216,7 @@ class Completions(SyncAPIResource):
         ...
 
     @overload
+    @typing_extensions.deprecated("deprecated", category=None)
     def create(
         self,
         *,
@@ -236,17 +246,23 @@ class Completions(SyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Stream[Completion]:
         """
-        Creates a completion for the provided prompt and parameters.
-
-        Returns a completion object, or a sequence of completion objects if the request
-        is streamed.
+        All listed base models for this legacy endpoint shut down on September 28, 2026.
+        [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+        For short text tasks, send `input` instead of `prompt` to `POST /v1/responses`
+        with `gpt-6-luna`. Read `output_text` in the SDK or handle
+        `response.output_text.delta` events when streaming. The legacy `suffix`
+        parameter has no direct equivalent.
 
         Args:
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: The named base models for this legacy endpoint have shut down. Use the
+              [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+              for new requests.
+
+              Deprecated values:
+
+              - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+                date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           prompt: The prompt(s) to generate completions for, encoded as a string, array of
               strings, array of tokens, or array of token arrays.
@@ -329,7 +345,8 @@ class Completions(SyncAPIResource):
               Determinism is not guaranteed, and you should refer to the `system_fingerprint`
               response parameter to monitor changes in the backend.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -367,6 +384,7 @@ class Completions(SyncAPIResource):
         ...
 
     @overload
+    @typing_extensions.deprecated("deprecated", category=None)
     def create(
         self,
         *,
@@ -396,17 +414,23 @@ class Completions(SyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Completion | Stream[Completion]:
         """
-        Creates a completion for the provided prompt and parameters.
-
-        Returns a completion object, or a sequence of completion objects if the request
-        is streamed.
+        All listed base models for this legacy endpoint shut down on September 28, 2026.
+        [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+        For short text tasks, send `input` instead of `prompt` to `POST /v1/responses`
+        with `gpt-6-luna`. Read `output_text` in the SDK or handle
+        `response.output_text.delta` events when streaming. The legacy `suffix`
+        parameter has no direct equivalent.
 
         Args:
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: The named base models for this legacy endpoint have shut down. Use the
+              [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+              for new requests.
+
+              Deprecated values:
+
+              - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+                date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           prompt: The prompt(s) to generate completions for, encoded as a string, array of
               strings, array of tokens, or array of token arrays.
@@ -489,7 +513,8 @@ class Completions(SyncAPIResource):
               Determinism is not guaranteed, and you should refer to the `system_fingerprint`
               response parameter to monitor changes in the backend.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -526,6 +551,7 @@ class Completions(SyncAPIResource):
         """
         ...
 
+    @typing_extensions.deprecated("deprecated")
     @required_args(["model", "prompt"], ["model", "prompt", "stream"])
     def create(
         self,
@@ -620,6 +646,7 @@ class AsyncCompletions(AsyncAPIResource):
         return AsyncCompletionsWithStreamingResponse(self)
 
     @overload
+    @typing_extensions.deprecated("deprecated", category=None)
     async def create(
         self,
         *,
@@ -649,17 +676,23 @@ class AsyncCompletions(AsyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Completion:
         """
-        Creates a completion for the provided prompt and parameters.
-
-        Returns a completion object, or a sequence of completion objects if the request
-        is streamed.
+        All listed base models for this legacy endpoint shut down on September 28, 2026.
+        [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+        For short text tasks, send `input` instead of `prompt` to `POST /v1/responses`
+        with `gpt-6-luna`. Read `output_text` in the SDK or handle
+        `response.output_text.delta` events when streaming. The legacy `suffix`
+        parameter has no direct equivalent.
 
         Args:
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: The named base models for this legacy endpoint have shut down. Use the
+              [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+              for new requests.
+
+              Deprecated values:
+
+              - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+                date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           prompt: The prompt(s) to generate completions for, encoded as a string, array of
               strings, array of tokens, or array of token arrays.
@@ -735,7 +768,8 @@ class AsyncCompletions(AsyncAPIResource):
               Determinism is not guaranteed, and you should refer to the `system_fingerprint`
               response parameter to monitor changes in the backend.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -780,6 +814,7 @@ class AsyncCompletions(AsyncAPIResource):
         ...
 
     @overload
+    @typing_extensions.deprecated("deprecated", category=None)
     async def create(
         self,
         *,
@@ -809,17 +844,23 @@ class AsyncCompletions(AsyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncStream[Completion]:
         """
-        Creates a completion for the provided prompt and parameters.
-
-        Returns a completion object, or a sequence of completion objects if the request
-        is streamed.
+        All listed base models for this legacy endpoint shut down on September 28, 2026.
+        [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+        For short text tasks, send `input` instead of `prompt` to `POST /v1/responses`
+        with `gpt-6-luna`. Read `output_text` in the SDK or handle
+        `response.output_text.delta` events when streaming. The legacy `suffix`
+        parameter has no direct equivalent.
 
         Args:
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: The named base models for this legacy endpoint have shut down. Use the
+              [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+              for new requests.
+
+              Deprecated values:
+
+              - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+                date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           prompt: The prompt(s) to generate completions for, encoded as a string, array of
               strings, array of tokens, or array of token arrays.
@@ -902,7 +943,8 @@ class AsyncCompletions(AsyncAPIResource):
               Determinism is not guaranteed, and you should refer to the `system_fingerprint`
               response parameter to monitor changes in the backend.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -940,6 +982,7 @@ class AsyncCompletions(AsyncAPIResource):
         ...
 
     @overload
+    @typing_extensions.deprecated("deprecated", category=None)
     async def create(
         self,
         *,
@@ -969,17 +1012,23 @@ class AsyncCompletions(AsyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Completion | AsyncStream[Completion]:
         """
-        Creates a completion for the provided prompt and parameters.
-
-        Returns a completion object, or a sequence of completion objects if the request
-        is streamed.
+        All listed base models for this legacy endpoint shut down on September 28, 2026.
+        [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+        For short text tasks, send `input` instead of `prompt` to `POST /v1/responses`
+        with `gpt-6-luna`. Read `output_text` in the SDK or handle
+        `response.output_text.delta` events when streaming. The legacy `suffix`
+        parameter has no direct equivalent.
 
         Args:
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: The named base models for this legacy endpoint have shut down. Use the
+              [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses)
+              for new requests.
+
+              Deprecated values:
+
+              - "gpt-3.5-turbo-instruct", "davinci-002", "babbage-002": Announced shutdown
+                date: 2026-09-28. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
 
           prompt: The prompt(s) to generate completions for, encoded as a string, array of
               strings, array of tokens, or array of token arrays.
@@ -1062,7 +1111,8 @@ class AsyncCompletions(AsyncAPIResource):
               Determinism is not guaranteed, and you should refer to the `system_fingerprint`
               response parameter to monitor changes in the backend.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -1099,6 +1149,7 @@ class AsyncCompletions(AsyncAPIResource):
         """
         ...
 
+    @typing_extensions.deprecated("deprecated")
     @required_args(["model", "prompt"], ["model", "prompt", "stream"])
     async def create(
         self,

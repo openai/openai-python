@@ -12,9 +12,8 @@ __all__ = ["ChatCompletionDeveloperMessageParam"]
 
 class ChatCompletionDeveloperMessageParam(TypedDict, total=False):
     """
-    Developer-provided instructions that the model should follow, regardless of
-    messages sent by the user. With o1 models and newer, `developer` messages
-    replace the previous `system` messages.
+    Developer-provided instructions that the model should follow, regardless of messages sent by the user.
+    On current reasoning models, `developer` messages replace `system` messages.
     """
 
     content: Required[Union[str, Iterable[ChatCompletionContentPartTextParam]]]

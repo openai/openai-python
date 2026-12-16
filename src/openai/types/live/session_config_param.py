@@ -108,6 +108,12 @@ class SessionConfigParam(TypedDict, total=False):
 
     Required in the session configuration for every transport; do not pass it as a
     URL query parameter.
+
+    Deprecated values:
+
+    - "gpt-live-1": Announced shutdown date: 2027-06-01. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
     """
 
     audio: Audio

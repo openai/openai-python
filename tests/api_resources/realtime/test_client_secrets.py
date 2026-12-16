@@ -33,10 +33,7 @@ class TestClientSecrets:
                 "type": "realtime",
                 "audio": {
                     "input": {
-                        "format": {
-                            "rate": 24000,
-                            "type": "audio/pcm",
-                        },
+                        "format": {"rate": 24000, "type": "audio/pcm"},
                         "noise_reduction": {
                             "strength": 0,
                             "type": "near_field",
@@ -45,8 +42,8 @@ class TestClientSecrets:
                             "delay": "minimal",
                             "keywords": ["string"],
                             "language": "language",
-                            "languages": ["string"],
-                            "model": "whisper-1",
+                            "languages": ["en"],
+                            "model": "gpt-live-transcribe",
                             "prompt": "prompt",
                         },
                         "turn_detection": {
@@ -68,7 +65,7 @@ class TestClientSecrets:
                         "voice": "alloy",
                     },
                 },
-                "include": ["item.input_audio_transcription.logprobs"],
+                "include": [],
                 "instructions": "instructions",
                 "max_output_tokens": "inf",
                 "model": "gpt-realtime-2.1",
@@ -137,10 +134,7 @@ class TestAsyncClientSecrets:
                 "type": "realtime",
                 "audio": {
                     "input": {
-                        "format": {
-                            "rate": 24000,
-                            "type": "audio/pcm",
-                        },
+                        "format": {"rate": 24000, "type": "audio/pcm"},
                         "noise_reduction": {
                             "strength": 0,
                             "type": "near_field",
@@ -149,8 +143,8 @@ class TestAsyncClientSecrets:
                             "delay": "minimal",
                             "keywords": ["string"],
                             "language": "language",
-                            "languages": ["string"],
-                            "model": "whisper-1",
+                            "languages": ["en"],
+                            "model": "gpt-live-transcribe",
                             "prompt": "prompt",
                         },
                         "turn_detection": {
@@ -172,7 +166,7 @@ class TestAsyncClientSecrets:
                         "voice": "alloy",
                     },
                 },
-                "include": ["item.input_audio_transcription.logprobs"],
+                "include": [],
                 "instructions": "instructions",
                 "max_output_tokens": "inf",
                 "model": "gpt-realtime-2.1",

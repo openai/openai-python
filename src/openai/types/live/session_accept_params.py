@@ -112,7 +112,14 @@ class Session(TypedDict, total=False):
     """
 
     model: Required[Union[str, Literal["gpt-live-1", "gpt-live-1.1"]]]
-    """The Live model to use for the accepted call."""
+    """The Live model to use for the accepted call.
+
+    Deprecated values:
+
+    - "gpt-live-1": Announced shutdown date: 2027-06-01. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    """
 
     type: Required[Literal["live"]]
     """The session type. Always `live`."""

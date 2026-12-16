@@ -14,5 +14,12 @@ class RealtimeAudioConfigParam(TypedDict, total=False):
     """Configuration for input and output audio."""
 
     input: RealtimeAudioConfigInputParam
+    """
+    Leave turn detection at its default for automatic voice replies. For manual
+    turns, send `input_audio_buffer.commit` after each turn. Input transcription
+    runs separately. Only send `response.create` to request a reply from the voice
+    model in a Realtime session. Transcription-only sessions do not generate
+    replies.
+    """
 
     output: RealtimeAudioConfigOutputParam
