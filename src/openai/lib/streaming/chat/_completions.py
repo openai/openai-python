@@ -35,7 +35,7 @@ from ..._parsing import (
     get_input_tool_by_name,
     parse_function_tool_arguments,
 )
-from ...._streaming import Stream, AsyncStream
+from ...._streaming import Stream, AsyncStream, _close_raw_stream, _finish_async_stream
 from ....types.chat import ChatCompletionChunk, ParsedChatCompletion, ChatCompletionToolUnionParam
 from ...._exceptions import LengthFinishReasonError, ContentFilterFinishReasonError
 from ....types.chat.chat_completion import Moderation, ChoiceLogprobs
@@ -183,6 +183,7 @@ class AsyncChatCompletionStream(Generic[ResponseFormatT]):
         input_tools: Iterable[ChatCompletionToolUnionParam] | Omit,
     ) -> None:
         self._raw_stream = raw_stream
+        # Existing instrumentation reads headers through this alias.
         self._response = raw_stream.response
         self._iterator = self.__stream__()
         self._state = ChatCompletionStreamState(response_format=response_format, input_tools=input_tools)
@@ -203,7 +204,7 @@ class AsyncChatCompletionStream(Generic[ResponseFormatT]):
         exc: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        await self.close()
+        await _finish_async_stream(self.close, exc)
 
     async def close(self) -> None:
         """
@@ -211,7 +212,7 @@ class AsyncChatCompletionStream(Generic[ResponseFormatT]):
 
         Automatically called if the response body is read to completion.
         """
-        await self._response.aclose()
+        await _close_raw_stream(self._raw_stream)
 
     async def get_final_completion(self) -> ParsedChatCompletion[ResponseFormatT]:
         """Waits until the stream has been read to completion and returns
@@ -286,7 +287,7 @@ class AsyncChatCompletionStreamManager(Generic[ResponseFormatT]):
         exc_tb: TracebackType | None,
     ) -> None:
         if self.__stream is not None:
-            await self.__stream.close()
+            await self.__stream.__aexit__(exc_type, exc, exc_tb)
 
 
 class ChatCompletionStreamState(Generic[ResponseFormatT]):
