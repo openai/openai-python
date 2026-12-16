@@ -327,15 +327,6 @@ class _WorkloadIdentityAuth(Generic[_WorkloadIdentityT]):
         effective_buffer = min(configured_buffer, expires_in / 2)
         return max(expires_in - effective_buffer, 0.0)
 
-    def _can_retry_request(self, request: httpx2.Request) -> bool:
-        """Preserve the established subject-token request retry behavior."""
-        del request
-        return True
-
-    def _prepare_retry_request(self, request: httpx2.Request) -> None:
-        """Preserve the established subject-token request retry behavior."""
-        del request
-
 
 class WorkloadIdentityAuth(_WorkloadIdentityAuth[WorkloadIdentity]):
     def __init__(
