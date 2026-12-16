@@ -10,10 +10,10 @@ __all__ = ["RealtimeReasoningParam"]
 
 
 class RealtimeReasoningParam(TypedDict, total=False):
-    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`."""
+    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`."""
 
     effort: RealtimeReasoningEffort
     """
     Constrains effort on reasoning for reasoning-capable Realtime models such as
-    `gpt-realtime-2`.
+    `gpt-realtime-2.1`.
     """

@@ -25,5 +25,5 @@ class RealtimeTranscriptionSessionCreateRequest(BaseModel):
     """Additional fields to include in server outputs.
 
     `item.input_audio_transcription.logprobs`: Include logprobs for input audio
-    transcription.
+    transcription on supported models. Omit this option with `gpt-live-transcribe`.
     """

@@ -267,8 +267,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Thread:
-        """
-        Create a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread.
 
         Args:
           messages: A list of
@@ -327,8 +330,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Thread:
-        """
-        Retrieves a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves a thread.
 
         Args:
           extra_headers: Send extra headers
@@ -368,8 +374,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Thread:
-        """
-        Modifies a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies a thread.
 
         Args:
           metadata: Set of 16 key-value pairs that can be attached to an object. This can be useful
@@ -425,8 +434,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> ThreadDeleted:
-        """
-        Delete a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Delete a thread.
 
         Args:
           extra_headers: Send extra headers
@@ -480,8 +492,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Create a thread and run it in one request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread and run it in one request.
 
         Args:
           assistant_id: The ID of the
@@ -686,8 +701,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Stream[AssistantStreamEvent]:
-        """
-        Create a thread and run it in one request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread and run it in one request.
 
         Args:
           assistant_id: The ID of the
@@ -892,8 +910,11 @@ class Threads(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run | Stream[AssistantStreamEvent]:
-        """
-        Create a thread and run it in one request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread and run it in one request.
 
         Args:
           assistant_id: The ID of the
@@ -1345,8 +1366,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Thread:
-        """
-        Create a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread.
 
         Args:
           messages: A list of
@@ -1405,8 +1429,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Thread:
-        """
-        Retrieves a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves a thread.
 
         Args:
           extra_headers: Send extra headers
@@ -1446,8 +1473,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Thread:
-        """
-        Modifies a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies a thread.
 
         Args:
           metadata: Set of 16 key-value pairs that can be attached to an object. This can be useful
@@ -1503,8 +1533,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> ThreadDeleted:
-        """
-        Delete a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Delete a thread.
 
         Args:
           extra_headers: Send extra headers
@@ -1558,8 +1591,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Create a thread and run it in one request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread and run it in one request.
 
         Args:
           assistant_id: The ID of the
@@ -1764,8 +1800,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncStream[AssistantStreamEvent]:
-        """
-        Create a thread and run it in one request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread and run it in one request.
 
         Args:
           assistant_id: The ID of the
@@ -1970,8 +2009,11 @@ class AsyncThreads(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run | AsyncStream[AssistantStreamEvent]:
-        """
-        Create a thread and run it in one request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a thread and run it in one request.
 
         Args:
           assistant_id: The ID of the

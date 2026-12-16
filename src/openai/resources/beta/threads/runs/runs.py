@@ -528,8 +528,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Create a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a run.
 
         Args:
           assistant_id: The ID of the
@@ -751,8 +754,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Stream[AssistantStreamEvent]:
-        """
-        Create a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a run.
 
         Args:
           assistant_id: The ID of the
@@ -974,8 +980,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run | Stream[AssistantStreamEvent]:
-        """
-        Create a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a run.
 
         Args:
           assistant_id: The ID of the
@@ -1251,8 +1260,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Retrieves a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves a run.
 
         Args:
           extra_headers: Send extra headers
@@ -1294,8 +1306,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Modifies a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies a run.
 
         Args:
           metadata: Set of 16 key-value pairs that can be attached to an object. This can be useful
@@ -1346,8 +1361,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[Run]:
-        """
-        Returns a list of runs belonging to a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of runs belonging to a thread.
 
         Args:
           after: A cursor for use in pagination. `after` is an object ID that defines your place
@@ -1412,8 +1430,11 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Cancels a run that is `in_progress`.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Cancels a run that is `in_progress`.
 
         Args:
           extra_headers: Send extra headers
@@ -1457,11 +1478,14 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        When a run has the `status: "requires_action"` and `required_action.type` is
-        `submit_tool_outputs`, this endpoint can be used to submit the outputs from the
-        tool calls once they're all completed. All outputs must be submitted in a single
-        request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — When a run has the `status: "requires_action"` and
+        `required_action.type` is `submit_tool_outputs`, this endpoint can be used to
+        submit the outputs from the tool calls once they're all completed. All outputs
+        must be submitted in a single request.
 
         Args:
           tool_outputs: A list of tools for which the outputs are being submitted.
@@ -1496,11 +1520,14 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Stream[AssistantStreamEvent]:
-        """
-        When a run has the `status: "requires_action"` and `required_action.type` is
-        `submit_tool_outputs`, this endpoint can be used to submit the outputs from the
-        tool calls once they're all completed. All outputs must be submitted in a single
-        request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — When a run has the `status: "requires_action"` and
+        `required_action.type` is `submit_tool_outputs`, this endpoint can be used to
+        submit the outputs from the tool calls once they're all completed. All outputs
+        must be submitted in a single request.
 
         Args:
           stream: If `true`, returns a stream of events that happen during the Run as server-sent
@@ -1535,11 +1562,14 @@ class Runs(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run | Stream[AssistantStreamEvent]:
-        """
-        When a run has the `status: "requires_action"` and `required_action.type` is
-        `submit_tool_outputs`, this endpoint can be used to submit the outputs from the
-        tool calls once they're all completed. All outputs must be submitted in a single
-        request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — When a run has the `status: "requires_action"` and
+        `required_action.type` is `submit_tool_outputs`, this endpoint can be used to
+        submit the outputs from the tool calls once they're all completed. All outputs
+        must be submitted in a single request.
 
         Args:
           stream: If `true`, returns a stream of events that happen during the Run as server-sent
@@ -2071,8 +2101,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Create a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a run.
 
         Args:
           assistant_id: The ID of the
@@ -2294,8 +2327,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncStream[AssistantStreamEvent]:
-        """
-        Create a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a run.
 
         Args:
           assistant_id: The ID of the
@@ -2517,8 +2553,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run | AsyncStream[AssistantStreamEvent]:
-        """
-        Create a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a run.
 
         Args:
           assistant_id: The ID of the
@@ -2795,8 +2834,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Retrieves a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieves a run.
 
         Args:
           extra_headers: Send extra headers
@@ -2838,8 +2880,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Modifies a run.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies a run.
 
         Args:
           metadata: Set of 16 key-value pairs that can be attached to an object. This can be useful
@@ -2890,8 +2935,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[Run, AsyncCursorPage[Run]]:
-        """
-        Returns a list of runs belonging to a thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of runs belonging to a thread.
 
         Args:
           after: A cursor for use in pagination. `after` is an object ID that defines your place
@@ -2956,8 +3004,11 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        Cancels a run that is `in_progress`.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Cancels a run that is `in_progress`.
 
         Args:
           extra_headers: Send extra headers
@@ -3001,11 +3052,14 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run:
-        """
-        When a run has the `status: "requires_action"` and `required_action.type` is
-        `submit_tool_outputs`, this endpoint can be used to submit the outputs from the
-        tool calls once they're all completed. All outputs must be submitted in a single
-        request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — When a run has the `status: "requires_action"` and
+        `required_action.type` is `submit_tool_outputs`, this endpoint can be used to
+        submit the outputs from the tool calls once they're all completed. All outputs
+        must be submitted in a single request.
 
         Args:
           tool_outputs: A list of tools for which the outputs are being submitted.
@@ -3040,11 +3094,14 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncStream[AssistantStreamEvent]:
-        """
-        When a run has the `status: "requires_action"` and `required_action.type` is
-        `submit_tool_outputs`, this endpoint can be used to submit the outputs from the
-        tool calls once they're all completed. All outputs must be submitted in a single
-        request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — When a run has the `status: "requires_action"` and
+        `required_action.type` is `submit_tool_outputs`, this endpoint can be used to
+        submit the outputs from the tool calls once they're all completed. All outputs
+        must be submitted in a single request.
 
         Args:
           stream: If `true`, returns a stream of events that happen during the Run as server-sent
@@ -3079,11 +3136,14 @@ class AsyncRuns(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Run | AsyncStream[AssistantStreamEvent]:
-        """
-        When a run has the `status: "requires_action"` and `required_action.type` is
-        `submit_tool_outputs`, this endpoint can be used to submit the outputs from the
-        tool calls once they're all completed. All outputs must be submitted in a single
-        request.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — When a run has the `status: "requires_action"` and
+        `required_action.type` is `submit_tool_outputs`, this endpoint can be used to
+        submit the outputs from the tool calls once they're all completed. All outputs
+        must be submitted in a single request.
 
         Args:
           stream: If `true`, returns a stream of events that happen during the Run as server-sent

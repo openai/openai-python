@@ -326,11 +326,9 @@ class ImageGeneration(TypedDict, total=False):
     """
 
     input_fidelity: Optional[Literal["high", "low"]]
-    """
-    Control how much effort the model will exert to match the style and features,
-    especially facial features, of input images. Supports `high` and `low` on
-    `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit
-    this parameter. Defaults to `low` on supported models.
+    """Legacy control for matching the style and features of input images.
+
+    Omit this parameter for GPT Image 2 and later.
     """
 
     input_image_mask: ImageGenerationInputImageMask
@@ -356,22 +354,21 @@ class ImageGeneration(TypedDict, total=False):
             "chatgpt-image-latest",
         ],
     ]
-    """The image generation model to use.
-
-    One of `gpt-image-1-mini`, `gpt-image-1.5`, `gpt-image-2`,
-    `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-    `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-    `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-    `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-    `gpt-image-2.6-sunburst`.
-
-    `gpt-image-1` was shut down on October 23, 2026. Use `gpt-image-2.5-sunburst` or
-    `gpt-image-2.5-flare` instead.
+    """
+    Use `gpt-image-2.6-flare` for quick iterations or `gpt-image-2.6-sunburst` for
+    fine detail. The default is `gpt-image-2.6-sunburst`.
 
     Deprecated values:
 
     - "gpt-image-1": GPT Image 1 was shut down on October 23, 2026. Use
-      gpt-image-2.5-sunburst or gpt-image-2.5-flare instead.
+      gpt-image-2.6-sunburst or gpt-image-2.6-flare instead.
+    - "gpt-image-1-mini", "gpt-image-1.5", "chatgpt-image-latest": Announced
+      shutdown date: 2026-12-01. See
+      https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
+    - "gpt-image-2", "gpt-image-2-2026-04-21": Announced shutdown date: 2027-02-10.
+      See https://developers.openai.com/api/docs/deprecations for details and
+      recommended replacements.
     """
 
     moderation: Literal["auto", "low"]
@@ -397,26 +394,21 @@ class ImageGeneration(TypedDict, total=False):
     """
 
     quality: Literal["low", "medium", "high", "xhigh", "max", "auto"]
-    """The quality of the generated image.
+    """Output quality defaults to `auto`.
 
-    The GPT image models support `low`, `medium`, and `high`.
-    `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including their `2026-09-08`
-    snapshots, also support `xhigh` and `max`. Default: `auto`.
+    Choose `low`, `medium`, or `high`. GPT Image 2.6 and 2.5 Sunburst and Flare also
+    support `xhigh` and `max`.
     """
 
     size: Union[str, Literal["1024x1024", "1024x1536", "1536x1024", "auto"]]
-    """The size of the generated images.
-
-    For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-    `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and
-    `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as
-    `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be
-    divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1.
-    Resolutions above `2560x1440` are experimental, and the maximum supported
-    resolution is `3840x2160`. The requested size must also satisfy the model's
-    current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and
-    `1024x1536` are supported by the GPT image models; `auto` is supported for
-    models that allow automatic sizing.
+    """
+    Use `auto` (default) or a standard size such as `1024x1024`, `1536x1024` or
+    `1024x1536`. Sunburst and Flare also support custom `WIDTHxHEIGHT` sizes such as
+    `1536x864`. The deprecated `gpt-image-2` and `gpt-image-2-2026-04-21` models
+    support custom sizes until their scheduled shutdown on February 10, 2027. Both
+    edges must be multiples of 16 and at most 3840 pixels. The aspect ratio must be
+    between 1:3 and 3:1, with 655,360 to 8,294,400 pixels in total. For GPT Image
+    2.5, resolutions above `2560x1440` are experimental.
     """
 
     svg: ImageGenerationSvg

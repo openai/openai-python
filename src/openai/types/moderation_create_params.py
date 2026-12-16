@@ -21,10 +21,13 @@ class ModerationCreateParams(TypedDict, total=False):
     """
 
     model: Union[str, ModerationModel]
-    """The content moderation model you would like to use.
+    """
+    Use `omni-moderation-latest` for
+    [text and image moderation](https://developers.openai.com/api/docs/guides/moderation).
 
-    Learn more in
-    [the moderation guide](https://developers.openai.com/api/docs/guides/moderation),
-    and learn about available models
-    [here](https://developers.openai.com/api/docs/guides/moderation).
+    Deprecated values:
+
+    - "text-moderation-latest", "text-moderation-stable": Announced shutdown date:
+      2025-10-27. See https://developers.openai.com/api/docs/deprecations for
+      details and recommended replacements.
     """

@@ -25,7 +25,7 @@ class TestSpeech:
         respx2_mock.post("/audio/speech").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         speech = client.audio.speech.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
         )
         assert isinstance(speech, _legacy_response.HttpxBinaryResponseContent)
@@ -37,7 +37,7 @@ class TestSpeech:
         respx2_mock.post("/audio/speech").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         speech = client.audio.speech.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
             instructions="instructions",
             response_format="mp3",
@@ -54,7 +54,7 @@ class TestSpeech:
 
         response = client.audio.speech.with_raw_response.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
         )
 
@@ -69,7 +69,7 @@ class TestSpeech:
         respx2_mock.post("/audio/speech").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         with client.audio.speech.with_streaming_response.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
         ) as response:
             assert not response.is_closed
@@ -92,7 +92,7 @@ class TestAsyncSpeech:
         respx2_mock.post("/audio/speech").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         speech = await async_client.audio.speech.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
         )
         assert isinstance(speech, _legacy_response.HttpxBinaryResponseContent)
@@ -104,7 +104,7 @@ class TestAsyncSpeech:
         respx2_mock.post("/audio/speech").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         speech = await async_client.audio.speech.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
             instructions="instructions",
             response_format="mp3",
@@ -121,7 +121,7 @@ class TestAsyncSpeech:
 
         response = await async_client.audio.speech.with_raw_response.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
         )
 
@@ -136,7 +136,7 @@ class TestAsyncSpeech:
         respx2_mock.post("/audio/speech").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         async with async_client.audio.speech.with_streaming_response.create(
             input="input",
-            model="tts-1",
+            model="gpt-4o-mini-tts",
             voice="ash",
         ) as response:
             assert not response.is_closed

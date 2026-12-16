@@ -82,7 +82,7 @@ class TextWatermarking(SyncAPIResource):
         model ID covers every `service_tier` except `ultrafast`, including `default`,
         `flex`, `fast`, and `priority`. For `auto`, the resolved tier determines the
         selection. To enable both regular and ultrafast requests where supported, send
-        `{"enabled_model_ids": ["gpt-5.6-sol", "gpt-5.6-sol (ultrafast)"]}`. Use the
+        `{"enabled_model_ids": ["gpt-6.2-sol", "gpt-6.2-sol (ultrafast)"]}`. Use the
         suffix only in watermarking settings. Keep the bare model ID in generation
         requests. Available only to organizations enabled for text watermarking.
         Otherwise, returns HTTP 403 with code text_watermarking_unavailable, even with a
@@ -181,7 +181,7 @@ class AsyncTextWatermarking(AsyncAPIResource):
         model ID covers every `service_tier` except `ultrafast`, including `default`,
         `flex`, `fast`, and `priority`. For `auto`, the resolved tier determines the
         selection. To enable both regular and ultrafast requests where supported, send
-        `{"enabled_model_ids": ["gpt-5.6-sol", "gpt-5.6-sol (ultrafast)"]}`. Use the
+        `{"enabled_model_ids": ["gpt-6.2-sol", "gpt-6.2-sol (ultrafast)"]}`. Use the
         suffix only in watermarking settings. Keep the bare model ID in generation
         requests. Available only to organizations enabled for text watermarking.
         Otherwise, returns HTTP 403 with code text_watermarking_unavailable, even with a

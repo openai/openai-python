@@ -90,7 +90,7 @@ class RealtimeResponseCreateParamsWithReferencesParam(TypedDict, total=False):
     parallel_tool_calls: bool
     """Whether the model may call multiple tools in parallel.
 
-    Only supported by reasoning Realtime models such as `gpt-realtime-2`.
+    Only supported by reasoning Realtime models such as `gpt-realtime-2.1`.
     """
 
     prompt: Optional[ResponsePromptParam]
@@ -102,7 +102,7 @@ class RealtimeResponseCreateParamsWithReferencesParam(TypedDict, total=False):
     """
 
     reasoning: RealtimeReasoningParam
-    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`."""
+    """Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`."""
 
     tool_choice: ToolChoice
     """How the model chooses tools.

@@ -22,8 +22,15 @@ ImageModel: TypeAlias = Literal[
 ]
 """Deprecated values:
 
+- "gpt-image-1.5", "gpt-image-1-mini", "chatgpt-image-latest": Announced
+  shutdown date: 2026-12-01. See
+  https://developers.openai.com/api/docs/deprecations for details and
+  recommended replacements.
+- "gpt-image-2", "gpt-image-2-2026-04-21": Announced shutdown date: 2027-02-10.
+  See https://developers.openai.com/api/docs/deprecations for details and
+  recommended replacements.
 - "gpt-image-1": GPT Image 1 was shut down on October 23, 2026. Use
-  gpt-image-2.5-sunburst or gpt-image-2.5-flare instead.
+  gpt-image-2.6-sunburst or gpt-image-2.6-flare instead.
 - "dall-e-2", "dall-e-3": This model was retired on May 12, 2026. Use a GPT
   image model instead.
 """

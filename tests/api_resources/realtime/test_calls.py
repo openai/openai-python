@@ -24,7 +24,7 @@ class TestCalls:
     def test_method_create(self, client: OpenAI, respx2_mock: MockRouter) -> None:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         call = client.realtime.calls.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
         )
         assert isinstance(call, _legacy_response.HttpxBinaryResponseContent)
         assert call.json() == {"foo": "bar"}
@@ -34,15 +34,12 @@ class TestCalls:
     def test_method_create_with_all_params(self, client: OpenAI, respx2_mock: MockRouter) -> None:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         call = client.realtime.calls.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
             session={
                 "type": "realtime",
                 "audio": {
                     "input": {
-                        "format": {
-                            "rate": 24000,
-                            "type": "audio/pcm",
-                        },
+                        "format": {"rate": 24000, "type": "audio/pcm"},
                         "noise_reduction": {
                             "strength": 0,
                             "type": "near_field",
@@ -51,8 +48,8 @@ class TestCalls:
                             "delay": "minimal",
                             "keywords": ["string"],
                             "language": "language",
-                            "languages": ["string"],
-                            "model": "whisper-1",
+                            "languages": ["en"],
+                            "model": "gpt-live-transcribe",
                             "prompt": "prompt",
                         },
                         "turn_detection": {
@@ -74,7 +71,7 @@ class TestCalls:
                         "voice": "alloy",
                     },
                 },
-                "include": ["item.input_audio_transcription.logprobs"],
+                "include": [],
                 "instructions": "instructions",
                 "max_output_tokens": "inf",
                 "model": "gpt-realtime-2.1",
@@ -108,7 +105,7 @@ class TestCalls:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
 
         response = client.realtime.calls.with_raw_response.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
         )
 
         assert response.is_closed is True
@@ -121,7 +118,7 @@ class TestCalls:
     def test_streaming_response_create(self, client: OpenAI, respx2_mock: MockRouter) -> None:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         with client.realtime.calls.with_streaming_response.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -146,10 +143,7 @@ class TestCalls:
             type="realtime",
             audio={
                 "input": {
-                    "format": {
-                        "rate": 24000,
-                        "type": "audio/pcm",
-                    },
+                    "format": {"rate": 24000, "type": "audio/pcm"},
                     "noise_reduction": {
                         "strength": 0,
                         "type": "near_field",
@@ -158,8 +152,8 @@ class TestCalls:
                         "delay": "minimal",
                         "keywords": ["string"],
                         "language": "language",
-                        "languages": ["string"],
-                        "model": "whisper-1",
+                        "languages": ["en"],
+                        "model": "gpt-live-transcribe",
                         "prompt": "prompt",
                     },
                     "turn_detection": {
@@ -181,7 +175,7 @@ class TestCalls:
                     "voice": "alloy",
                 },
             },
-            include=["item.input_audio_transcription.logprobs"],
+            include=[],
             instructions="instructions",
             max_output_tokens="inf",
             model="gpt-realtime-2.1",
@@ -378,7 +372,7 @@ class TestAsyncCalls:
     async def test_method_create(self, async_client: AsyncOpenAI, respx2_mock: MockRouter) -> None:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         call = await async_client.realtime.calls.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
         )
         assert isinstance(call, _legacy_response.HttpxBinaryResponseContent)
         assert call.json() == {"foo": "bar"}
@@ -388,15 +382,12 @@ class TestAsyncCalls:
     async def test_method_create_with_all_params(self, async_client: AsyncOpenAI, respx2_mock: MockRouter) -> None:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         call = await async_client.realtime.calls.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
             session={
                 "type": "realtime",
                 "audio": {
                     "input": {
-                        "format": {
-                            "rate": 24000,
-                            "type": "audio/pcm",
-                        },
+                        "format": {"rate": 24000, "type": "audio/pcm"},
                         "noise_reduction": {
                             "strength": 0,
                             "type": "near_field",
@@ -405,8 +396,8 @@ class TestAsyncCalls:
                             "delay": "minimal",
                             "keywords": ["string"],
                             "language": "language",
-                            "languages": ["string"],
-                            "model": "whisper-1",
+                            "languages": ["en"],
+                            "model": "gpt-live-transcribe",
                             "prompt": "prompt",
                         },
                         "turn_detection": {
@@ -428,7 +419,7 @@ class TestAsyncCalls:
                         "voice": "alloy",
                     },
                 },
-                "include": ["item.input_audio_transcription.logprobs"],
+                "include": [],
                 "instructions": "instructions",
                 "max_output_tokens": "inf",
                 "model": "gpt-realtime-2.1",
@@ -462,7 +453,7 @@ class TestAsyncCalls:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
 
         response = await async_client.realtime.calls.with_raw_response.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
         )
 
         assert response.is_closed is True
@@ -475,7 +466,7 @@ class TestAsyncCalls:
     async def test_streaming_response_create(self, async_client: AsyncOpenAI, respx2_mock: MockRouter) -> None:
         respx2_mock.post("/realtime/calls").mock(return_value=httpx2.Response(200, json={"foo": "bar"}))
         async with async_client.realtime.calls.with_streaming_response.create(
-            sdp="sdp",
+            sdp="<SDP offer from RTCPeerConnection.createOffer()>",
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -500,10 +491,7 @@ class TestAsyncCalls:
             type="realtime",
             audio={
                 "input": {
-                    "format": {
-                        "rate": 24000,
-                        "type": "audio/pcm",
-                    },
+                    "format": {"rate": 24000, "type": "audio/pcm"},
                     "noise_reduction": {
                         "strength": 0,
                         "type": "near_field",
@@ -512,8 +500,8 @@ class TestAsyncCalls:
                         "delay": "minimal",
                         "keywords": ["string"],
                         "language": "language",
-                        "languages": ["string"],
-                        "model": "whisper-1",
+                        "languages": ["en"],
+                        "model": "gpt-live-transcribe",
                         "prompt": "prompt",
                     },
                     "turn_detection": {
@@ -535,7 +523,7 @@ class TestAsyncCalls:
                     "voice": "alloy",
                 },
             },
-            include=["item.input_audio_transcription.logprobs"],
+            include=[],
             instructions="instructions",
             max_output_tokens="inf",
             model="gpt-realtime-2.1",

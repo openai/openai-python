@@ -63,8 +63,11 @@ class Messages(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Message:
-        """
-        Create a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a message.
 
         Args:
           content: The text contents of the message.
@@ -130,8 +133,11 @@ class Messages(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Message:
-        """
-        Retrieve a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieve a message.
 
         Args:
           extra_headers: Send extra headers
@@ -173,8 +179,11 @@ class Messages(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Message:
-        """
-        Modifies a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies a message.
 
         Args:
           metadata: Set of 16 key-value pairs that can be attached to an object. This can be useful
@@ -226,8 +235,11 @@ class Messages(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> SyncCursorPage[Message]:
-        """
-        Returns a list of messages for a given thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of messages for a given thread.
 
         Args:
           after: A cursor for use in pagination. `after` is an object ID that defines your place
@@ -295,8 +307,11 @@ class Messages(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> MessageDeleted:
-        """
-        Deletes a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Deletes a message.
 
         Args:
           extra_headers: Send extra headers
@@ -363,8 +378,11 @@ class AsyncMessages(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Message:
-        """
-        Create a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Create a message.
 
         Args:
           content: The text contents of the message.
@@ -430,8 +448,11 @@ class AsyncMessages(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Message:
-        """
-        Retrieve a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Retrieve a message.
 
         Args:
           extra_headers: Send extra headers
@@ -473,8 +494,11 @@ class AsyncMessages(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> Message:
-        """
-        Modifies a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Modifies a message.
 
         Args:
           metadata: Set of 16 key-value pairs that can be attached to an object. This can be useful
@@ -526,8 +550,11 @@ class AsyncMessages(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AsyncPaginator[Message, AsyncCursorPage[Message]]:
-        """
-        Returns a list of messages for a given thread.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Returns a list of messages for a given thread.
 
         Args:
           after: A cursor for use in pagination. `after` is an object ID that defines your place
@@ -595,8 +622,11 @@ class AsyncMessages(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> MessageDeleted:
-        """
-        Deletes a message.
+        """The Assistants API shut down on August 26, 2026.
+
+        [Migrate to Responses and Conversations](https://developers.openai.com/api/docs/assistants/migration).
+
+        Historical operation — Deletes a message.
 
         Args:
           extra_headers: Send extra headers

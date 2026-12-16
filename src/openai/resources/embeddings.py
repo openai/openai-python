@@ -75,11 +75,10 @@ class Embeddings(SyncAPIResource):
               models enforce a maximum of 300,000 tokens summed across all inputs in a single
               request.
 
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: Use `text-embedding-3-small` for general use or `text-embedding-3-large` for
+              higher-quality retrieval. When changing embedding models, re-embed the corpus
+              and queries with the same model. See the
+              [embeddings guide](https://developers.openai.com/api/docs/guides/embeddings).
 
           dimensions: The number of dimensions the resulting output embeddings should have. Only
               supported in `text-embedding-3` and later models.
@@ -178,11 +177,10 @@ class AsyncEmbeddings(AsyncAPIResource):
               models enforce a maximum of 300,000 tokens summed across all inputs in a single
               request.
 
-          model: ID of the model to use. You can use the
-              [List models](https://developers.openai.com/api/reference/resources/models/methods/list)
-              API to see all of your available models, or see our
-              [Model overview](https://developers.openai.com/api/docs/models) for descriptions
-              of them.
+          model: Use `text-embedding-3-small` for general use or `text-embedding-3-large` for
+              higher-quality retrieval. When changing embedding models, re-embed the corpus
+              and queries with the same model. See the
+              [embeddings guide](https://developers.openai.com/api/docs/guides/embeddings).
 
           dimensions: The number of dimensions the resulting output embeddings should have. Only
               supported in `text-embedding-3` and later models.

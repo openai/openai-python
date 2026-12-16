@@ -363,8 +363,8 @@ class Reasoning(BaseModel):
     This can be useful for debugging and understanding the model's reasoning
     process. One of `auto`, `concise`, or `detailed`.
 
-    `concise` is supported for `computer-use-preview` models and all reasoning
-    models after `gpt-5`.
+    Summary formats vary by model. Use `auto` to select the most detailed supported
+    summary.
     """
 
 
@@ -617,12 +617,9 @@ class BetaResponse(BaseModel):
     [model guide](https://developers.openai.com/api/docs/models) to browse and
     compare available models.
 
-    The Daybreak Blue and Daybreak Red latest aliases are deprecated. For
-    organizations with an approved exception, retirement is scheduled for
-    2026-12-14. Use a supported explicit model ID available to your project. For
-    response creation requests, choose an access_programs.cyber value compatible
-    with the model and your approved access. See
-    https://developers.openai.com/api/docs/guides/daybreak.
+    For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an
+    explicit model ID approved for your project. Set `access_programs.cyber` to
+    match your approved access.
 
     Deprecated values:
 
@@ -700,13 +697,11 @@ class BetaResponse(BaseModel):
     - "gpt-3.5-turbo-1106": Announced shutdown date: 2026-09-28. See
       https://developers.openai.com/api/docs/deprecations for details and
       recommended replacements.
-    - "gpt-daybreak-blue-latest", "gpt-daybreak-red-latest": The
-      gpt-daybreak-blue-latest and gpt-daybreak-red-latest aliases are deprecated.
-      For organizations with an approved exception, retirement is scheduled for
-      2026-12-14. Use a supported explicit model ID available to your project. For
-      response creation requests, choose an access_programs.cyber value compatible
-      with the model and your approved access. See
-      https://developers.openai.com/api/docs/guides/daybreak.
+    - "gpt-daybreak-blue-latest", "gpt-daybreak-red-latest": This alias retired on
+      December 14, 2026 for organizations with an approved exception. Use an
+      explicit model ID approved for your project. For response creation requests,
+      choose an `access_programs.cyber` value compatible with the model and your
+      access. See https://developers.openai.com/api/docs/guides/daybreak.
     """
 
     object: Literal["response"]
@@ -904,9 +899,10 @@ class BetaResponse(BaseModel):
       `service_tier=priority` regardless of if you specify `service_tier=fast` or
       `priority` in your request.
     - If set to 'ultrafast', then the request will be processed with the
-      access-controlled Ultrafast Processing service tier. This tier is currently
-      available for `gpt-5.6-sol`; a response served through it will show
-      `service_tier=ultrafast`.
+      access-controlled Ultrafast Processing service tier. Check
+      [Ultrafast mode](https://developers.openai.com/api/docs/guides/ultrafast-mode)
+      for eligible models and access requirements. A response served through this
+      tier shows `service_tier=ultrafast`.
     - When not set, the default behavior is 'auto'.
 
     When the `service_tier` parameter is set, the response body will include the

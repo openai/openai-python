@@ -33,9 +33,9 @@ class EasyInputMessage(BaseModel):
     phase: Optional[Literal["commentary", "final_answer"]] = None
     """
     Labels an `assistant` message as intermediate commentary (`commentary`) or the
-    final answer (`final_answer`). For models like `gpt-5.3-codex` and beyond, when
-    sending follow-up requests, preserve and resend phase on all assistant messages
-    — dropping it can degrade performance. Not used for user messages.
+    final answer (`final_answer`). When sending follow-up requests, preserve the
+    phase of every assistant message that includes it. Dropping the phase can
+    degrade performance. User messages do not use this field.
     """
 
     type: Optional[Literal["message"]] = None

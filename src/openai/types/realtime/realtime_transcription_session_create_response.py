@@ -41,11 +41,9 @@ class AudioInput(BaseModel):
     transcription: Optional[AudioTranscription] = None
 
     turn_detection: Optional[RealtimeTranscriptionSessionTurnDetection] = None
-    """Configuration for turn detection.
-
-    Can be set to `null` to turn off. Server VAD means that the model will detect
-    the start and end of speech based on audio volume and respond at the end of user
-    speech. For `gpt-realtime-whisper`, this must be `null`; VAD is not supported.
+    """
+    On supported models, server VAD detects the start and end of speech based on
+    audio volume and responds at the end of a turn.
     """
 
 
@@ -77,5 +75,6 @@ class RealtimeTranscriptionSessionCreateResponse(BaseModel):
     """Additional fields to include in server outputs.
 
     - `item.input_audio_transcription.logprobs`: Include logprobs for input audio
-      transcription.
+      transcription on supported models. Omit this option with
+      `gpt-live-transcribe`.
     """

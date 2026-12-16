@@ -79,10 +79,10 @@ class Transcription(BaseModel):
     """
 
     logprobs: Optional[List[Logprob]] = None
-    """The log probabilities of the tokens in the transcription.
+    """Token log probabilities for the transcription.
 
-    Only returned with the models `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`
-    if `logprobs` is added to the `include` array.
+    Returned when `include` contains `logprobs` with `response_format=json` on
+    `gpt-transcribe` or a supported legacy transcription model.
     """
 
     usage: Optional[Usage] = None

@@ -49,7 +49,7 @@ class InputTokenCountParams(TypedDict, total=False):
     """
 
     model: Optional[str]
-    """Model ID used to generate the response, like `gpt-4o` or `o3`.
+    """Use the same model ID as in your Responses request.
 
     OpenAI offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the
@@ -77,7 +77,7 @@ class InputTokenCountParams(TypedDict, total=False):
 
     reasoning: Optional[Reasoning]
     """
-    **gpt-5 and o-series models only** Configuration options for
+    Configuration options for
     [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
     """
 
@@ -132,8 +132,6 @@ class Text(TypedDict, total=False):
     [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs).
 
     The default format is `{ "type": "text" }` with no additional options.
-
-    **Not recommended for gpt-4o and newer models:**
 
     Setting to `{ "type": "json_object" }` enables the older JSON mode, which
     ensures the message the model generates is valid JSON. Using `json_schema` is

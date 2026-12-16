@@ -15,13 +15,34 @@ from openai.resources.realtime.calls import Calls, AsyncCalls
 OFFER = "v=0\r\ns=Unicode π\r\n"
 ANSWER = "v=0\r\ns=answer\r\n"
 SETTINGS = {"type": "realtime", "model": "test-model", "future": {"flags": [False, None]}}
-MODES = ["multipart", "omitted", "null", "extra-only", "extra-null", "omit-override", "sdp-override"]
+LIVE_SESSION = {
+    "type": "realtime",
+    "model": "gpt-realtime-2.1",
+    "audio": {
+        "input": {
+            "transcription": {"model": "gpt-live-transcribe", "languages": ["en"]},
+            "turn_detection": None,
+        }
+    },
+}
+MODES = [
+    "multipart",
+    "live-transcription",
+    "omitted",
+    "null",
+    "extra-only",
+    "extra-null",
+    "omit-override",
+    "sdp-override",
+]
 
 
 def request_args(mode: str) -> dict[str, Any]:
     args: dict[str, Any] = {"sdp": OFFER, "extra_headers": {"content-type": "application/json"}}
     if mode == "multipart":
         args.update(session={"type": "realtime", "model": "overridden"}, extra_body={"session": SETTINGS})
+    elif mode == "live-transcription":
+        args["session"] = LIVE_SESSION
     elif mode == "null":
         args["session"] = None
     elif mode == "extra-only":
@@ -54,9 +75,12 @@ def handler_for(mode: str, calls: list[httpx2.Request]) -> Callable[[httpx2.Requ
             assert named["sdp"].get_content_type() == "application/sdp"
             assert named["sdp"].get_payload(decode=True) == OFFER.encode()
             assert named["session"].get_content_type() == "application/json"
-            assert json.loads(cast(bytes, named["session"].get_payload(decode=True))) == (
-                None if mode in {"null", "extra-null"} else SETTINGS
-            )
+            session = json.loads(cast(bytes, named["session"].get_payload(decode=True)))
+            if mode == "live-transcription":
+                assert session == LIVE_SESSION
+                assert session["audio"]["input"]["turn_detection"] is None
+            else:
+                assert session == (None if mode in {"null", "extra-null"} else SETTINGS)
             assert all(part.get_filename() is None for part in parts)
         if len(calls) == 1:
             return httpx2.Response(500, json={"error": {"message": "synthetic retry"}}, headers={"retry-after-ms": "1"})

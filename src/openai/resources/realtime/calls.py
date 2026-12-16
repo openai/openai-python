@@ -180,6 +180,13 @@ class Calls(SyncAPIResource):
         Accept an incoming SIP call and configure the realtime session that will handle
         it.
 
+        Leave turn detection at its default for automatic voice replies. For manual
+        turns in a Realtime voice call, set `audio.input.turn_detection` to `None`. If
+        enabled, `gpt-live-transcribe` transcribes input audio only. Send
+        `input_audio_buffer.commit` on the sideband WebSocket after each turn. To
+        request a reply from the session’s voice model, send `response.create`. Omit
+        that event for transcription alone.
+
         Args:
           type: The type of session to create. Always `realtime` for the Realtime API.
 
@@ -188,7 +195,7 @@ class Calls(SyncAPIResource):
           include: Additional fields to include in server outputs.
 
               `item.input_audio_transcription.logprobs`: Include logprobs for input audio
-              transcription.
+              transcription on supported models. Omit this option with `gpt-live-transcribe`.
 
           instructions: The default system instructions (i.e. system message) prepended to model calls.
               This field allows the client to guide the model on desired responses. The model
@@ -215,6 +222,21 @@ class Calls(SyncAPIResource):
                 Announced shutdown date: 2027-01-20. See
                 https://developers.openai.com/api/docs/deprecations for details and
                 recommended replacements.
+              - "gpt-realtime-2": Announced shutdown date: 2027-06-01. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4o-realtime-preview", "gpt-4o-realtime-preview-2024-12-17",
+                "gpt-4o-realtime-preview-2025-06-03", "gpt-4o-mini-realtime-preview",
+                "gpt-4o-mini-realtime-preview-2024-12-17": Announced shutdown date:
+                2026-05-07. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
+              - "gpt-4o-realtime-preview-2024-10-01": Announced shutdown date: 2025-10-10. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-realtime-mini-2025-10-06", "gpt-audio-mini-2025-10-06": Announced
+                shutdown date: 2026-07-23. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
 
           output_modalities: The set of modalities the model can respond with. It defaults to `["audio"]`,
               indicating that the model will respond with audio plus a transcript. `["text"]`
@@ -222,7 +244,7 @@ class Calls(SyncAPIResource):
               request both `text` and `audio` at the same time.
 
           parallel_tool_calls: Whether the model may call multiple tools in parallel. Only supported by
-              reasoning Realtime models such as `gpt-realtime-2`.
+              reasoning Realtime models such as `gpt-realtime-2.1`.
 
           prompt: Reference to a prompt template and its variables.
 
@@ -230,7 +252,7 @@ class Calls(SyncAPIResource):
               [prompts in application code](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object).
               OpenAI scheduled the shutdown of saved prompts for November 30, 2026.
 
-          reasoning: Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`.
+          reasoning: Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`.
 
           tool_choice: How the model chooses tools. Provide one of the string modes or force a specific
               function/MCP tool.
@@ -571,6 +593,13 @@ class AsyncCalls(AsyncAPIResource):
         Accept an incoming SIP call and configure the realtime session that will handle
         it.
 
+        Leave turn detection at its default for automatic voice replies. For manual
+        turns in a Realtime voice call, set `audio.input.turn_detection` to `None`. If
+        enabled, `gpt-live-transcribe` transcribes input audio only. Send
+        `input_audio_buffer.commit` on the sideband WebSocket after each turn. To
+        request a reply from the session’s voice model, send `response.create`. Omit
+        that event for transcription alone.
+
         Args:
           type: The type of session to create. Always `realtime` for the Realtime API.
 
@@ -579,7 +608,7 @@ class AsyncCalls(AsyncAPIResource):
           include: Additional fields to include in server outputs.
 
               `item.input_audio_transcription.logprobs`: Include logprobs for input audio
-              transcription.
+              transcription on supported models. Omit this option with `gpt-live-transcribe`.
 
           instructions: The default system instructions (i.e. system message) prepended to model calls.
               This field allows the client to guide the model on desired responses. The model
@@ -606,6 +635,21 @@ class AsyncCalls(AsyncAPIResource):
                 Announced shutdown date: 2027-01-20. See
                 https://developers.openai.com/api/docs/deprecations for details and
                 recommended replacements.
+              - "gpt-realtime-2": Announced shutdown date: 2027-06-01. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-4o-realtime-preview", "gpt-4o-realtime-preview-2024-12-17",
+                "gpt-4o-realtime-preview-2025-06-03", "gpt-4o-mini-realtime-preview",
+                "gpt-4o-mini-realtime-preview-2024-12-17": Announced shutdown date:
+                2026-05-07. See https://developers.openai.com/api/docs/deprecations for
+                details and recommended replacements.
+              - "gpt-4o-realtime-preview-2024-10-01": Announced shutdown date: 2025-10-10. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
+              - "gpt-realtime-mini-2025-10-06", "gpt-audio-mini-2025-10-06": Announced
+                shutdown date: 2026-07-23. See
+                https://developers.openai.com/api/docs/deprecations for details and
+                recommended replacements.
 
           output_modalities: The set of modalities the model can respond with. It defaults to `["audio"]`,
               indicating that the model will respond with audio plus a transcript. `["text"]`
@@ -613,7 +657,7 @@ class AsyncCalls(AsyncAPIResource):
               request both `text` and `audio` at the same time.
 
           parallel_tool_calls: Whether the model may call multiple tools in parallel. Only supported by
-              reasoning Realtime models such as `gpt-realtime-2`.
+              reasoning Realtime models such as `gpt-realtime-2.1`.
 
           prompt: Reference to a prompt template and its variables.
 
@@ -621,7 +665,7 @@ class AsyncCalls(AsyncAPIResource):
               [prompts in application code](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object).
               OpenAI scheduled the shutdown of saved prompts for November 30, 2026.
 
-          reasoning: Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`.
+          reasoning: Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`.
 
           tool_choice: How the model chooses tools. Provide one of the string modes or force a specific
               function/MCP tool.

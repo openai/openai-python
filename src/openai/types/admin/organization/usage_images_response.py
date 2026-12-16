@@ -173,9 +173,9 @@ class DataResultOrganizationUsageEmbeddingsResult(BaseModel):
     """
 
     model: Optional[str] = None
-    """
-    When `group_by=model`, this field provides the model name of the grouped usage
-    result.
+    """When grouped by `model`, the resolved model identifier for this usage bucket.
+
+    It can differ from the alias used in the request. Otherwise this field is null.
     """
 
     project_id: Optional[str] = None
@@ -209,9 +209,9 @@ class DataResultOrganizationUsageModerationsResult(BaseModel):
     """
 
     model: Optional[str] = None
-    """
-    When `group_by=model`, this field provides the model name of the grouped usage
-    result.
+    """When grouped by `model`, the resolved model identifier for this usage bucket.
+
+    It can differ from the alias used in the request. Otherwise this field is null.
     """
 
     project_id: Optional[str] = None
@@ -245,9 +245,9 @@ class DataResultOrganizationUsageImagesResult(BaseModel):
     """
 
     model: Optional[str] = None
-    """
-    When `group_by=model`, this field provides the model name of the grouped usage
-    result.
+    """When grouped by `model`, the resolved model identifier for this usage bucket.
+
+    It can differ from the alias used in the request. Otherwise this field is null.
     """
 
     project_id: Optional[str] = None
@@ -293,9 +293,9 @@ class DataResultOrganizationUsageAudioSpeechesResult(BaseModel):
     """
 
     model: Optional[str] = None
-    """
-    When `group_by=model`, this field provides the model name of the grouped usage
-    result.
+    """When grouped by `model`, the resolved model identifier for this usage bucket.
+
+    It can differ from the alias used in the request. Otherwise this field is null.
     """
 
     project_id: Optional[str] = None
@@ -329,9 +329,9 @@ class DataResultOrganizationUsageAudioTranscriptionsResult(BaseModel):
     """
 
     model: Optional[str] = None
-    """
-    When `group_by=model`, this field provides the model name of the grouped usage
-    result.
+    """When grouped by `model`, the resolved model identifier for this usage bucket.
+
+    It can differ from the alias used in the request. Otherwise this field is null.
     """
 
     project_id: Optional[str] = None

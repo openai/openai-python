@@ -80,10 +80,10 @@ class Speech(SyncAPIResource):
         Args:
           input: The text to generate audio for. The maximum length is 4096 characters.
 
-          model:
-              One of the available
-              [TTS models](https://developers.openai.com/api/docs/guides/text-to-speech):
-              `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`, or `gpt-4o-mini-tts-2025-12-15`.
+          model: All Speech API models are deprecated and scheduled to shut down on January 6,
+              2027. Use `gpt-4o-mini-tts` only for existing integrations. For new
+              integrations, use `gpt-realtime-2.1-mini` on the
+              [Realtime API](https://developers.openai.com/api/docs/guides/realtime).
 
               Deprecated values:
 
@@ -202,10 +202,10 @@ class AsyncSpeech(AsyncAPIResource):
         Args:
           input: The text to generate audio for. The maximum length is 4096 characters.
 
-          model:
-              One of the available
-              [TTS models](https://developers.openai.com/api/docs/guides/text-to-speech):
-              `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`, or `gpt-4o-mini-tts-2025-12-15`.
+          model: All Speech API models are deprecated and scheduled to shut down on January 6,
+              2027. Use `gpt-4o-mini-tts` only for existing integrations. For new
+              integrations, use `gpt-realtime-2.1-mini` on the
+              [Realtime API](https://developers.openai.com/api/docs/guides/realtime).
 
               Deprecated values:
 

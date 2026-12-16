@@ -410,6 +410,10 @@ class Completions(SyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              For
+              [audio input or output](https://developers.openai.com/api/docs/guides/audio),
+              use `gpt-audio-1.5` with Chat Completions.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -545,7 +549,7 @@ class Completions(SyncAPIResource):
 
               `["text"]`
 
-              The `gpt-4o-audio-preview` model can also be used to
+              The `gpt-audio-1.5` model can also be used to
               [generate audio](https://developers.openai.com/api/docs/guides/audio). To
               request that this model generate both text and audio responses, you can use:
 
@@ -658,7 +662,8 @@ class Completions(SyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -827,6 +832,10 @@ class Completions(SyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              For
+              [audio input or output](https://developers.openai.com/api/docs/guides/audio),
+              use `gpt-audio-1.5` with Chat Completions.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -971,7 +980,7 @@ class Completions(SyncAPIResource):
 
               `["text"]`
 
-              The `gpt-4o-audio-preview` model can also be used to
+              The `gpt-audio-1.5` model can also be used to
               [generate audio](https://developers.openai.com/api/docs/guides/audio). To
               request that this model generate both text and audio responses, you can use:
 
@@ -1084,7 +1093,8 @@ class Completions(SyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -1244,6 +1254,10 @@ class Completions(SyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              For
+              [audio input or output](https://developers.openai.com/api/docs/guides/audio),
+              use `gpt-audio-1.5` with Chat Completions.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -1388,7 +1402,7 @@ class Completions(SyncAPIResource):
 
               `["text"]`
 
-              The `gpt-4o-audio-preview` model can also be used to
+              The `gpt-audio-1.5` model can also be used to
               [generate audio](https://developers.openai.com/api/docs/guides/audio). To
               request that this model generate both text and audio responses, you can use:
 
@@ -1501,7 +1515,8 @@ class Completions(SyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -2227,6 +2242,10 @@ class AsyncCompletions(AsyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              For
+              [audio input or output](https://developers.openai.com/api/docs/guides/audio),
+              use `gpt-audio-1.5` with Chat Completions.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -2362,7 +2381,7 @@ class AsyncCompletions(AsyncAPIResource):
 
               `["text"]`
 
-              The `gpt-4o-audio-preview` model can also be used to
+              The `gpt-audio-1.5` model can also be used to
               [generate audio](https://developers.openai.com/api/docs/guides/audio). To
               request that this model generate both text and audio responses, you can use:
 
@@ -2475,7 +2494,8 @@ class AsyncCompletions(AsyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -2644,6 +2664,10 @@ class AsyncCompletions(AsyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              For
+              [audio input or output](https://developers.openai.com/api/docs/guides/audio),
+              use `gpt-audio-1.5` with Chat Completions.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -2788,7 +2812,7 @@ class AsyncCompletions(AsyncAPIResource):
 
               `["text"]`
 
-              The `gpt-4o-audio-preview` model can also be used to
+              The `gpt-audio-1.5` model can also be used to
               [generate audio](https://developers.openai.com/api/docs/guides/audio). To
               request that this model generate both text and audio responses, you can use:
 
@@ -2901,7 +2925,8 @@ class AsyncCompletions(AsyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
@@ -3061,6 +3086,10 @@ class AsyncCompletions(AsyncAPIResource):
               [model guide](https://developers.openai.com/api/docs/models) to browse and
               compare available models.
 
+              For
+              [audio input or output](https://developers.openai.com/api/docs/guides/audio),
+              use `gpt-audio-1.5` with Chat Completions.
+
               Deprecated values:
 
               - "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.1", "gpt-5.1-2025-11-13":
@@ -3205,7 +3234,7 @@ class AsyncCompletions(AsyncAPIResource):
 
               `["text"]`
 
-              The `gpt-4o-audio-preview` model can also be used to
+              The `gpt-audio-1.5` model can also be used to
               [generate audio](https://developers.openai.com/api/docs/guides/audio). To
               request that this model generate both text and audio responses, you can use:
 
@@ -3318,7 +3347,8 @@ class AsyncCompletions(AsyncAPIResource):
               request. This response value may be different from the value set in the
               parameter.
 
-          stop: Not supported with reasoning models `o3` and `o4-mini`.
+          stop: Omit `stop` for models that do not support stop sequences, including
+              `gpt-6.3-astra` and `gpt-6-luna`.
 
               Up to 4 sequences where the API will stop generating further tokens. The
               returned text will not contain the stop sequence.
