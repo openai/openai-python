@@ -59,6 +59,14 @@ if _t.TYPE_CHECKING:
         SubagentsWithStreamingResponse as SubagentsWithStreamingResponse,
         AsyncSubagentsWithStreamingResponse as AsyncSubagentsWithStreamingResponse,
     )
+    from .outcome_evaluations import (
+        OutcomeEvaluations as OutcomeEvaluations,
+        AsyncOutcomeEvaluations as AsyncOutcomeEvaluations,
+        OutcomeEvaluationsWithRawResponse as OutcomeEvaluationsWithRawResponse,
+        AsyncOutcomeEvaluationsWithRawResponse as AsyncOutcomeEvaluationsWithRawResponse,
+        OutcomeEvaluationsWithStreamingResponse as OutcomeEvaluationsWithStreamingResponse,
+        AsyncOutcomeEvaluationsWithStreamingResponse as AsyncOutcomeEvaluationsWithStreamingResponse,
+    )
 
 else:
     _EXPORTS = {
@@ -98,6 +106,15 @@ else:
         "AsyncTurnsWithRawResponse": (".turns", "AsyncTurnsWithRawResponse"),
         "TurnsWithStreamingResponse": (".turns", "TurnsWithStreamingResponse"),
         "AsyncTurnsWithStreamingResponse": (".turns", "AsyncTurnsWithStreamingResponse"),
+        "OutcomeEvaluations": (".outcome_evaluations", "OutcomeEvaluations"),
+        "AsyncOutcomeEvaluations": (".outcome_evaluations", "AsyncOutcomeEvaluations"),
+        "OutcomeEvaluationsWithRawResponse": (".outcome_evaluations", "OutcomeEvaluationsWithRawResponse"),
+        "AsyncOutcomeEvaluationsWithRawResponse": (".outcome_evaluations", "AsyncOutcomeEvaluationsWithRawResponse"),
+        "OutcomeEvaluationsWithStreamingResponse": (".outcome_evaluations", "OutcomeEvaluationsWithStreamingResponse"),
+        "AsyncOutcomeEvaluationsWithStreamingResponse": (
+            ".outcome_evaluations",
+            "AsyncOutcomeEvaluationsWithStreamingResponse",
+        ),
         "Sessions": (".sessions", "Sessions"),
         "AsyncSessions": (".sessions", "AsyncSessions"),
         "SessionsWithRawResponse": (".sessions", "SessionsWithRawResponse"),
@@ -109,6 +126,7 @@ else:
         "artifacts",
         "events",
         "items",
+        "outcome_evaluations",
         "sessions",
         "subagents",
         "traces",
@@ -169,6 +187,12 @@ __all__ = [
     "AsyncTurnsWithRawResponse",
     "TurnsWithStreamingResponse",
     "AsyncTurnsWithStreamingResponse",
+    "OutcomeEvaluations",
+    "AsyncOutcomeEvaluations",
+    "OutcomeEvaluationsWithRawResponse",
+    "AsyncOutcomeEvaluationsWithRawResponse",
+    "OutcomeEvaluationsWithStreamingResponse",
+    "AsyncOutcomeEvaluationsWithStreamingResponse",
     "Sessions",
     "AsyncSessions",
     "SessionsWithRawResponse",

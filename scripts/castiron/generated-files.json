@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "f9d8f5ec21c068b443c1df7658b5e9383daed03f564d3f267502846ca4e53fd4"
+      "sha256": "63de19965503f32f9dce28a66b3c3cb2263f1be05c76dce86f0e55543e83a313"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -363,7 +363,7 @@
     },
     "src/openai/resources/beta/agents/sessions/__init__.py": {
       "mode": "100644",
-      "sha256": "ce812a7dde5f001ba200f8cf803c4b404363262a667e06175cb9212654d01aae"
+      "sha256": "e76e55f5867fd006733edd8131d0a3c81222d762cfc511698f551e9d4f068745"
     },
     "src/openai/resources/beta/agents/sessions/artifacts.py": {
       "mode": "100644",
@@ -377,9 +377,13 @@
       "mode": "100644",
       "sha256": "b68f753253387f61a611dea5c1879d96d681101e49fd9f11d063eea332d7d213"
     },
+    "src/openai/resources/beta/agents/sessions/outcome_evaluations.py": {
+      "mode": "100644",
+      "sha256": "77328db0f6e82556d05995658addc4c1685cfc53d1087c69891b847e567de571"
+    },
     "src/openai/resources/beta/agents/sessions/sessions.py": {
       "mode": "100644",
-      "sha256": "c3492928b281bafe948afcb49a5e96055ca2c87a671342c70eb0006f27bcbf82"
+      "sha256": "b57eb87bee92744b3262b2655ab58d79e54eb82c25ae49a63956a079c4e6cc03"
     },
     "src/openai/resources/beta/agents/sessions/subagents/__init__.py": {
       "mode": "100644",
@@ -2035,7 +2039,7 @@
     },
     "src/openai/types/beta/agent_session_event.py": {
       "mode": "100644",
-      "sha256": "3f65d0eedebf95f1419fbaa13aca367bcc9c6c50a471c6c06cb1751b6243774c"
+      "sha256": "e755052fa887f13f2a312302ae9eea58cd4ccdcb5fe70a240f70fbd01ca2ddce"
     },
     "src/openai/types/beta/agent_session_expiration.py": {
       "mode": "100644",
@@ -2067,7 +2071,7 @@
     },
     "src/openai/types/beta/agent_session_input_param.py": {
       "mode": "100644",
-      "sha256": "ac3e21387dc29f210abb62f643a81db99b27cfb8711da3a7fde534efe5856158"
+      "sha256": "57bfb4c3fceb3ed5ce23942ee08bd4c43e21b73dba1dba902fe4f17b1bc1d311"
     },
     "src/openai/types/beta/agent_session_item.py": {
       "mode": "100644",
@@ -2383,7 +2387,7 @@
     },
     "src/openai/types/beta/agents/session_create_params.py": {
       "mode": "100644",
-      "sha256": "24977e406b69df8d32145fe7d16a2fa660e1d09c177f8b1c26eaec302635adaf"
+      "sha256": "97ddc32093deb83446630a76c4b25accbeb0f9cbdb27cba6085ef125b1b8efa5"
     },
     "src/openai/types/beta/agents/session_list_params.py": {
       "mode": "100644",
@@ -2395,7 +2399,7 @@
     },
     "src/openai/types/beta/agents/sessions/__init__.py": {
       "mode": "100644",
-      "sha256": "7f63f5ededaa7a082784af60872c4cfe73777ad7886c9154f49a3546f9946032"
+      "sha256": "1ae385097fb838764fce24c64ca9419c28c8aa6281ce910f38fee7f72e1dae9e"
     },
     "src/openai/types/beta/agents/sessions/artifact_list_params.py": {
       "mode": "100644",
@@ -2412,6 +2416,14 @@
     "src/openai/types/beta/agents/sessions/item_list_params.py": {
       "mode": "100644",
       "sha256": "d14dc9407fe19d71ea1f6d661145cfe21f1c2e251584892348aa76eb4e38f6b8"
+    },
+    "src/openai/types/beta/agents/sessions/outcome_evaluation.py": {
+      "mode": "100644",
+      "sha256": "6473836b8766b7bf88ce6c5abd4780d2c185bf967d87d010b8b8d39ce53463b2"
+    },
+    "src/openai/types/beta/agents/sessions/outcome_evaluation_list_params.py": {
+      "mode": "100644",
+      "sha256": "6d6a034a32a526ddf31f136fdedcbdd2da0cb6eda1ed01796af182fcb8fbab6b"
     },
     "src/openai/types/beta/agents/sessions/session_artifact.py": {
       "mode": "100644",
@@ -8743,11 +8755,15 @@
     },
     "tests/api_resources/beta/agents/sessions/test_events.py": {
       "mode": "100644",
-      "sha256": "f1d10f70c142f1c71acb4db67bc1a7902a250c27b29a6d5e8c10212b8d50c54d"
+      "sha256": "d41b5f296c8d69c76f0a36283dbfdf8ab1f9d036018f3a46808a63bd5c242919"
     },
     "tests/api_resources/beta/agents/sessions/test_items.py": {
       "mode": "100644",
       "sha256": "cce4906b4d45399f699ddb476761f7c28e48a907c4d07cc772a33c8b73df6403"
+    },
+    "tests/api_resources/beta/agents/sessions/test_outcome_evaluations.py": {
+      "mode": "100644",
+      "sha256": "6ba4d77f097f5ced866066103fcb84a7a60a15f69122e994126cf40e1051182f"
     },
     "tests/api_resources/beta/agents/sessions/test_subagents.py": {
       "mode": "100644",
@@ -8787,7 +8803,7 @@
     },
     "tests/api_resources/beta/agents/test_sessions.py": {
       "mode": "100644",
-      "sha256": "5913518daabb770408d12fa1e06eed6ef314beedfaf19499dbce70422515b891"
+      "sha256": "b75374a44e90269b3d0369c1ed625ec027cb7c39c992a20e358365d00ec5fe18"
     },
     "tests/api_resources/beta/agents/test_vaults.py": {
       "mode": "100644",
