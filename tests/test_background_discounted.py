@@ -5,10 +5,11 @@ import asyncio
 from typing import Any
 from pathlib import Path
 
+import anyio
 import httpx2
 import pytest
 
-from openai import AsyncOpenAI, BadRequestError, APIConnectionError
+from openai import AsyncOpenAI, BadRequestError, CallFinishedEvent, APIConnectionError
 from examples import background_discounted as example
 
 
@@ -129,14 +130,22 @@ async def test_ambiguous_submit_never_replayed(harness: Any) -> None:
 @pytest.mark.asyncio
 async def test_unsupported_configuration_is_not_replaced(harness: Any) -> None:
     client, checkpoint, records, steps = harness
+    events: list[CallFinishedEvent] = []
+
+    def observe(event: CallFinishedEvent) -> None:
+        events.append(event)
+        raise RuntimeError("Synthetic observer failure")
+
     async with client:
+        observed = client.with_options(on_call_finished=observe)
         steps.append(
             httpx2.Response(400, json={"error": {"code": "unsupported_value", "message": "Synthetic rejection"}})
         )
         with pytest.raises(BadRequestError):
             await example.submit(
-                client, checkpoint, model="synthetic-model", text="Synthetic task", window="8h", consent=True
+                observed, checkpoint, model="synthetic-model", text="Synthetic task", window="8h", consent=True
             )
+        assert [(event.outcome, event.status_code) for event in events] == [("error", 400)]
         assert len(records) == 1
         assert json.loads(checkpoint.read_text())["response_id"] is None
 
@@ -174,6 +183,101 @@ async def test_cancel_during_submit_keeps_unknown_marker(harness: Any) -> None:
         with pytest.raises(asyncio.CancelledError):
             await task
         assert json.loads(checkpoint.read_text())["response_id"] is None
+        assert len(records) == 1
+
+
+@pytest.mark.asyncio
+async def test_cancelled_send_still_notifies_observer(harness: Any) -> None:
+    client, checkpoint, records, steps = harness
+    events: list[CallFinishedEvent] = []
+
+    async def cancel_request() -> None:
+        scope.cancel()
+        await anyio.sleep(0)
+
+    async def observe(event: CallFinishedEvent) -> None:
+        await anyio.sleep(0)
+        events.append(event)
+
+    async with client:
+        observed = client.with_options(on_call_finished=observe)
+        steps.append(cancel_request)
+        with anyio.CancelScope() as scope:
+            await example.submit(
+                observed, checkpoint, model="synthetic-model", text="Synthetic task", window="2h", consent=True
+            )
+        assert scope.cancelled_caught
+        assert [event.outcome for event in events] == ["cancelled"]
+        assert json.loads(checkpoint.read_text())["response_id"] is None
+        assert len(records) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "status"),
+    [
+        ("submit", "queued"),
+        ("submit", "completed"),
+        ("submit", "failed"),
+        ("poll", "completed"),
+        ("cancel", "cancelled"),
+    ],
+)
+async def test_cancel_during_observer_keeps_reply(harness: Any, operation: str, status: str) -> None:
+    client, checkpoint, records, steps = harness
+    entered = asyncio.Event()
+    events: list[CallFinishedEvent] = []
+
+    async def observe(event: CallFinishedEvent) -> None:
+        events.append(event)
+        entered.set()
+        await asyncio.Event().wait()
+
+    async with client:
+        observed = client.with_options(on_call_finished=observe)
+        steps.append(response(status))
+        if operation == "submit":
+            call = example.submit(
+                observed, checkpoint, model="synthetic-model", text="Synthetic task", window="2h", consent=True
+            )
+        else:
+            checkpoint.write_text(json.dumps({"response_id": "resp_synthetic", "status": "queued"}))
+            call = example.resume(observed, checkpoint, cancel=operation == "cancel")
+        task = asyncio.create_task(call)
+        await asyncio.wait_for(entered.wait(), 1)
+        saved = json.loads(checkpoint.read_text())
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert saved == {"response_id": "resp_synthetic", "status": status}
+        assert json.loads(checkpoint.read_text()) == saved
+        assert [event.outcome for event in events] == ["success"]
+        assert len(records) == 1
+
+
+@pytest.mark.asyncio
+async def test_observer_failure_preserves_checkpoint_error(harness: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, checkpoint, records, steps = harness
+    order: list[str] = []
+
+    def fail_write(_source: Path, _target: Path) -> None:
+        order.append("write")
+        raise OSError("Synthetic checkpoint failure")
+
+    async def observe(event: CallFinishedEvent) -> None:
+        order.append(event.outcome)
+        raise RuntimeError("Synthetic observer failure")
+
+    async with client:
+        observed = client.with_options(on_call_finished=observe)
+        monkeypatch.setattr(Path, "replace", fail_write)
+        steps.append(response("queued"))
+        with pytest.raises(OSError, match="checkpoint"):
+            await example.submit(
+                observed, checkpoint, model="synthetic-model", text="Synthetic task", window="2h", consent=True
+            )
+        assert order == ["write", "success"]
+        assert json.loads(checkpoint.read_text()) == {"response_id": None, "status": "submission_unknown"}
         assert len(records) == 1
 
 

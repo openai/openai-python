@@ -6,8 +6,9 @@ import json
 import asyncio
 import argparse
 import tempfile
-from typing import Literal
+from typing import Literal, Awaitable, AsyncGenerator
 from pathlib import Path
+from contextlib import asynccontextmanager
 
 import httpx2
 
@@ -47,6 +48,33 @@ def save_response(checkpoint: Path, response: Response) -> None:
         temporary.unlink(missing_ok=True)
 
 
+@asynccontextmanager
+async def checkpointed_call(client: AsyncOpenAI) -> AsyncGenerator[AsyncOpenAI, None]:
+    """Let the caller save one reply before a completion callback can interrupt it."""
+    observer = getattr(client, "_on_call_finished", None)
+    if observer is None:
+        yield client.with_options(max_retries=0)
+        return
+
+    # Older SDKs have no observers. Only defer a call that returned a response.
+    from openai import CallFinishedEvent, _retry
+
+    finished: CallFinishedEvent | None = None
+
+    def capture(event: CallFinishedEvent) -> Awaitable[None] | None:
+        nonlocal finished
+        if event.outcome != "success":
+            return observer(event)
+        finished = event
+        return None
+
+    try:
+        yield client.with_options(max_retries=0, on_call_finished=capture)
+    finally:
+        if finished is not None:
+            await _retry.notify_async(observer, finished)
+
+
 async def submit(
     client: AsyncOpenAI,
     checkpoint: Path,
@@ -65,16 +93,17 @@ async def submit(
     # Save before sending: a lost submit reply must never cause an automatic replay.
     with checkpoint.open("x") as file:
         json.dump({"response_id": None, "status": "submission_unknown"}, file)
-    response = await client.with_options(max_retries=0).responses.create(
-        model=model,
-        input=text,
-        service_tier="default",
-        background=True,
-        stream=False,
-        store=False,
-        background_options={"completion_window": window},
-    )
-    save_response(checkpoint, response)
+    async with checkpointed_call(client) as sdk:
+        response = await sdk.responses.create(
+            model=model,
+            input=text,
+            service_tier="default",
+            background=True,
+            stream=False,
+            store=False,
+            background_options={"completion_window": window},
+        )
+        save_response(checkpoint, response)
     return response
 
 
@@ -82,14 +111,14 @@ async def resume(client: AsyncOpenAI, checkpoint: Path, *, cancel: bool = False)
     """Check or cancel the existing response; never submit a replacement."""
     state = json.loads(checkpoint.read_text())
     response_id = require_response_id(state.get("response_id"))
-    sdk = client.with_options(max_retries=0)
-    response = await sdk.responses.cancel(response_id) if cancel else await sdk.responses.retrieve(response_id)
-    if getattr(response, "id", None) != response_id:
-        raise ValueError("Response ID does not match the checkpoint")
-    previous = state.get("status")
-    if previous in ("completed", "failed", "incomplete", "cancelled") and job_status(response) != previous:
-        raise ValueError("Reply conflicts with the saved terminal status. Reconcile the original response.")
-    save_response(checkpoint, response)
+    async with checkpointed_call(client) as sdk:
+        response = await sdk.responses.cancel(response_id) if cancel else await sdk.responses.retrieve(response_id)
+        if getattr(response, "id", None) != response_id:
+            raise ValueError("Response ID does not match the checkpoint")
+        previous = state.get("status")
+        if previous in ("completed", "failed", "incomplete", "cancelled") and job_status(response) != previous:
+            raise ValueError("Reply conflicts with the saved terminal status. Reconcile the original response.")
+        save_response(checkpoint, response)
     return response
 
 

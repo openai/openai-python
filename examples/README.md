@@ -191,6 +191,13 @@ server work, call `resume(client, checkpoint, cancel=True)` explicitly. Stopping
 a local worker does not cancel the server response. After an uncertain cancel,
 retrieve the saved ID to learn the current status.
 
+If you set `on_call_finished`, `submit` and `resume` save the ID and status
+from each valid reply before calling your callback. If the write fails, the
+callback still reports the SDK outcome. Check the file after a cancellation.
+This ordering uses internal SDK hooks. Use the matching SDK release and run
+`python -m pytest tests/test_background_discounted.py` from the checkout root
+after each upgrade.
+
 SDK retries are disabled for submission and resume. If a disconnect, local
 cancellation or checkpoint write failure leaves no saved ID, the marker blocks
 another submission. Reconcile the original outcome before deciding what to do;
