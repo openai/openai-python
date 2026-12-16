@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
+from .input_content_param import InputContentParam
 from .agent_function_call_output_param import AgentFunctionCallOutputParam
 from .agent_session_input_message_param import AgentSessionInputMessageParam
 from .agent_browser_origin_access_param_param import AgentBrowserOriginAccessParamParam
@@ -13,6 +14,9 @@ from .agent_browser_authentication_submit_param_param import AgentBrowserAuthent
 
 __all__ = [
     "AgentSessionInputParam",
+    "SessionInputParamAgentSessionInputSetOutcome",
+    "SessionInputParamAgentSessionInputSetOutcomeOutcome",
+    "SessionInputParamAgentSessionInputClearOutcome",
     "SessionInputParamAgentSessionInputMcpApprovalRequestResult",
     "SessionInputParamAgentSessionInputMcpApprovalRequestResultResponse",
     "SessionInputParamAgentSessionInputComputerUseApprovalRequestResult",
@@ -21,6 +25,42 @@ __all__ = [
     "SessionInputParamAgentSessionInputCancel",
     "SessionInputParamAgentSessionInputToolResult",
 ]
+
+
+class SessionInputParamAgentSessionInputSetOutcomeOutcome(TypedDict, total=False):
+    """
+    An outcome is evaluated after successful root turns until its iteration limit is reached.
+    """
+
+    input: Required[Union[str, Iterable[InputContentParam]]]
+    """The evaluation criteria, optionally accompanied by reference images."""
+
+    max_iterations: Required[int]
+    """Maximum number of evaluations, from 1 to 10."""
+
+    model: Required[str]
+
+
+class SessionInputParamAgentSessionInputSetOutcome(TypedDict, total=False):
+    """
+    Install an outcome for the current and subsequent turns, replacing any previous outcome.
+    """
+
+    outcome: Required[SessionInputParamAgentSessionInputSetOutcomeOutcome]
+    """
+    An outcome is evaluated after successful root turns until its iteration limit is
+    reached.
+    """
+
+    type: Required[Literal["agent.session.input.set_outcome"]]
+    """The type of the object. Always `agent.session.input.set_outcome`."""
+
+
+class SessionInputParamAgentSessionInputClearOutcome(TypedDict, total=False):
+    """Stop pending evaluations and leave the writer running."""
+
+    type: Required[Literal["agent.session.input.clear_outcome"]]
+    """The type of the object. Always `agent.session.input.clear_outcome`."""
 
 
 class SessionInputParamAgentSessionInputMcpApprovalRequestResultResponse(TypedDict, total=False):
@@ -112,6 +152,8 @@ class SessionInputParamAgentSessionInputToolResult(TypedDict, total=False):
 
 
 AgentSessionInputParam: TypeAlias = Union[
+    SessionInputParamAgentSessionInputSetOutcome,
+    SessionInputParamAgentSessionInputClearOutcome,
     SessionInputParamAgentSessionInputMcpApprovalRequestResult,
     SessionInputParamAgentSessionInputComputerUseApprovalRequestResult,
     SessionInputParamAgentSessionInputMessage,

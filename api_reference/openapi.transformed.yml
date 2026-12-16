@@ -41492,6 +41492,181 @@ paths:
                 "safety.deactivation_issued"
               ]
             }
+  /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations:
+    get:
+      operationId: listAgentSessionOutcomeEvaluations
+      summary: List evaluations
+      description: Lists evaluations in turn order, including pending evaluations.
+      tags:
+      - Agents
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: outcome_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: The maximum number of resources to return, between 1 and 100. Defaults to 20.
+      - name: order
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ListOrderParam'
+          default: desc
+        description: The order in which resources are returned. Defaults to `desc`.
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        description: Return resources after this resource ID in the selected order.
+      responses:
+        '200':
+          description: A page of evaluations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeEvaluationListResource'
+                description: A page of evaluations for one session outcome.
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations/{evaluation_id}:
+    get:
+      operationId: getAgentSessionOutcomeEvaluation
+      summary: Get an evaluation
+      description: Returns one evaluation and its latest status.
+      tags:
+      - Agents
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: outcome_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: evaluation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: The requested evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeEvaluationResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
 webhooks:
   agent_environment_expired:
     post:
@@ -96889,6 +97064,15 @@ components:
         environment:
           $ref: '#/components/schemas/EnvironmentParam'
           description: An inline execution environment or a reference to an environment template.
+        events:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/SessionInputParam'
+          minItems: 0
+          maxItems: 16384
+          description: Initial events may contain a set_outcome command, a message, or both in that order. Supply a message in either input or events, never both.
         expires_after:
           anyOf:
           - $ref: '#/components/schemas/SessionExpirationParam'
@@ -98589,6 +98773,13 @@ components:
           agent.session.turn.output_text.delta: '#/components/schemas/SessionEventAgentSessionTurnOutputTextDelta'
           agent.session.turn.output_text.done: '#/components/schemas/SessionEventAgentSessionTurnOutputTextDone'
           agent.session.turn.reasoning_summary_part.added: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryPartAdded'
+          agent.session.outcome.set: '#/components/schemas/SessionEventAgentSessionOutcomeSet'
+          agent.session.outcome.cleared: '#/components/schemas/SessionEventAgentSessionOutcomeCleared'
+          agent.session.outcome.evaluation.started: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationStarted'
+          agent.session.outcome.evaluation.heartbeat: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationHeartbeat'
+          agent.session.outcome.evaluation.completed: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationCompleted'
+          agent.session.outcome.evaluation.failed: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationFailed'
+          agent.session.outcome.evaluation.interrupted: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationInterrupted'
       x-oai-discriminator-values:
       - error
       - agent.session.budget_consumed_percentage
@@ -98626,6 +98817,13 @@ components:
       - agent.session.turn.reasoning_summary_part.done
       - agent.session.turn.reasoning_summary_text.delta
       - agent.session.turn.reasoning_summary_text.done
+      - agent.session.outcome.set
+      - agent.session.outcome.cleared
+      - agent.session.outcome.evaluation.started
+      - agent.session.outcome.evaluation.heartbeat
+      - agent.session.outcome.evaluation.completed
+      - agent.session.outcome.evaluation.failed
+      - agent.session.outcome.evaluation.interrupted
       anyOf:
       - $ref: '#/components/schemas/SessionEventError'
       - $ref: '#/components/schemas/SessionEventAgentSessionBudgetConsumedPercentage'
@@ -98663,6 +98861,13 @@ components:
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryPartDone'
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryTextDelta'
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryTextDone'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeSet'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeCleared'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationStarted'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationHeartbeat'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationCompleted'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationFailed'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationInterrupted'
     UpdateSessionReasoningParam:
       type: object
       properties:
@@ -99177,18 +99382,24 @@ components:
       discriminator:
         propertyName: type
         mapping:
+          agent.session.input.set_outcome: '#/components/schemas/SessionInputParamAgentSessionInputSetOutcome'
+          agent.session.input.clear_outcome: '#/components/schemas/SessionInputParamAgentSessionInputClearOutcome'
           agent.session.input.mcp_approval_request_result: '#/components/schemas/SessionInputParamAgentSessionInputMcpApprovalRequestResult'
           agent.session.input.computer_use_approval_request_result: '#/components/schemas/SessionInputParamAgentSessionInputComputerUseApprovalRequestResult'
           agent.session.input.message: '#/components/schemas/SessionInputParamAgentSessionInputMessage'
           agent.session.input.cancel: '#/components/schemas/SessionInputParamAgentSessionInputCancel'
           agent.session.input.tool_result: '#/components/schemas/SessionInputParamAgentSessionInputToolResult'
       x-oai-discriminator-values:
+      - agent.session.input.set_outcome
+      - agent.session.input.clear_outcome
       - agent.session.input.mcp_approval_request_result
       - agent.session.input.computer_use_approval_request_result
       - agent.session.input.message
       - agent.session.input.cancel
       - agent.session.input.tool_result
       anyOf:
+      - $ref: '#/components/schemas/SessionInputParamAgentSessionInputSetOutcome'
+      - $ref: '#/components/schemas/SessionInputParamAgentSessionInputClearOutcome'
       - $ref: '#/components/schemas/SessionInputParamAgentSessionInputMcpApprovalRequestResult'
       - $ref: '#/components/schemas/SessionInputParamAgentSessionInputComputerUseApprovalRequestResult'
       - $ref: '#/components/schemas/SessionInputParamAgentSessionInputMessage'
@@ -122044,6 +122255,387 @@ components:
           $ref: '#/components/schemas/InputContentResource'
         minItems: 0
         maxItems: 2000
+    OutcomeInput:
+      description: The evaluation criteria, optionally accompanied by reference images.
+      anyOf:
+      - type: string
+        minLength: 0
+        maxLength: 1048576
+      - type: array
+        items:
+          $ref: '#/components/schemas/InputContentParam'
+        minItems: 0
+        maxItems: 16384
+    OutcomeParams:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        input:
+          $ref: '#/components/schemas/OutcomeInput'
+        max_iterations:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+          description: Maximum number of evaluations, from 1 to 10.
+      required:
+      - model
+      - input
+      - max_iterations
+      additionalProperties: false
+      description: An outcome is evaluated after successful root turns until its iteration limit is reached.
+    SessionInputParamAgentSessionInputSetOutcome:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.input.set_outcome
+          default: agent.session.input.set_outcome
+          description: The type of the object. Always `agent.session.input.set_outcome`.
+        outcome:
+          $ref: '#/components/schemas/OutcomeParams'
+      required:
+      - type
+      - outcome
+      additionalProperties: false
+      description: Install an outcome for the current and subsequent turns, replacing any previous outcome.
+    SessionInputParamAgentSessionInputClearOutcome:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.input.clear_outcome
+          default: agent.session.input.clear_outcome
+          description: The type of the object. Always `agent.session.input.clear_outcome`.
+      required:
+      - type
+      additionalProperties: false
+      description: Stop pending evaluations and leave the writer running.
+    SessionEventAgentSessionOutcomeSet:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.set
+          default: agent.session.outcome.set
+          description: The type of the object. Always `agent.session.outcome.set`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        outcome_id:
+          type: string
+          minLength: 0
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - outcome_id
+      additionalProperties: false
+      description: The outcome is available for evaluation lookups, even before the first turn.
+    SessionEventAgentSessionOutcomeCleared:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.cleared
+          default: agent.session.outcome.cleared
+          description: The type of the object. Always `agent.session.outcome.cleared`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        outcome_id:
+          type: string
+          minLength: 0
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - outcome_id
+      additionalProperties: false
+      description: The outcome removed by a clear_outcome command.
+    EvaluationStatusResource:
+      type: string
+      enum:
+      - queued
+      - in_progress
+      - completed
+      - interrupted
+      - failed
+    VerdictResource:
+      type: string
+      enum:
+      - pass
+      - needs_revision
+    EvaluationErrorResource:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 0
+        message:
+          type: string
+          minLength: 0
+      required:
+      - code
+      - message
+      additionalProperties: false
+    OutcomeEvaluationResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        outcome_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        iteration:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        status:
+          $ref: '#/components/schemas/EvaluationStatusResource'
+        usage:
+          anyOf:
+          - $ref: '#/components/schemas/TokenUsageResource'
+          - type: 'null'
+          description: Tokens used by this evaluation alone, or null when unavailable.
+        verdict:
+          anyOf:
+          - $ref: '#/components/schemas/VerdictResource'
+          - type: 'null'
+        feedback:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/EvaluationErrorResource'
+          - type: 'null'
+      required:
+      - id
+      - session_id
+      - outcome_id
+      - turn_id
+      - iteration
+      - status
+      - usage
+      - verdict
+      - feedback
+      - error
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationStarted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.started
+          default: agent.session.outcome.evaluation.started
+          description: The type of the object. Always `agent.session.outcome.evaluation.started`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationHeartbeat:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.heartbeat
+          default: agent.session.outcome.evaluation.heartbeat
+          description: The type of the object. Always `agent.session.outcome.evaluation.heartbeat`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationCompleted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.completed
+          default: agent.session.outcome.evaluation.completed
+          description: The type of the object. Always `agent.session.outcome.evaluation.completed`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationFailed:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.failed
+          default: agent.session.outcome.evaluation.failed
+          description: The type of the object. Always `agent.session.outcome.evaluation.failed`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationInterrupted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.interrupted
+          default: agent.session.outcome.evaluation.interrupted
+          description: The type of the object. Always `agent.session.outcome.evaluation.interrupted`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    OutcomeEvaluationListResource:
+      type: object
+      properties:
+        object:
+          type: string
+          const: list
+          default: list
+          description: The object type, which is always `list`.
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutcomeEvaluationResource'
+          minItems: 0
+          maxItems: 2000
+          description: The resources returned in this page, in the requested sort order.
+        first_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: The ID of the first resource in `data`, or `null` if the page is empty.
+        last_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: The ID of the last resource in `data`, or `null` if the page is empty. Pass this as `after` with the same order and filters.
+        has_more:
+          type: boolean
+          description: Whether there are more resources to retrieve after this page.
+      required:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+      additionalProperties: false
+      description: A page of Agents API resources, with IDs for retrieving additional pages.
     ResponseContextInputItem:
       discriminator:
         propertyName: type

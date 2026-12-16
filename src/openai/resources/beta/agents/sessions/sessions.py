@@ -57,6 +57,14 @@ from .....pagination import SyncCursorPage, AsyncCursorPage
 from .....types.beta import AgentSessionExpirationParam
 from ....._base_client import AsyncPaginator, make_request_options
 from .....lib.beta.agents import AgentSessionEventStream, AsyncAgentSessionEventStream
+from .outcome_evaluations import (
+    OutcomeEvaluations,
+    AsyncOutcomeEvaluations,
+    OutcomeEvaluationsWithRawResponse,
+    AsyncOutcomeEvaluationsWithRawResponse,
+    OutcomeEvaluationsWithStreamingResponse,
+    AsyncOutcomeEvaluationsWithStreamingResponse,
+)
 from .subagents.subagents import (
     Subagents,
     AsyncSubagents,
@@ -73,6 +81,7 @@ from .....types.beta.agent_session import AgentSession
 from .....lib.beta.agents._tool_error import ToolErrorHandler, AsyncToolErrorHandler
 from .....types.beta.environment_param import EnvironmentParam
 from .....types.beta.agent_session_deleted import AgentSessionDeleted
+from .....types.beta.agent_session_input_param import AgentSessionInputParam
 from .....types.beta.agent_session_input_message_param import AgentSessionInputMessageParam
 
 __all__ = ["Sessions", "AsyncSessions"]
@@ -136,6 +145,10 @@ class Sessions(SyncAPIResource):
         return Turns(self._client)
 
     @cached_property
+    def outcome_evaluations(self) -> OutcomeEvaluations:
+        return OutcomeEvaluations(self._client)
+
+    @cached_property
     def with_raw_response(self) -> SessionsWithRawResponse:
         """
         This property can be used as a prefix for any HTTP method call to return
@@ -164,6 +177,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -190,6 +204,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -215,6 +230,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -239,6 +255,7 @@ class Sessions(SyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -262,6 +279,7 @@ class Sessions(SyncAPIResource):
                 "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
+                "events": events,
                 "expires_after": expires_after,
                 "input": input,
                 "metadata": metadata,
@@ -604,6 +622,10 @@ class AsyncSessions(AsyncAPIResource):
         return AsyncTurns(self._client)
 
     @cached_property
+    def outcome_evaluations(self) -> AsyncOutcomeEvaluations:
+        return AsyncOutcomeEvaluations(self._client)
+
+    @cached_property
     def with_raw_response(self) -> AsyncSessionsWithRawResponse:
         """
         This property can be used as a prefix for any HTTP method call to return
@@ -632,6 +654,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -658,6 +681,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -683,6 +707,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -707,6 +732,7 @@ class AsyncSessions(AsyncAPIResource):
         access_programs: session_create_params.AccessPrograms | Omit = omit,
         agent: session_create_params.Agent | Omit = omit,
         agent_id: str | Omit = omit,
+        events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
         input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -730,6 +756,7 @@ class AsyncSessions(AsyncAPIResource):
                 "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
+                "events": events,
                 "expires_after": expires_after,
                 "input": input,
                 "metadata": metadata,
@@ -1058,6 +1085,10 @@ class SessionsWithRawResponse:
     def turns(self) -> TurnsWithRawResponse:
         return TurnsWithRawResponse(self._sessions.turns)
 
+    @cached_property
+    def outcome_evaluations(self) -> OutcomeEvaluationsWithRawResponse:
+        return OutcomeEvaluationsWithRawResponse(self._sessions.outcome_evaluations)
+
 
 class AsyncSessionsWithRawResponse:
     def __init__(self, sessions: AsyncSessions) -> None:
@@ -1102,6 +1133,10 @@ class AsyncSessionsWithRawResponse:
     @cached_property
     def turns(self) -> AsyncTurnsWithRawResponse:
         return AsyncTurnsWithRawResponse(self._sessions.turns)
+
+    @cached_property
+    def outcome_evaluations(self) -> AsyncOutcomeEvaluationsWithRawResponse:
+        return AsyncOutcomeEvaluationsWithRawResponse(self._sessions.outcome_evaluations)
 
 
 class SessionsWithStreamingResponse:
@@ -1148,6 +1183,10 @@ class SessionsWithStreamingResponse:
     def turns(self) -> TurnsWithStreamingResponse:
         return TurnsWithStreamingResponse(self._sessions.turns)
 
+    @cached_property
+    def outcome_evaluations(self) -> OutcomeEvaluationsWithStreamingResponse:
+        return OutcomeEvaluationsWithStreamingResponse(self._sessions.outcome_evaluations)
+
 
 class AsyncSessionsWithStreamingResponse:
     def __init__(self, sessions: AsyncSessions) -> None:
@@ -1192,3 +1231,7 @@ class AsyncSessionsWithStreamingResponse:
     @cached_property
     def turns(self) -> AsyncTurnsWithStreamingResponse:
         return AsyncTurnsWithStreamingResponse(self._sessions.turns)
+
+    @cached_property
+    def outcome_evaluations(self) -> AsyncOutcomeEvaluationsWithStreamingResponse:
+        return AsyncOutcomeEvaluationsWithStreamingResponse(self._sessions.outcome_evaluations)

@@ -21,12 +21,12 @@ class TestEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
         )
@@ -38,12 +38,12 @@ class TestEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
             idempotency_key="x",
@@ -56,12 +56,12 @@ class TestEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
         )
@@ -77,12 +77,12 @@ class TestEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
         ) as response:
@@ -101,12 +101,12 @@ class TestEvents:
                 session_id="",
                 events=[
                     {
-                        "request_id": "request_id",
-                        "response": {
-                            "decision": "approve",
-                            "type": "mcp_tool_call",
+                        "outcome": {
+                            "input": "string",
+                            "max_iterations": 0,
+                            "model": "model",
                         },
-                        "type": "agent.session.input.mcp_approval_request_result",
+                        "type": "agent.session.input.set_outcome",
                     }
                 ],
             )
@@ -170,12 +170,12 @@ class TestAsyncEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
         )
@@ -187,12 +187,12 @@ class TestAsyncEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
             idempotency_key="x",
@@ -205,12 +205,12 @@ class TestAsyncEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
         )
@@ -226,12 +226,12 @@ class TestAsyncEvents:
             session_id="session_id",
             events=[
                 {
-                    "request_id": "request_id",
-                    "response": {
-                        "decision": "approve",
-                        "type": "mcp_tool_call",
+                    "outcome": {
+                        "input": "string",
+                        "max_iterations": 0,
+                        "model": "model",
                     },
-                    "type": "agent.session.input.mcp_approval_request_result",
+                    "type": "agent.session.input.set_outcome",
                 }
             ],
         ) as response:
@@ -250,12 +250,12 @@ class TestAsyncEvents:
                 session_id="",
                 events=[
                     {
-                        "request_id": "request_id",
-                        "response": {
-                            "decision": "approve",
-                            "type": "mcp_tool_call",
+                        "outcome": {
+                            "input": "string",
+                            "max_iterations": 0,
+                            "model": "model",
                         },
-                        "type": "agent.session.input.mcp_approval_request_result",
+                        "type": "agent.session.input.set_outcome",
                     }
                 ],
             )

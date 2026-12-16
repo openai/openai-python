@@ -12,6 +12,7 @@ from ..agent_tool_param import AgentToolParam
 from ..environment_param import EnvironmentParam
 from ..agent_reasoning_param import AgentReasoningParam
 from ..multi_agent_config_param import MultiAgentConfigParam
+from ..agent_session_input_param import AgentSessionInputParam
 from ..agent_session_expiration_param import AgentSessionExpirationParam
 from ..agent_session_input_message_param import AgentSessionInputMessageParam
 
@@ -50,6 +51,12 @@ class SessionCreateParamsBase(TypedDict, total=False):
     """The ID of a saved reusable agent.
 
     Omit `agent` to use its configuration unchanged.
+    """
+
+    events: Optional[Iterable[AgentSessionInputParam]]
+    """
+    Initial events may contain a set_outcome command, a message, or both in that
+    order. Supply a message in either input or events, never both.
     """
 
     expires_after: Optional[AgentSessionExpirationParam]
