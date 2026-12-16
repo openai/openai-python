@@ -1049,15 +1049,16 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
 
     @staticmethod
     def _http_stop_reason(response: httpx2.Response, retry_after: float | None) -> _retry.StopReason | None:
+        # A stop applies regardless of the delay. A positive hint still respects the delay cap.
+        should_retry = response.headers.get("x-should-retry")
+        if should_retry == "false":
+            return "non_retryable"
+
         if retry_after is not None and math.isfinite(retry_after) and retry_after > MAX_RETRY_AFTER_DELAY:
             return "retry_delay_exceeded"
 
-        # An explicit server decision takes precedence over the status code.
-        should_retry = response.headers.get("x-should-retry")
         if should_retry == "true":
             return None
-        if should_retry == "false":
-            return "non_retryable"
 
         if response.status_code in (408, 409, 429) or response.status_code >= 500:
             return None
