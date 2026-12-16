@@ -180,6 +180,7 @@ class TestUsage:
         usage = client.admin.organization.usage.completions(
             start_time=0,
             api_key_ids=["string"],
+            api_source="agents_api",
             batch=True,
             bucket_width="1m",
             end_time=0,
@@ -228,11 +229,13 @@ class TestUsage:
         usage = client.admin.organization.usage.costs(
             start_time=1796256000,
             api_key_ids=["string"],
+            api_source="agents_api",
             bucket_width="1d",
             end_time=1796342400,
             group_by=["project_id"],
             limit=0,
             line_items=["string"],
+            model_families="x",
             page="page",
             project_ids=["string"],
         )
@@ -748,6 +751,7 @@ class TestAsyncUsage:
         usage = await async_client.admin.organization.usage.completions(
             start_time=0,
             api_key_ids=["string"],
+            api_source="agents_api",
             batch=True,
             bucket_width="1m",
             end_time=0,
@@ -796,11 +800,13 @@ class TestAsyncUsage:
         usage = await async_client.admin.organization.usage.costs(
             start_time=1796256000,
             api_key_ids=["string"],
+            api_source="agents_api",
             bucket_width="1d",
             end_time=1796342400,
             group_by=["project_id"],
             limit=0,
             line_items=["string"],
+            model_families="x",
             page="page",
             project_ids=["string"],
         )
