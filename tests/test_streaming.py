@@ -16,8 +16,16 @@ import anyio
 import httpx2
 import pytest
 
-from openai import OpenAI, AsyncOpenAI, APITimeoutError, APIConnectionError, DefaultAioHttpClient
-from openai._streaming import Stream, AsyncStream, ServerSentEvent
+from openai import (
+    OpenAI,
+    APIError,
+    AsyncOpenAI,
+    APITimeoutError,
+    CallFinishedEvent,
+    APIConnectionError,
+    DefaultAioHttpClient,
+)
+from openai._streaming import Stream, SSEDecoder, AsyncStream, ServerSentEvent
 
 
 @pytest.fixture(
@@ -584,6 +592,207 @@ async def test_async_stream_aclosing(raise_error: bool) -> None:
                     break
 
         assert response.is_closed
+
+
+@pytest.mark.parametrize("route", ["raw", "responses", "chat"])
+@pytest.mark.parametrize(
+    "ending", ["break", "explicit", "caller", "cancel", "nested", "done", "unexpected", "socket", "cancel_socket"]
+)
+async def test_async_stream_finalizes_paused_body_before_returning(ending: str, route: str) -> None:
+    finalized = False
+    finished: list[CallFinishedEvent] = []
+    caller = asyncio.CancelledError() if ending in {"cancel", "cancel_socket"} else ValueError("synthetic caller error")
+    failures: list[Exception] = []
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            nonlocal finalized
+            try:
+                if route == "chat":
+                    yield (
+                        b'data: {"id":"synthetic","object":"chat.completion.chunk","created":0,"model":"synthetic",'
+                        b'"choices":[{"index":0,"delta":{"content":"synthetic"}}]}\n\n'
+                    )
+                else:
+                    yield (
+                        b'data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_synthetic",'
+                        b'"object":"response","status":"in_progress","output":[],"model":"synthetic","created_at":0,'
+                        b'"tools":[]}}\n\n'
+                    )
+                if ending == "nested":
+                    yield b'data: {"error":{"code":"synthetic_error","message":"synthetic"}}\n\n'
+                yield b"data: [DONE]\n\n"
+            finally:
+                finalized = True
+
+        async def aclose(self) -> None:
+            if ending == "unexpected":
+                failure: Exception = RuntimeError("unexpected")
+            elif ending in {"socket", "cancel_socket"}:
+                failure = OSError("synthetic socket failure")
+            else:
+                failure = httpx2.CloseError("synthetic")
+            failures.append(failure)
+            raise failure
+
+    def send(_request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200, stream=Body(), headers={"content-type": "text/event-stream"}, extensions={"http_version": b"HTTP/2"}
+        )
+
+    expected = {
+        "caller": ValueError,
+        "cancel": asyncio.CancelledError,
+        "cancel_socket": asyncio.CancelledError,
+        "socket": OSError,
+        "nested": APIError,
+        "unexpected": RuntimeError,
+    }.get(ending, httpx2.CloseError)
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        on_call_finished=finished.append,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(send), trust_env=False),
+    ) as client:
+        if route == "chat":
+            manager = client.chat.completions.stream(model="synthetic", messages=[])
+        elif route == "responses":
+            manager = client.responses.stream(model="synthetic", input="synthetic")
+        else:
+            manager = await client.responses.create(model="synthetic", input="synthetic", stream=True)
+
+        with pytest.raises(expected) as caught:
+            async with manager as stream:
+                if not isinstance(stream, AsyncStream):
+                    assert stream._response is stream._raw_stream.response
+                async for event in stream:
+                    assert event.type in {"response.created", "chunk", "content.delta"}
+                    if ending in {"caller", "cancel", "cancel_socket", "unexpected"}:
+                        raise caller
+                    if ending == "explicit":
+                        await stream.close()
+                    if ending in {"break", "socket"}:
+                        break
+
+    assert finalized and failures
+    assert [(event.attempts_sent, event.retries_sent, event.outcome) for event in finished] == [(1, 0, "success")]
+    if ending in {"caller", "cancel", "cancel_socket"}:
+        assert caught.value is caller
+    elif ending == "nested":
+        assert isinstance(caught.value, APIError) and caught.value.code == "synthetic_error"
+    elif ending != "unexpected":
+        assert caught.value is failures[0]
+
+
+async def test_async_stream_decoder_setup_still_wraps_timeouts(async_client: AsyncOpenAI) -> None:
+    timeout = httpx2.ReadTimeout("synthetic")
+
+    class Decoder(SSEDecoder):
+        @override
+        def aiter_bytes(self, iterator: AsyncIterator[bytes]) -> AsyncIterator[ServerSentEvent]:
+            raise timeout
+
+    response = httpx2.Response(200, content=b"", request=httpx2.Request("POST", "https://synthetic.invalid"))
+    stream = AsyncStream(cast_to=object, client=async_client, response=response)
+    stream._decoder = Decoder()
+    with pytest.raises(APITimeoutError) as caught:
+        await anext(stream)
+    assert caught.value.__cause__ is timeout
+
+
+async def test_async_stream_close_during_read(async_client: AsyncOpenAI) -> None:
+    reading = asyncio.Event()
+    closed = False
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            reading.set()
+            await asyncio.Event().wait()
+            yield b""
+
+        async def aclose(self) -> None:
+            nonlocal closed
+            closed = True
+
+    stream = AsyncStream(cast_to=object, client=async_client, response=httpx2.Response(200, stream=Body()))
+    task = asyncio.create_task(stream.__anext__())
+    try:
+        await asyncio.wait_for(reading.wait(), timeout=2)
+        await stream.close()
+        assert closed
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+
+async def test_cancelling_an_active_close_does_not_restart_it(async_client: AsyncOpenAI) -> None:
+    closing = asyncio.Event()
+    attempts = 0
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b"data: {}\n\n"
+
+        async def aclose(self) -> None:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                closing.set()
+                await asyncio.Event().wait()
+
+    stream = AsyncStream(cast_to=object, client=async_client, response=httpx2.Response(200, stream=Body()))
+    await anext(stream)
+    task = asyncio.create_task(stream.close())
+    try:
+        await asyncio.wait_for(closing.wait(), timeout=2)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert attempts == 1
+    await stream.close()
+    assert stream.response.is_closed
+
+
+@pytest.mark.parametrize("explicit", [True, False], ids=["close", "break"])
+async def test_cancelling_a_body_finalizer_releases_response(explicit: bool, async_client: AsyncOpenAI) -> None:
+    finalizing = asyncio.Event()
+    release = asyncio.Event()
+    closed = False
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            try:
+                yield b"data: {}\n\n"
+            finally:
+                finalizing.set()
+                await release.wait()
+
+        async def aclose(self) -> None:
+            nonlocal closed
+            closed = True
+
+    stream = AsyncStream(cast_to=object, client=async_client, response=httpx2.Response(200, stream=Body()))
+
+    async def consume() -> None:
+        if explicit:
+            await anext(stream)
+            await stream.close()
+        else:
+            async with stream:
+                async for _ in stream:
+                    break
+
+    task = asyncio.create_task(consume())
+    try:
+        await asyncio.wait_for(finalizing.wait(), timeout=2)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert closed and stream.response.is_closed
+    finally:
+        release.set()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 async def to_aiter(iter: Iterator[bytes]) -> AsyncIterator[bytes]:
