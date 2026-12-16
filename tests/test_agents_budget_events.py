@@ -11,6 +11,8 @@ from openai.lib.beta.agents import AgentTurnResultError
 from tests.lib.streaming.agents.test_results import ResultServer, collect, message, creation as creation
 from tests.lib.streaming.agents.test_streams import EventBody, sdk as sdk, session, turn_event
 
+EVENT_VERSION_HEADER = "OpenAI-Agents-Event-Version"
+
 
 @pytest.fixture
 def server() -> ResultServer:
@@ -29,11 +31,97 @@ def budget(session_id: str = "session_test") -> dict[str, object]:
     return {"type": "agent.session.budget_reached", "session": resource}
 
 
+def budget_warning(*, threshold_percentage: int, event_id: str) -> dict[str, object]:
+    return {
+        "type": "agent.session.budget_consumed_percentage",
+        "event_id": event_id,
+        "session_id": "session_test",
+        "threshold_percentage": threshold_percentage,
+        "spend_control": {"currency": "usd", "limit": 12_345},
+    }
+
+
 class NamedEventBody(EventBody):
     @override
     def __iter__(self) -> Iterator[bytes]:
         for chunk, event in zip(super().__iter__(), self.events, strict=True):
             yield f"event: {event['type']}\n".encode() + chunk
+
+
+async def test_budget_warning_is_nonterminal_and_event_id_is_stable(
+    sdk: OpenAI | AsyncOpenAI, server: ResultServer, creation: bool
+) -> None:
+    sdk._strict_response_validation = True
+    lower_warning = budget_warning(threshold_percentage=83, event_id="event_budget_83")
+    higher_warning = budget_warning(threshold_percentage=90, event_id="event_budget_90")
+    server.body = EventBody(
+        [
+            turn_event("created"),
+            lower_warning,
+            message(),
+            turn_event("completed"),
+            higher_warning,
+            higher_warning,
+            budget(),
+        ]
+    )
+    if isinstance(sdk, AsyncOpenAI):
+        stream = (
+            await sdk.beta.agents.sessions.create(
+                agent={"model": "test-model"}, environment={"type": "none"}, input="Question", stream=True
+            )
+            if creation
+            else sdk.beta.agents.sessions.stream("session_test", input="Question")
+        )
+        async with stream:
+            stream.with_result_collection()
+            events = [event async for event in stream]
+            result = await stream.get_final_result()
+    else:
+        stream = (
+            sdk.beta.agents.sessions.create(
+                agent={"model": "test-model"}, environment={"type": "none"}, input="Question", stream=True
+            )
+            if creation
+            else sdk.beta.agents.sessions.stream("session_test", input="Question")
+        )
+        with stream:
+            stream.with_result_collection()
+            events = list(stream)
+            result = stream.get_final_result()
+
+    warning_events = [event for event in events if event.type == "agent.session.budget_consumed_percentage"]
+    assert [event.threshold_percentage for event in warning_events] == ([83, 90, 90] if creation else [83, 90])
+    assert [event.event_id for event in warning_events] == (
+        ["event_budget_83", "event_budget_90", "event_budget_90"]
+        if creation
+        else ["event_budget_83", "event_budget_90"]
+    )
+    assert all(event.session_id == "session_test" for event in warning_events)
+    assert [(event.spend_control.currency, event.spend_control.limit) for event in warning_events] == [
+        ("usd", 12_345)
+    ] * len(warning_events)
+    assert [event.to_dict() for event in warning_events] == (
+        [lower_warning, higher_warning, higher_warning] if creation else [lower_warning, higher_warning]
+    )
+    assert events[-1].type == "agent.session.budget_reached"
+    assert result.turn.status == "completed"
+    assert result.output_text == "answer"
+    assert server.body.read_count == 7
+    assert server.body.closed
+    assert all(request.headers["OpenAI-Beta"] == "agents=v1" for request in server.requests)
+    assert all(EVENT_VERSION_HEADER not in request.headers for request in server.requests)
+
+
+async def test_nonstreaming_create_omits_event_version_header(sdk: OpenAI | AsyncOpenAI, server: ResultServer) -> None:
+    if isinstance(sdk, AsyncOpenAI):
+        response = await sdk.beta.agents.sessions.with_raw_response.create(environment={"type": "none"})
+    else:
+        response = sdk.beta.agents.sessions.with_raw_response.create(environment={"type": "none"})
+
+    assert EVENT_VERSION_HEADER not in response.http_request.headers
+    assert response.http_request.headers["OpenAI-Beta"] == "agents=v1"
+    assert server.requests == [response.http_request]
 
 
 @pytest.mark.parametrize("creation", [False, True])
@@ -92,6 +180,9 @@ async def test_private_budget_on_agents_entrypoints(
     assert (snapshot["id"] if isinstance(snapshot, dict) else snapshot.id) == "session_test"
     assert server.body.read_count == len(events)
     assert server.body.closed
+    assert len(server.requests) == 1
+    assert EVENT_VERSION_HEADER not in server.requests[0].headers
+    assert server.requests[0].headers["OpenAI-Beta"] == "agents=v1"
 
 
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
