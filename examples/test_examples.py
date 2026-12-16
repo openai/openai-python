@@ -84,6 +84,19 @@ class ExampleTests(unittest.TestCase):
                 text, _ = self.run_example(name)
                 self.assertTrue(re.search(expected, text), f"{name}: expected output missing")
 
+    def test_offline_discounted_background(self) -> None:
+        for window in ("2h", "8h"):
+            with self.subTest(window=window):
+                text, _ = self.run_example("background_discounted.py", "--window", window)
+                self.assertIn("queued: pending", text)
+                self.assertIn("in_progress: pending", text)
+                self.assertIn("completed: terminal success", text)
+
+    def test_offline_flex_queue(self) -> None:
+        text, _ = self.run_example("flex_queue.py")
+        self.assertIn("job=0 state=completed attempts=2", text)
+        self.assertIn("job=1 state=completed attempts=1", text)
+
     def test_math_programs(self) -> None:
         self.live()
         for name in (
