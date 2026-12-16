@@ -39,6 +39,7 @@ def server_for(
                     self.connection.settimeout(6)
                     self.connection.recv(1)
             except (BrokenPipeError, ConnectionResetError):
+                # A test can close the client stream before the server finishes writing.
                 pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
