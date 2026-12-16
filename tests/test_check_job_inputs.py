@@ -10,9 +10,13 @@ from pathlib import Path
 from examples import check_job_inputs as checks
 
 
+def load_fixtures():
+    return json.loads((Path(__file__).parent / "fixtures/job-inputs.json").read_text(encoding="utf-8"))
+
+
 class InputChecksTests(unittest.TestCase):
     def test_fixtures(self):
-        fixtures = json.loads((Path(__file__).parent / "fixtures/job-inputs.json").read_text())
+        fixtures = load_fixtures()
         model = fixtures["settings"][0]["model"]
         fixtures["settings"].extend({"model": model, **case} for case in fixtures["sampling"])
         for group in ("settings", "images", "content", "schemas"):
@@ -33,7 +37,7 @@ class InputChecksTests(unittest.TestCase):
                 self.assertNotIn("secret", json.dumps(result))
 
     def test_sampling_types_match_python_json_encoding(self):
-        model = json.loads((Path(__file__).parent / "fixtures/job-inputs.json").read_text())["settings"][0]["model"]
+        model = load_fixtures()["settings"][0]["model"]
         for endpoint in [{"messages": [], "logprobs": True}, {"input": "secret"}]:
             # Python encodes 1.0 with a decimal point. The API expects an integer token.
             body = {**endpoint, "top_logprobs": 1.0}
@@ -44,7 +48,7 @@ class InputChecksTests(unittest.TestCase):
                 self.assertEqual([d["code"] for d in result], ["invalid_type"])
 
     def test_logprob_counts_follow_json_integer_bounds(self):
-        model = json.loads((Path(__file__).parent / "fixtures/job-inputs.json").read_text())["settings"][0]["model"]
+        model = load_fixtures()["settings"][0]["model"]
         chat = {"messages": [], "logprobs": True}
         self.assertEqual(checks.check_settings(model, {**chat, "top_logprobs": 2**63 - 1}), [])
         self.assertEqual(checks.check_settings(model, {**chat, "top_logprobs": 2**63})[0]["code"], "out_of_range")
@@ -53,7 +57,7 @@ class InputChecksTests(unittest.TestCase):
         )
 
     def test_responses_logprob_corrections_preserve_other_include_items(self):
-        model = json.loads((Path(__file__).parent / "fixtures/job-inputs.json").read_text())["settings"][0]["model"]
+        model = load_fixtures()["settings"][0]["model"]
         item = "message.output_text.logprobs"
         other = "file_search_call.results"
         body = {"reasoning": {"effort": "high"}, "include": [item, other, item], "top_logprobs": "2"}
@@ -66,7 +70,7 @@ class InputChecksTests(unittest.TestCase):
         self.assertEqual(checks.check_settings(model, {**body, "include": [other], "top_logprobs": 0}), [])
 
     def test_responses_include_scan_is_bounded(self):
-        model = json.loads((Path(__file__).parent / "fixtures/job-inputs.json").read_text())["settings"][0]["model"]
+        model = load_fixtures()["settings"][0]["model"]
         body = {"reasoning": {"effort": "high"}, "include": ["secret"] * 16_385}
         result = checks.check_settings(model, body)
         self.assertEqual([d["code"] for d in result], ["include_budget"])
