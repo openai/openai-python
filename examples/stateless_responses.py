@@ -126,7 +126,7 @@ def two_turns(client: OpenAI, *, model: str) -> Response:
     history: ResponseInputParam = [{"role": "user", "content": "Remember the number 17."}]
 
     # Check the original JSON before parsing can turn a number into text or a boolean into an index.
-    create = client.responses.with_raw_response.create
+    create = client.with_options(max_retries=0).responses.with_raw_response.create
     first = create(model=model, input=history, store=False, include=["reasoning.encrypted_content"])
     append_output(history, first.http_response.json())
     history.append({"role": "user", "content": "What number did I ask you to remember?"})
@@ -150,5 +150,5 @@ def main(client: OpenAI, *, model: str) -> None:
 
 
 if __name__ == "__main__":
-    with OpenAI(max_retries=0) as client:
+    with OpenAI() as client:
         main(client, model=os.environ["OPENAI_MODEL"])

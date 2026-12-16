@@ -187,6 +187,9 @@ From the checkout root, run either program.
   responses, and malformed messages. It skips the follow-up if the first
   check fails. This text example accepts only messages and reasoning items.
   Parsed responses and tool results may need additional input normalization.
+  The `two_turns` helper disables SDK retries for both requests without
+  changing your client's retry settings. If you lose a reply, check whether
+  the turn completed before sending it again.
   The command reports the outcome without printing history or API errors.
 
 ## Programs in this folder

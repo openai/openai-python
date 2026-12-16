@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import traceback
+from collections.abc import Iterator
 
 import httpx2
 import pytest
 
-from openai import OpenAI
+from openai import OpenAI, APIConnectionError
 from examples.stateless_responses import main, two_turns
 
 MESSAGE = {
@@ -76,6 +77,32 @@ def test_preserves_commentary_before_an_answer(phase: str | None) -> None:
     assert isinstance(history, list)
     assert history[1:-1] == output
     assert "phase" not in history[0] and "phase" not in history[-1]
+
+
+@pytest.mark.parametrize("lost_turn", [1, 2])
+def test_lost_body_does_not_replay_a_turn(lost_turn: int) -> None:
+    class LostBody(httpx2.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield b'{"id":"resp_test",'
+            raise httpx2.RemoteProtocolError("truncated response")
+
+    sends = 0
+
+    def handle(_request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == lost_turn:
+            return httpx2.Response(200, headers={"content-type": "application/json"}, stream=LostBody())
+        return httpx2.Response(
+            200, json={"id": "resp_test", "object": "response", "status": "completed", "output": [MESSAGE]}
+        )
+
+    with OpenAI(api_key="fixture", http_client=httpx2.Client(transport=httpx2.MockTransport(handle))) as client:
+        retries = client.max_retries
+        with pytest.raises(APIConnectionError):
+            two_turns(client, model="fixture")
+        assert client.max_retries == retries
+    assert sends == lost_turn
 
 
 @pytest.mark.parametrize("status", ["failed", "incomplete"])
