@@ -17,7 +17,7 @@ from ...._types import Omit, omit
 from ...._utils import is_given, consume_sync_iterator, consume_async_iterator
 from ...._compat import PYDANTIC_V1, model_copy
 from ...._models import build, construct_type_unchecked
-from ...._streaming import Stream, AsyncStream, _finish_async_stream
+from ...._streaming import Stream, AsyncStream, _close_raw_stream, _finish_async_stream
 from ....types.responses import (
     ParsedResponse,
     ResponseStreamEvent as RawResponseStreamEvent,
@@ -176,7 +176,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
         exc: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        await _finish_async_stream(self._raw_stream, exc)
+        await _finish_async_stream(self.close, exc)
 
     async def close(self) -> None:
         """
@@ -184,7 +184,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
 
         Automatically called if the response body is read to completion.
         """
-        await _finish_async_stream(self._raw_stream)
+        await _close_raw_stream(self._raw_stream)
 
     async def get_final_response(self) -> ParsedResponse[TextFormatT]:
         """Waits until the stream has been read to completion and returns

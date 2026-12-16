@@ -5,7 +5,7 @@ import re
 import json
 import inspect
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, Iterator, Optional, AsyncIterator, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, Callable, Iterator, Optional, Awaitable, AsyncIterator, cast
 from contextlib import AsyncExitStack, suppress
 from typing_extensions import Self, Protocol, TypeGuard, override, get_origin, runtime_checkable
 
@@ -262,7 +262,7 @@ class AsyncStream(Generic[_T]):
         exc: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        await _finish_async_stream(self, exc)
+        await _finish_async_stream(self.close, exc)
 
     async def close(self) -> None:
         """
@@ -282,16 +282,20 @@ def _close_errors() -> tuple[type[Exception], ...]:
     return (*request_exceptions(), OSError)
 
 
-async def _finish_async_stream(stream: AsyncStream[Any], error: BaseException | None = None) -> None:
+async def _finish_async_stream(close: Callable[[], Awaitable[None]], error: BaseException | None) -> None:
     try:
-        if isinstance(stream, AsyncStream):
-            await stream.close()
-        else:
-            # Some adapters expose only an async iterator and its HTTP response.
-            await stream.response.aclose()
+        await close()
     except _close_errors():
         if error is None:
             raise
+
+
+async def _close_raw_stream(stream: AsyncStream[Any]) -> None:
+    if isinstance(stream, AsyncStream):
+        await stream.close()
+    else:
+        # Some adapters expose only an async iterator and its HTTP response.
+        await stream.response.aclose()
 
 
 async def _close_stream(iterator: AsyncIterator[object], response: httpx2.Response) -> None:

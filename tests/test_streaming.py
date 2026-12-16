@@ -594,6 +594,43 @@ async def test_async_stream_aclosing(raise_error: bool) -> None:
         assert response.is_closed
 
 
+@pytest.mark.parametrize("route", ["responses", "chat"])
+@pytest.mark.parametrize("caller_error", [None, ValueError, asyncio.CancelledError])
+async def test_async_stream_context_uses_overridden_close(
+    route: str, caller_error: type[BaseException] | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = httpx2.Response(200, content=to_aiter(iter([b"data: [DONE]\n\n"])))
+    caller = caller_error() if caller_error is not None else None
+    close_error = OSError("synthetic close failure")
+    expected = caller if caller is not None else close_error
+    calls = 0
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: response), trust_env=False),
+    ) as client:
+        if route == "chat":
+            manager = client.chat.completions.stream(model="synthetic", messages=[])
+        else:
+            manager = client.responses.stream(model="synthetic", input="synthetic")
+
+        with pytest.raises(type(expected)) as caught:
+            async with manager as stream:
+                original_close = stream.close
+
+                async def close() -> None:
+                    nonlocal calls
+                    calls += 1
+                    await original_close()
+                    raise close_error
+
+                monkeypatch.setattr(stream, "close", close)
+                if caller is not None:
+                    raise caller
+
+    assert calls == 1 and response.is_closed
+    assert caught.value is expected
+
+
 @pytest.mark.parametrize("route", ["raw", "responses", "chat"])
 @pytest.mark.parametrize(
     "ending", ["break", "explicit", "caller", "cancel", "nested", "done", "unexpected", "socket", "cancel_socket"]
