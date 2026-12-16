@@ -2105,6 +2105,36 @@ Methods:
 - <code title="get /organization/text_watermarking">client.admin.organization.text_watermarking.<a href="./src/openai/resources/admin/organization/text_watermarking.py">retrieve</a>() -> <a href="./src/openai/types/admin/organization/organization_text_watermarking.py">OrganizationTextWatermarking</a></code>
 - <code title="post /organization/text_watermarking">client.admin.organization.text_watermarking.<a href="./src/openai/resources/admin/organization/text_watermarking.py">update</a>(\*\*<a href="src/openai/types/admin/organization/text_watermarking_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_text_watermarking.py">OrganizationTextWatermarking</a></code>
 
+### Webhooks
+
+Types:
+
+```python
+from openai.types.admin.organization import (
+    OrganizationWebhookDeletion,
+    OrganizationWebhookEndpoint,
+    OrganizationWebhookEndpointWithSecret,
+    OrganizationWebhookEventTypeList,
+    OrganizationWebhookTestResult,
+)
+```
+
+Methods:
+
+- <code title="post /organization/webhook_endpoints">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">create</a>(\*\*<a href="src/openai/types/admin/organization/webhook_create_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_webhook_endpoint_with_secret.py">OrganizationWebhookEndpointWithSecret</a></code>
+- <code title="get /organization/webhook_endpoints/{webhook_endpoint_id}">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">retrieve</a>(webhook_endpoint_id) -> <a href="./src/openai/types/admin/organization/organization_webhook_endpoint.py">OrganizationWebhookEndpoint</a></code>
+- <code title="post /organization/webhook_endpoints/{webhook_endpoint_id}">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">update</a>(webhook_endpoint_id, \*\*<a href="src/openai/types/admin/organization/webhook_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_webhook_endpoint.py">OrganizationWebhookEndpoint</a></code>
+- <code title="get /organization/webhook_endpoints">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">list</a>(\*\*<a href="src/openai/types/admin/organization/webhook_list_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_webhook_endpoint.py">SyncCursorPage[OrganizationWebhookEndpoint]</a></code>
+- <code title="delete /organization/webhook_endpoints/{webhook_endpoint_id}">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">delete</a>(webhook_endpoint_id) -> <a href="./src/openai/types/admin/organization/organization_webhook_deletion.py">OrganizationWebhookDeletion</a></code>
+- <code title="post /organization/webhook_endpoints/{webhook_endpoint_id}/rotate_secret">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">rotate_secret</a>(webhook_endpoint_id, \*\*<a href="src/openai/types/admin/organization/webhook_rotate_secret_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_webhook_endpoint_with_secret.py">OrganizationWebhookEndpointWithSecret</a></code>
+- <code title="post /organization/webhook_endpoints/{webhook_endpoint_id}/test">client.admin.organization.webhooks.<a href="./src/openai/resources/admin/organization/webhooks/webhooks.py">test</a>(webhook_endpoint_id, \*\*<a href="src/openai/types/admin/organization/webhook_test_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_webhook_test_result.py">OrganizationWebhookTestResult</a></code>
+
+#### EventTypes
+
+Methods:
+
+- <code title="get /organization/webhook_event_types">client.admin.organization.webhooks.event_types.<a href="./src/openai/resources/admin/organization/webhooks/event_types.py">list</a>() -> <a href="./src/openai/types/admin/organization/organization_webhook_event_type_list.py">OrganizationWebhookEventTypeList</a></code>
+
 # [Responses](src/openai/resources/responses/api.md)
 
 # [Live](src/openai/resources/live/api.md)

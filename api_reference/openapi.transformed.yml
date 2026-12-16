@@ -40892,6 +40892,606 @@ paths:
                 $ref: '#/components/schemas/ProjectTextWatermarkingResource'
       security:
       - AdminApiKeyAuth: []
+  /organization/webhook_endpoints:
+    get:
+      summary: List Organization Webhook Endpoints
+      description: Returns webhook endpoints for the authenticated organization in creation order.
+      operationId: ListOrganizationWebhookEndpoints
+      parameters:
+      - name: limit
+        in: query
+        description: Maximum number of webhook endpoints to return. Defaults to 20.
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - name: after
+        in: query
+        description: ID of the last webhook endpoint from the previous page.
+        required: false
+        schema:
+          anyOf:
+          - example: whe_123
+            type: string
+          - type: 'null'
+      - name: order
+        in: query
+        description: Creation order, with ID as the tie-breaker.
+        required: false
+        schema:
+          $ref: '#/components/schemas/CreationOrder'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEndpointListResource'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/webhook_endpoints \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.List(ctx, openai.AdminOrganizationWebhookListParams{})
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(len(result.Data))
+              }
+            python: |
+              import os
+              from openai import OpenAI
+
+              client = OpenAI(admin_api_key=os.environ["OPENAI_ADMIN_KEY"])
+              for endpoint in client.admin.organization.webhooks.list():
+                  print(endpoint.id)
+            ruby: |
+              require "openai"
+
+              client = OpenAI::Client.new(admin_api_key: ENV.fetch("OPENAI_ADMIN_KEY"))
+              page = client.admin.organization.webhooks.list
+              page.auto_paging_each { |endpoint| puts endpoint.id }
+          response: |
+            {
+              "object": "list",
+              "data": [
+                {
+                  "id": "whe_123",
+                  "object": "webhook_endpoint",
+                  "created_at": 1797379200,
+                  "name": "Safety warnings",
+                  "url": "https://example.com/openai/webhooks",
+                  "event_types": [
+                    "safety.warning_issued"
+                  ],
+                  "signing_secret_hint": "whsec_...abcd",
+                  "updated_at": null
+                }
+              ],
+              "first_id": "whe_123",
+              "last_id": "whe_123",
+              "has_more": false
+            }
+    post:
+      summary: Create Organization Webhook Endpoint
+      description: Creates a webhook endpoint and returns its signing secret once. If a retry reports that the URL already exists after a lost response, list the endpoints and rotate the matching endpoint's secret.
+      operationId: CreateOrganizationWebhookEndpoint
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationCreateEndpointBody'
+            example:
+              name: Safety warnings
+              url: https://example.com/openai/webhooks
+              event_types:
+              - safety.warning_issued
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEndpointWithSecretResource'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/webhook_endpoints \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "name": "Safety warnings",
+                  "url": "https://example.com/openai/webhooks",
+                  "event_types": [
+                    "safety.warning_issued"
+                  ]
+                }'
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.New(ctx, openai.AdminOrganizationWebhookNewParams{
+                  Name: "Safety warnings",
+                  URL: "https://example.com/openai/webhooks",
+                  EventTypes: []string{"safety.warning_issued"},
+                })
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.ID)
+              }
+            ruby: |
+              require "openai"
+
+              client = OpenAI::Client.new(admin_api_key: ENV.fetch("OPENAI_ADMIN_KEY"))
+              endpoint = client.admin.organization.webhooks.create(
+                name: "Safety warnings",
+                url: "https://example.com/openai/webhooks",
+                event_types: ["safety.warning_issued"]
+              )
+              puts endpoint.id
+          response: |
+            {
+              "id": "whe_123",
+              "object": "webhook_endpoint",
+              "created_at": 1797379200,
+              "name": "Safety warnings",
+              "url": "https://example.com/openai/webhooks",
+              "event_types": [
+                "safety.warning_issued"
+              ],
+              "signing_secret_hint": "whsec_...abcd",
+              "updated_at": null,
+              "signing_secret": "whsec_example_abcd"
+            }
+  /organization/webhook_endpoints/{webhook_endpoint_id}:
+    get:
+      summary: Retrieve Organization Webhook Endpoint
+      description: Retrieves a webhook endpoint for the authenticated organization.
+      operationId: RetrieveOrganizationWebhookEndpoint
+      parameters:
+      - name: webhook_endpoint_id
+        in: path
+        description: The ID of the webhook endpoint.
+        required: true
+        schema:
+          example: whe_123
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEndpointBody'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.Get(ctx, "whe_123")
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.ID)
+              }
+            ruby: |
+              require "openai"
+
+              client = OpenAI::Client.new(admin_api_key: ENV.fetch("OPENAI_ADMIN_KEY"))
+              endpoint = client.admin.organization.webhooks.retrieve("whe_123")
+              puts endpoint.id
+          response: |
+            {
+              "id": "whe_123",
+              "object": "webhook_endpoint",
+              "created_at": 1797379200,
+              "name": "Safety warnings",
+              "url": "https://example.com/openai/webhooks",
+              "event_types": [
+                "safety.warning_issued"
+              ],
+              "signing_secret_hint": "whsec_...abcd",
+              "updated_at": null
+            }
+    post:
+      summary: Update Organization Webhook Endpoint
+      description: Updates a webhook endpoint for the authenticated organization.
+      operationId: UpdateOrganizationWebhookEndpoint
+      parameters:
+      - name: webhook_endpoint_id
+        in: path
+        description: The ID of the webhook endpoint.
+        required: true
+        schema:
+          example: whe_123
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationUpdateEndpointBody'
+            example:
+              name: Operations warnings
+              url: https://example.com/openai/webhooks
+              event_types:
+              - safety.warning_issued
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEndpointBody'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{"name": "Operations warnings"}'
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.Update(ctx, "whe_123", openai.AdminOrganizationWebhookUpdateParams{
+                  Name: openai.String("Operations warnings"),
+                })
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.ID)
+              }
+            ruby: |
+              require "openai"
+
+              client = OpenAI::Client.new(admin_api_key: ENV.fetch("OPENAI_ADMIN_KEY"))
+              endpoint = client.admin.organization.webhooks.update("whe_123", name: "Operations warnings")
+              puts endpoint.id
+          response: |
+            {
+              "id": "whe_123",
+              "object": "webhook_endpoint",
+              "created_at": 1797379200,
+              "name": "Operations warnings",
+              "url": "https://example.com/openai/webhooks",
+              "event_types": [
+                "safety.warning_issued"
+              ],
+              "signing_secret_hint": "whsec_...abcd",
+              "updated_at": 1797379800
+            }
+    delete:
+      summary: Delete Organization Webhook Endpoint
+      description: Deletes a webhook endpoint for the authenticated organization.
+      operationId: DeleteOrganizationWebhookEndpoint
+      parameters:
+      - name: webhook_endpoint_id
+        in: path
+        description: The ID of the webhook endpoint.
+        required: true
+        schema:
+          example: whe_123
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDeletedWebhookEndpointResource'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl -X DELETE "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.Delete(ctx, "whe_123")
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.ID)
+              }
+          response: |
+            {
+              "id": "whe_123",
+              "object": "webhook_endpoint.deleted",
+              "deleted": true
+            }
+  /organization/webhook_endpoints/{webhook_endpoint_id}/rotate_secret:
+    post:
+      summary: Rotate Organization Webhook Endpoint Signing Secret
+      description: Rotates the signing secret for a webhook endpoint in the authenticated organization.
+      operationId: RotateOrganizationWebhookEndpointSigningSecret
+      parameters:
+      - name: webhook_endpoint_id
+        in: path
+        description: The ID of the webhook endpoint.
+        required: true
+        schema:
+          example: whe_123
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationRotateSecretBody'
+            example:
+              keep_old_secret_active_for_24_hours: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEndpointWithSecretResource'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/rotate_secret" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{"keep_old_secret_active_for_24_hours": true}'
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.RotateSecret(ctx, "whe_123", openai.AdminOrganizationWebhookRotateSecretParams{
+                  KeepOldSecretActiveFor24Hours: openai.Bool(true),
+                })
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.ID)
+              }
+            ruby: |
+              require "openai"
+
+              client = OpenAI::Client.new(admin_api_key: ENV.fetch("OPENAI_ADMIN_KEY"))
+              endpoint = client.admin.organization.webhooks.rotate_secret(
+                "whe_123",
+                keep_old_secret_active_for_24_hours: true
+              )
+              puts endpoint.id
+          response: |
+            {
+              "id": "whe_123",
+              "object": "webhook_endpoint",
+              "created_at": 1797379200,
+              "name": "Operations warnings",
+              "url": "https://example.com/openai/webhooks",
+              "event_types": [
+                "safety.warning_issued"
+              ],
+              "signing_secret_hint": "whsec_...wxyz",
+              "updated_at": 1797380100,
+              "signing_secret": "whsec_example_wxyz"
+            }
+  /organization/webhook_endpoints/{webhook_endpoint_id}/test:
+    post:
+      summary: Test Organization Webhook Endpoint
+      description: Sends a sample event to a webhook endpoint for the authenticated organization.
+      operationId: TestOrganizationWebhookEndpoint
+      parameters:
+      - name: webhook_endpoint_id
+        in: path
+        description: The ID of the webhook endpoint.
+        required: true
+        schema:
+          example: whe_123
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationTestEndpointBody'
+            example:
+              event_type: safety.warning_issued
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEndpointTestResultResource'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/test" \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{"event_type": "safety.warning_issued"}'
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.Test(ctx, "whe_123", openai.AdminOrganizationWebhookTestParams{
+                  EventType: "safety.warning_issued",
+                })
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.WebhookEndpointID)
+              }
+          response: |
+            {
+              "object": "webhook_endpoint.test",
+              "webhook_endpoint_id": "whe_123",
+              "event_type": "safety.warning_issued",
+              "status_code": 204,
+              "success": true
+            }
+  /organization/webhook_event_types:
+    get:
+      summary: List Organization Webhook Event Types
+      description: Returns webhook event types visible to the authenticated organization.
+      operationId: ListOrganizationWebhookEventTypes
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationWebhookEventTypeListResource'
+      security:
+      - AdminApiKeyAuth: []
+      x-oaiMeta:
+        group: administration
+        examples:
+          request:
+            curl: |
+              curl https://api.openai.com/v1/organization/webhook_event_types \
+                -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+            go: |
+              package main
+
+              import (
+                "context"
+                "fmt"
+                "os"
+
+                "github.com/openai/openai-go/v4"
+                "github.com/openai/openai-go/v4/option"
+              )
+
+              func main() {
+                client := openai.NewClient(option.WithAdminAPIKey(os.Getenv("OPENAI_ADMIN_KEY")))
+                ctx := context.Background()
+                result, err := client.Admin.Organization.Webhooks.EventTypes.List(ctx)
+                if err != nil {
+                  panic(err)
+                }
+                fmt.Println(result.Data)
+              }
+          response: |
+            {
+              "object": "list",
+              "data": [
+                "safety.warning_issued",
+                "safety.deactivation_issued"
+              ]
+            }
 webhooks:
   agent_environment_expired:
     post:
@@ -121133,6 +121733,274 @@ components:
       type: array
       minItems: 1
       description: The content types to include in web search results.
+    CreationOrder:
+      type: string
+      enum:
+      - asc
+      - desc
+    OrganizationWebhookEndpointBody:
+      properties:
+        id:
+          type: string
+          description: The unique ID of the webhook endpoint.
+        object:
+          type: string
+          const: webhook_endpoint
+          description: The object type, which is always webhook_endpoint.
+          default: webhook_endpoint
+        created_at:
+          type: integer
+          format: unixtime
+          description: The Unix timestamp when the endpoint was created.
+        name:
+          type: string
+          description: The human-readable name of the endpoint.
+        url:
+          type: string
+          description: The HTTPS URL that receives webhook deliveries.
+          x-openai-python-repr: false
+        event_types:
+          items:
+            type: string
+          type: array
+          description: The event types that trigger deliveries to this endpoint.
+        signing_secret_hint:
+          anyOf:
+          - type: string
+            description: A masked hint for the endpoint's signing secret.
+          - type: 'null'
+        updated_at:
+          anyOf:
+          - type: integer
+            format: unixtime
+            description: Last configuration or signing-secret change. Null for legacy endpoints without a timestamp.
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - object
+      - created_at
+      - name
+      - url
+      - event_types
+      - signing_secret_hint
+      - updated_at
+    OrganizationWebhookEndpointListResource:
+      properties:
+        object:
+          type: string
+          const: list
+          description: The object type, which is always list.
+          default: list
+        data:
+          items:
+            $ref: '#/components/schemas/OrganizationWebhookEndpointBody'
+          type: array
+          description: The webhook endpoints in this page.
+        first_id:
+          anyOf:
+          - type: string
+            description: The ID of the first endpoint in this page.
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+            description: The ID of the last endpoint in this page.
+          - type: 'null'
+        has_more:
+          type: boolean
+          description: Whether more webhook endpoints are available.
+      type: object
+      required:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+    OrganizationCreateEndpointBody:
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+          description: A human-readable name for the webhook endpoint.
+        url:
+          type: string
+          maxLength: 2048
+          pattern: ^https://[^/\s?#]+
+          description: The HTTPS URL that receives webhook deliveries.
+        event_types:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          minItems: 1
+          description: The event types that trigger deliveries to this endpoint.
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - url
+      - event_types
+    OrganizationWebhookEndpointWithSecretResource:
+      properties:
+        id:
+          type: string
+          description: The unique ID of the webhook endpoint.
+        object:
+          type: string
+          const: webhook_endpoint
+          description: The object type, which is always webhook_endpoint.
+          default: webhook_endpoint
+        created_at:
+          type: integer
+          format: unixtime
+          description: The Unix timestamp when the endpoint was created.
+        name:
+          type: string
+          description: The human-readable name of the endpoint.
+        url:
+          type: string
+          description: The HTTPS URL that receives webhook deliveries.
+          x-openai-python-repr: false
+        event_types:
+          items:
+            type: string
+          type: array
+          description: The event types that trigger deliveries to this endpoint.
+        signing_secret_hint:
+          anyOf:
+          - type: string
+            description: A masked hint for the endpoint's signing secret.
+          - type: 'null'
+        updated_at:
+          anyOf:
+          - type: integer
+            format: unixtime
+            description: Last configuration or signing-secret change. Null for legacy endpoints without a timestamp.
+          - type: 'null'
+        signing_secret:
+          type: string
+          description: The endpoint's signing secret. This is returned only when the endpoint is created or the secret is rotated.
+          x-openai-python-repr: false
+      type: object
+      required:
+      - id
+      - object
+      - created_at
+      - name
+      - url
+      - event_types
+      - signing_secret_hint
+      - updated_at
+      - signing_secret
+    OrganizationUpdateEndpointBody:
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+          description: A new human-readable name for the webhook endpoint.
+        url:
+          type: string
+          maxLength: 2048
+          pattern: ^https://[^/\s?#]+
+          description: A new HTTPS URL that receives webhook deliveries.
+        event_types:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          minItems: 1
+          description: The complete set of event types that should trigger deliveries.
+      additionalProperties: false
+      type: object
+      required: []
+    OrganizationDeletedWebhookEndpointResource:
+      properties:
+        id:
+          type: string
+          description: The ID of the deleted webhook endpoint.
+        object:
+          type: string
+          const: webhook_endpoint.deleted
+          description: The object type, which is always webhook_endpoint.deleted.
+          default: webhook_endpoint.deleted
+        deleted:
+          type: boolean
+          const: true
+          description: Always true after deletion.
+          default: true
+      type: object
+      required:
+      - id
+      - object
+      - deleted
+      description: Confirmation that the organization webhook endpoint was deleted.
+    OrganizationRotateSecretBody:
+      properties:
+        keep_old_secret_active_for_24_hours:
+          type: boolean
+          description: Whether to keep the previous signing secret valid for 24 hours after rotation. Defaults to true for workspace safety alerts and false for other organization webhooks. Set to false to invalidate the previous secret immediately.
+      additionalProperties: false
+      type: object
+      required: []
+    OrganizationTestEndpointBody:
+      properties:
+        event_type:
+          type: string
+          minLength: 1
+          description: The event type to send as a sample delivery.
+      additionalProperties: false
+      type: object
+      required:
+      - event_type
+    OrganizationWebhookEndpointTestResultResource:
+      properties:
+        object:
+          type: string
+          const: webhook_endpoint.test
+          description: The object type, which is always webhook_endpoint.test.
+          default: webhook_endpoint.test
+        webhook_endpoint_id:
+          type: string
+          description: The ID of the webhook endpoint that received the test.
+        event_type:
+          type: string
+          description: The event type sent in the test.
+        status_code:
+          type: integer
+          description: The HTTP status code returned by the endpoint.
+        success:
+          type: boolean
+          const: true
+          description: Whether the test request completed. Always true for returned results; use status_code to determine the endpoint response.
+          default: true
+      type: object
+      required:
+      - object
+      - webhook_endpoint_id
+      - event_type
+      - status_code
+      - success
+      description: The destination response for an organization webhook test delivery.
+    OrganizationWebhookEventTypeListResource:
+      properties:
+        object:
+          type: string
+          const: list
+          description: The object type, which is always list.
+          default: list
+        data:
+          items:
+            type: string
+          type: array
+          description: The webhook event types available to the authenticated organization.
+      type: object
+      required:
+      - object
+      - data
+      description: Webhook event types available to the authenticated organization.
     ResponseContextInputItem:
       discriminator:
         propertyName: type
