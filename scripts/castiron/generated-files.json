@@ -679,7 +679,7 @@
     },
     "src/openai/resources/realtime/realtime.py": {
       "mode": "100644",
-      "sha256": "1ba1d4700eb4c4bf069c6e74f8d5d6dec272d7cd016353c04a4752814a1f9b91"
+      "sha256": "eab5ad998ba0ad2f3b76a55a9304126953e080f225e689c70412b28973bf9784"
     },
     "src/openai/resources/realtime/translations/__init__.py": {
       "mode": "100644",
@@ -5763,11 +5763,11 @@
     },
     "src/openai/types/realtime/audio_transcription.py": {
       "mode": "100644",
-      "sha256": "d92bac215aed30200073f21cb656287dfa52fee58d9e9b8bd1dbb4c9b555b032"
+      "sha256": "206c95ad7b30c65a756459020e85502de971eadeedd7e570a5ab3582d4ab4e14"
     },
     "src/openai/types/realtime/audio_transcription_param.py": {
       "mode": "100644",
-      "sha256": "d07d23998780902ab0632c712f8b7874879ad16fe9d693adc51bea479a422f3c"
+      "sha256": "91b87588eeaf716272cadbcd084bc5b28ea283aaf3c92053a6e68ef96e0c8a53"
     },
     "src/openai/types/realtime/call_accept_params.py": {
       "mode": "100644",
@@ -6475,11 +6475,11 @@
     },
     "src/openai/types/realtime/session_update_event.py": {
       "mode": "100644",
-      "sha256": "1c90cab99a8fce6cf150e936fdb18051bd9d3466abcd68ff6819d82b63bd7088"
+      "sha256": "562391e0026face38923ba8a87c759bd779099c0fcb50ed8d3ec4fe51198a5ef"
     },
     "src/openai/types/realtime/session_update_event_param.py": {
       "mode": "100644",
-      "sha256": "ec321738a95eeb7d97b08650a5297ad0325215a23a3aa9389d81452e9b426b60"
+      "sha256": "2c4a3b7b1056fce8ca8f0b504c1307e1032b002e211635ef9a235a2abbcc7388"
     },
     "src/openai/types/realtime/session_updated_event.py": {
       "mode": "100644",
