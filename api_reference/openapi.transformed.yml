@@ -96689,11 +96689,11 @@ components:
     SessionResource:
       type: object
       properties:
-        usage:
+        outcome:
           anyOf:
-          - $ref: '#/components/schemas/TokenUsageResource'
+          - $ref: '#/components/schemas/SessionOutcomeResource'
           - type: 'null'
-          description: Best-effort token usage for the session, including its subagents, or null if unknown. Recorded usage may change.
+          description: The outcome configured by input events, if any.
         prompt_cache_options:
           anyOf:
           - $ref: '#/components/schemas/PromptCacheOptionsResource'
@@ -96767,6 +96767,11 @@ components:
           minItems: 0
           maxItems: 2000
           description: The IDs of vaults made available to the session.
+        usage:
+          anyOf:
+          - $ref: '#/components/schemas/TokenUsageResource'
+          - type: 'null'
+          description: Best-effort token usage for the session, including its subagents, or null if unknown. Recorded usage may change.
       required:
       - spend_control
       - metadata
@@ -122001,6 +122006,44 @@ components:
       - object
       - data
       description: Webhook event types available to the authenticated organization.
+    SessionOutcomeResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        model:
+          type: string
+          minLength: 0
+        input:
+          $ref: '#/components/schemas/OutcomeInputResource'
+        max_iterations:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        remaining_iterations:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+      required:
+      - id
+      - model
+      - input
+      - max_iterations
+      - remaining_iterations
+      additionalProperties: false
+    OutcomeInputResource:
+      description: The evaluation criteria, optionally accompanied by reference images.
+      anyOf:
+      - type: string
+        minLength: 0
+      - type: array
+        items:
+          $ref: '#/components/schemas/InputContentResource'
+        minItems: 0
+        maxItems: 2000
     ResponseContextInputItem:
       discriminator:
         propertyName: type
