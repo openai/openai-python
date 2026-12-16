@@ -5,6 +5,7 @@ import concurrent.futures
 from typing import Callable, get_args, get_type_hints
 from dataclasses import FrozenInstanceError
 from unittest.mock import patch
+from collections.abc import Iterator, AsyncIterator
 
 import anyio
 import httpx2
@@ -674,3 +675,81 @@ def test_async_callback_on_sync_client_does_not_leak_coroutine(caplog: pytest.Lo
         observed = client.with_options(on_call_finished=finish)  # ty: ignore[invalid-argument-type]
         assert observed.models.list().data == []
     assert "AsyncOpenAI" in caplog.text
+
+
+class _InterruptedBody(httpx2.SyncByteStream, httpx2.AsyncByteStream):
+    def __init__(self, error: httpx2.RequestError) -> None:
+        self.error = error
+        self.closed = False
+
+    def __iter__(self) -> Iterator[bytes]:
+        yield b'{"error":'
+        raise self.error
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b'{"error":'
+        raise self.error
+
+    def close(self) -> None:
+        self.closed = True
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("observe", [False, True])
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize("timeout", [False, True])
+async def test_stop_survives_incomplete_error_body(is_async: bool, observe: bool, status: int, timeout: bool) -> None:
+    error = httpx2.ReadTimeout("synthetic timeout") if timeout else httpx2.RemoteProtocolError("incomplete body")
+    body = _InterruptedBody(error)
+    headers = {"x-should-retry": "false", "retry-after-ms": "1", "x-request-id": "first"}
+    sends = 0
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 1:
+            return httpx2.Response(status, headers=headers, stream=body)
+        return httpx2.Response(200, json={})
+
+    client = client_for(is_async, handler)
+    try:
+        if observe:
+            client = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        with (
+            patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+            pytest.raises(APITimeoutError if timeout else APIConnectionError) as caught,
+        ):
+            await send(client)
+    finally:
+        await close(client)
+
+    assert caught.value.__cause__ is error
+    assert sends == 1 and body.closed
+    sleep.assert_not_called()
+    assert not retries
+    if observe:
+        (summary,) = finished
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (1, 0, 0)
+        assert (summary.status_code, summary.request_id) == (status, "first")
+        assert (summary.outcome, summary.stop_reason) == ("error", "non_retryable")
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_incomplete_body_without_stop_can_still_recover(is_async: bool) -> None:
+    body = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body"))
+    responses = iter([httpx2.Response(503, stream=body), httpx2.Response(200, json={"ok": True})])
+    retries: list[RetryEvent] = []
+    client = client_for(is_async, lambda _: next(responses))
+    try:
+        with patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep"):
+            assert await send(client.with_options(on_retry=retries.append)) == {"ok": True}
+    finally:
+        await close(client)
+
+    assert body.closed
+    assert [retry.reason for retry in retries] == ["connection"]

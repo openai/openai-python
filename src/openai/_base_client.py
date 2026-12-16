@@ -1063,6 +1063,26 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             return None
         return "non_retryable"
 
+    def _raise_for_incomplete_stop(
+        self,
+        request: httpx2.Request,
+        response: httpx2.Response,
+        observation: _retry.Observation | None,
+        error: BaseException,
+    ) -> None:
+        # A failure while reading the body must not discard an explicit stop
+        # already received with the headers. Keep the original transport error.
+        if not isinstance(error, request_exceptions()) or response.headers.get("x-should-retry") != "false":
+            return
+        if observation is not None:
+            observation.status_code = response.status_code
+            observation.request_id = response.headers.get("x-request-id")
+            hint, _ = self._retry_hint(response.headers)
+            observation.stop_reason = self._http_stop_reason(response, hint) or "non_retryable"
+        if isinstance(error, timeout_exceptions()):
+            raise APITimeoutError(request=request) from error
+        raise APIConnectionError(request=request) from error
+
     def _idempotency_key(self) -> str:
         return f"stainless-python-retry-{uuid.uuid4()}"
 
@@ -1206,7 +1226,21 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
     ) -> httpx2.Response:
         if observation is not None:
             observation.begin_attempt()
-        return self._client.send(request, stream=stream, **kwargs)
+        response = self._client.send(request, stream=True, **kwargs)
+        if not stream:
+            self._read_buffered_response(request, response, observation)
+        return response
+
+    def _read_buffered_response(
+        self, request: httpx2.Request, response: httpx2.Response, observation: _retry.Observation | None
+    ) -> None:
+        try:
+            response.read()
+        except BaseException as error:
+            with suppress(Exception):
+                response.close()
+            self._raise_for_incomplete_stop(request, response, observation, error)
+            raise
 
     @overload
     def request(
@@ -1890,7 +1924,21 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
     ) -> httpx2.Response:
         if observation is not None:
             observation.begin_attempt()
-        return await self._client.send(request, stream=stream, **kwargs)
+        response = await self._client.send(request, stream=True, **kwargs)
+        if not stream:
+            await self._read_buffered_response(request, response, observation)
+        return response
+
+    async def _read_buffered_response(
+        self, request: httpx2.Request, response: httpx2.Response, observation: _retry.Observation | None
+    ) -> None:
+        try:
+            await response.aread()
+        except BaseException as error:
+            with anyio.CancelScope(shield=True), suppress(Exception):
+                await response.aclose()
+            self._raise_for_incomplete_stop(request, response, observation, error)
+            raise
 
     @overload
     async def request(
