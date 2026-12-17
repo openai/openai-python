@@ -91,12 +91,18 @@ Run these commands from `examples/`.
 
 If you copied [the script](embedding_queue.py), install `openai>=3.69.0`.
 Run `python embedding_queue.py` to simulate a 429. You should see
-`Completed 2 jobs in 3 sends`. Only the workers retry. The script sets
-`max_retries=0` on the SDK.
+`Completed 2 jobs in 3 sends`.
+
+The queue sets `max_retries=0`. It reserves one SDK call and its input
+tokens per attempt. With workload identity, a token refresh after a 401
+can trigger a second send. For a strict limit with an API key, disable
+redirects and transport retries too.
 
 Use one `QueueRunner` for workers that share rate limits. Give their jobs
 the same `rate_scope`. Workers reserve requests and tokens before sending
-and share retry delays. Tokenize inputs for the runner's model. Set the runner's
+and share retry delays. Submit competing jobs in one `run()` call. Separate
+calls share limits, but smaller jobs can use up each refill before a larger
+job starts. Tokenize inputs for the runner's model. Set the runner's
 `deadline` in seconds. The clock starts at pickup. It covers the wait and the call.
 
 Use consistent local names for the organization, project, and key in each

@@ -8,6 +8,7 @@ from typing import Any
 from collections import Counter
 from email.utils import formatdate
 from collections.abc import Callable, Coroutine
+from typing_extensions import override
 
 import httpx2
 import pytest
@@ -1141,6 +1142,578 @@ async def test_requeued_job_obeys_billing_pause_from_another_pool() -> None:
         assert sends == [1, 2]
         assert all(r.state == "paused" and r.scope == ORG and r.attempts == 1 for r in results.values())
         runner.resume_after_billing_change(ORG)
+
+
+@pytest.mark.usefixtures("advance_time")
+async def test_ready_key_uses_remaining_tokens_before_another_key_refills() -> None:
+    sends: list[tuple[int, float]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sends.append((json.loads(request.content)["input"][0][0], asyncio.get_running_loop().time()))
+        return response()
+
+    async with client(handler) as sdk, client(handler, "synthetic-b") as peer, client(handler, "synthetic-c") as small:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=10, deadline=30)
+        first = job(sdk, "1")
+        jobs = [
+            first,
+            Job("2", [[2] * 4], first.profile, "pool-a"),
+            job(sdk, "3"),
+            Job("4", [[4] * 3], Profile(peer, ORG.name, PROJECT.name, "key-b"), "pool-a"),
+            Job("5", [[5]], Profile(small, ORG.name, PROJECT.name, "key-c"), "pool-a"),
+        ]
+        results = await runner.run(jobs, workers=1)
+        # Job 3 waits behind job 2 on the same key. Job 4 fits and arrived before the cheaper job 5.
+        assert sends == [(1, 0), (4, 0), (2, 10), (3, 20), (5, 20)]
+        assert all(r.state == "completed" and r.attempts == 1 for r in results.values())
+
+
+@pytest.mark.parametrize("refill", [False, True], ids=["pickup", "refill"])
+async def test_ready_key_runs_when_workers_compete_for_tokens(monkeypatch: pytest.MonkeyPatch, refill: bool) -> None:
+    waiting, release = asyncio.Event(), asyncio.Event()
+    active, decided = asyncio.Event(), asyncio.Event()
+    finish = asyncio.Event()
+    sleep = asyncio.sleep
+    sleepers = 0
+    sends: list[int] = []
+
+    async def wait_for_capacity(delay: float) -> None:
+        nonlocal sleepers
+        if delay < 100:
+            await sleep(delay)
+            return
+        sleepers += 1
+        if refill and sleepers <= 2:
+            if sleepers == 2:
+                waiting.set()
+            await release.wait()
+        else:
+            # The second worker chose to sleep instead of using the remaining tokens.
+            decided.set()
+            await finish.wait()
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        if number == 1:
+            active.set()
+            await finish.wait()
+        decided.set()
+        return response()
+
+    monkeypatch.setattr(asyncio, "sleep", wait_for_capacity)
+    async with client(handler) as sdk, client(handler, "synthetic-peer") as peer:
+        runner = QueueRunner("synthetic", token_limit=4, window=3600, deadline=7200)
+        if refill:
+            runner.budgets["pool-a"] = Budget(tokens=4, reset_at=asyncio.get_running_loop().time() + 3600)
+        first = job(sdk, "1")
+        other = Profile(peer, ORG.name, PROJECT.name, "key-b")
+        jobs = [first, Job("2", [[2] * 4], first.profile, "pool-a"), Job("3", [[3] * 3], other, "pool-a")]
+        task = asyncio.create_task(runner.run(jobs, workers=2))
+        try:
+            if refill:
+                await asyncio.wait_for(waiting.wait(), 1)
+                runner.budgets["pool-a"].reset_at = 0
+                release.set()
+            await asyncio.wait_for(active.wait(), 1)
+            await asyncio.wait_for(decided.wait(), 1)
+            assert sorted(sends) == [1, 3]
+            budget = runner.budgets["pool-a"]
+            assert (budget.requests, budget.tokens) == (2, 4)
+            budget.reset_at = 0
+            finish.set()
+            results = await asyncio.wait_for(task, 1)
+            assert sends[2:] == [2]
+            assert all(r.state == "completed" and r.attempts == 1 for r in results.values())
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+async def delayed_response(advance_time: Callable[[float], None]) -> httpx2.Response:
+    # Let the request timer compete with the response on the same virtual clock.
+    done = asyncio.Event()
+    asyncio.get_running_loop().call_later(0.090, done.set)
+    advance_time(0.090)
+    await done.wait()
+    return response()
+
+
+@pytest.mark.parametrize(
+    "blocked_until,retry,state,attempts",
+    [(0.200, False, "failed", 0), (0.100, False, "unknown", 1), (0.0, True, "unknown", 2), (0.100, True, "failed", 1)],
+    ids=["unsent", "active", "backed-off", "retry-too-late"],
+)
+async def test_capacity_wait_and_retries_share_one_deadline(
+    advance_time: Callable[[float], None], blocked_until: float, retry: bool, state: str, attempts: int
+) -> None:
+    sends = 0
+
+    async def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if retry and sends == 1:
+            # A fresh deadline after the rejection would let the retry finish.
+            advance_time(0.050)
+            return response(429, **{"retry-after-ms": "50"})
+        return await delayed_response(advance_time)
+
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic", deadline=0.175)
+        runner.budgets["pool-a"] = Budget(blocked_until=blocked_until)
+        result = (await runner.run([job(sdk, "1")]))["1"]
+        assert result.state == state
+        assert result.attempts == sends == attempts
+        assert isinstance(result.error, APIStatusError if retry and sends == 1 else asyncio.TimeoutError)
+
+
+@pytest.mark.parametrize("deadline,slow_last", [(0.260, False), (0.175, False), (0.260, True)])
+@pytest.mark.parametrize("yield_first", [False, True], ids=["immediate", "yield"])
+async def test_worker_reconsiders_older_job_before_waiting_for_refill(
+    monkeypatch: pytest.MonkeyPatch,
+    advance_time: Callable[[float], None],
+    yield_first: bool,
+    deadline: float,
+    slow_last: bool,
+) -> None:
+    full, refilled = asyncio.Event(), asyncio.Event()
+    sends: list[tuple[int, float]] = []
+    loop = asyncio.get_running_loop()
+
+    async def inline(function: Callable[[], object]) -> object:
+        return function()
+
+    async def refill(delay: float) -> None:
+        # The first two requests can both start before the first refill.
+        await full.wait()
+        advance_time(delay)
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append((number, loop.time()))
+        if len(sends) == 2:
+            full.set()
+        if number == 1 and yield_first:
+            resume = asyncio.Event()
+            loop.call_soon(resume.set)
+            await resume.wait()
+        if number == 3:
+            await refilled.wait()
+        if number in (2, 4):
+            refilled.set()
+        if number == 4 and slow_last:
+            return await delayed_response(advance_time)
+        return response()
+
+    # Control when the first response yields, independently of platform detection.
+    monkeypatch.setattr(asyncio, "to_thread", inline)
+    monkeypatch.setattr(asyncio, "sleep", refill)
+    async with client(handler) as sdk, client(handler, "synthetic-b") as peer:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=deadline)
+        first = job(sdk, "1")
+        jobs = [
+            first,
+            Job("2", [[2] * 4], first.profile, "pool-a"),
+            job(sdk, "3"),
+            Job("4", [[4] * 3], Profile(peer, ORG.name, PROJECT.name, "key-b"), "pool-a"),
+        ]
+        results = await runner.run(jobs, workers=2)
+        assert sends == [(1, 0), (3, 0), (2, 0.100), (4, 0.200)]
+        assert all(r.state == "completed" and r.attempts == 1 for r in results.values())
+
+
+async def run_with_jitter(
+    monkeypatch: pytest.MonkeyPatch, run: Coroutine[Any, Any, dict[str, Result]], *, jitter: tuple[float, ...]
+) -> dict[str, Result]:
+    now = 0.0
+    offsets = iter(jitter)
+
+    async def inline(function: Callable[[], object]) -> object:
+        return function()
+
+    monkeypatch.setattr(asyncio, "to_thread", inline)
+    monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: now)
+    monkeypatch.setattr("examples.embedding_queue.random.uniform", lambda _a, _b: next(offsets, jitter[-1]))
+    task = asyncio.create_task(run)
+    try:
+        # Advance the same clock for response timers, refill jitter and deadlines.
+        for _ in range(6000):
+            await asyncio.sleep(0)
+            if task.done():
+                return task.result()
+            now += 0.001
+        pytest.fail("Queue did not finish in 6 seconds of virtual time")
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.parametrize(
+    "workers,last_tokens,peers,retry_ms",
+    [
+        (3, 100, ((50, 0.020), (49, 0.020)), 3200),
+        (3, 90, ((50, 0.020), (49, 0.020)), 3200),
+        (2, 100, ((50, 0.020), (49, 0.020)), 3200),
+        # Two peers finish together. One worker can take job 1 while another starts the last peer.
+        (3, 100, ((24, 0.020), (24, 0.050), (24, 0.020), (27, 0.050)), 3060),
+    ],
+)
+async def test_capacity_wait_counts_toward_the_retry_deadline(
+    monkeypatch: pytest.MonkeyPatch, workers: int, last_tokens: int, peers: tuple[tuple[int, float], ...], retry_ms: int
+) -> None:
+    sends: list[int] = []
+    last = len(peers) + 2
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        if number == last and sends.count(last) == 1:
+            # The first send at 2 s fits. The retry exceeds the deadline if the capacity wait counts.
+            return response(429, **{"retry-after-ms": str(retry_ms)})
+        if number != last:
+            await asyncio.sleep(0.050 if number == 1 else peers[number - 2][1])
+        return response()
+
+    async with client(handler) as a, client(handler, "b") as b, client(handler, "c") as c:
+        runner = QueueRunner("synthetic")
+        runner.budgets["pool-a"] = Budget(requests=1, tokens=1, reset_at=1.0)
+        first = Profile(a, ORG.name, PROJECT.name, "key-a")
+        second = Profile(b, ORG.name, PROJECT.name, "key-b")
+        third = Profile(c, ORG.name, PROJECT.name, "key-c")
+        jobs = [Job("1", [[1] * 100], first, "pool-a")]
+        for i, (tokens, _) in enumerate(peers, start=2):
+            jobs.append(Job(str(i), [[i] * tokens], second if i % 2 == 0 else third, "pool-a"))
+        jobs.append(Job(str(last), [[last] * last_tokens], second, "pool-a"))
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=workers), jitter=(0.0,))
+        assert sends == [*range(2, last), 1, last]
+        result = results[str(last)]
+        assert result.state == "failed" and result.attempts == 1
+        assert isinstance(result.error, APIStatusError)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_speculative_requeue_keeps_the_worker_available(monkeypatch: pytest.MonkeyPatch, reverse: bool) -> None:
+    sends: list[int] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        await asyncio.sleep((0.090, 0.075, 0.160)[number - 1])
+        return response()
+
+    async with client(handler) as sdk, client(handler, "synthetic-b") as peer:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=0.260)
+        runner.budgets["pool-a"] = Budget(requests=1, tokens=1, reset_at=0.100)
+        first = Profile(sdk, ORG.name, PROJECT.name, "key-a")
+        second = Profile(peer, ORG.name, PROJECT.name, "key-b")
+        jobs = [Job("1", [[1] * 4], first, "pool-a"), Job("2", [[2] * 3], second, "pool-a")]
+        if reverse:
+            jobs.reverse()
+        jobs.append(Job("3", [[3]], second, "pool-a"))
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=2), jitter=(0.0,))
+        # Job 3's worker can take job 1 immediately. Job 3 starts waiting when job 2 finishes.
+        assert sends == [2, 1, 3]
+        assert results["3"].state == "unknown" and results["3"].attempts == 1
+
+
+async def test_bypass_only_affects_the_worker_that_advanced_a_peer(monkeypatch: pytest.MonkeyPatch) -> None:
+    sends: list[int] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        await asyncio.sleep((0.060, 0.090, 0.075, 0.080, 0.160)[number - 1])
+        return response()
+
+    async with client(handler) as a, client(handler, "b") as b, client(handler, "c") as c:
+        runner = QueueRunner("synthetic", request_limit=3, token_limit=4, window=0.100, deadline=0.260)
+        first = job(a, "1")
+        second = Profile(b, ORG.name, PROJECT.name, "key-b")
+        third = Profile(c, ORG.name, PROJECT.name, "key-c")
+        jobs = [
+            first,
+            Job("2", [[2] * 4], first.profile, "pool-a"),
+            Job("3", [[3] * 2], second, "pool-a"),
+            Job("4", [[4]], third, "pool-a"),
+            Job("5", [[5] * 4], second, "pool-a"),
+        ]
+        results = await run_with_jitter(monkeypatch, runner.run(jobs), jitter=(0.0,))
+        # Job 4 ran ahead of job 2. Job 3 still frees its own worker at 75 ms.
+        assert sends == [1, 3, 4, 2, 5]
+        assert results["5"].state == "unknown" and results["5"].attempts == 1
+
+
+@pytest.mark.parametrize(
+    "deadline,second_delay,third_delay,last_delay,workers,independent,last_state",
+    [
+        (0.175, 0.010, 0.075, 0.005, 2, False, "completed"),
+        (0.260, 0.090, 0.075, 0.005, 2, False, "completed"),
+        (0.260, 0.090, 0.075, 0.005, 2, True, "completed"),
+        (0.120, 0.005, 0.075, 0.005, 2, False, "completed"),
+        (0.260, 0.090, 0.075, 0.160, 2, False, "completed"),
+        # Job 3's worker takes job 2. Starting job 4's clock at 60 ms would miss the 200 ms refill.
+        (0.135, 0.005, 0.020, 0.005, 2, False, "completed"),
+        # Once job 2 finishes, job 4 owns its wait for the next refill and its call.
+        (0.120, 0.005, 0.075, 0.080, 2, False, "unknown"),
+        # With a third worker, job 3 never displaced job 2. Job 4's wait starts when job 1 finishes.
+        (0.260, 0.090, 0.075, 0.160, 3, False, "unknown"),
+    ],
+)
+@pytest.mark.parametrize("jitter", [(0.009, 0.001), (0.001, 0.009)])
+async def test_older_waiter_gets_the_refill(
+    monkeypatch: pytest.MonkeyPatch,
+    deadline: float,
+    second_delay: float,
+    third_delay: float,
+    last_delay: float,
+    workers: int,
+    independent: bool,
+    last_state: str,
+    jitter: tuple[float, float],
+) -> None:
+    sends: list[int] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        if number == 3:
+            # Use the spare tokens before job 1 finishes.
+            assert asyncio.get_running_loop().time() < 0.060
+        if number == 5:
+            # A worker that lost the refill can run this job while job 2 is still in flight.
+            assert asyncio.get_running_loop().time() < 0.150
+        await asyncio.sleep((0.060, second_delay, third_delay, last_delay, 0.005)[number - 1])
+        return response()
+
+    async with client(handler) as sdk, client(handler, "synthetic-b") as peer:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=deadline)
+        first = job(sdk, "1")
+        other = Profile(peer, ORG.name, PROJECT.name, "key-b")
+        jobs = [
+            first,
+            Job("2", [[2] * 4], first.profile, "pool-a"),
+            Job("3", [[3] * 3], other, "pool-a"),
+            Job("4", [[4]], other, "pool-a"),
+        ]
+        if independent:
+            jobs.append(job(sdk, "5", rate="other"))
+            runner.budgets["other"] = Budget(blocked_until=0.104)
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=workers), jitter=(*jitter, 0.0))
+        assert sends == ([1, 3, 2, 5, 4] if independent else [1, 3, 2, 4])
+        for name, result in results.items():
+            assert result.state == (last_state if name == "4" else "completed")
+            assert result.attempts == 1
+
+
+async def test_turn_wait_keeps_deadline_across_pools(monkeypatch: pytest.MonkeyPatch) -> None:
+    sends: list[int] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        if number == 2:
+            await asyncio.sleep(0.096)
+        elif number in (1, 4):
+            await asyncio.sleep(0.120)
+        elif sends.count(3) == 1:
+            return response(429, **{"retry-after-ms": "200"})
+        return response()
+
+    async with client(handler) as a, client(handler, "peer") as b, client(handler, "other") as c:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=0.260)
+        runner.budgets["pool"] = Budget(requests=1, tokens=1, reset_at=0.100)
+        runner.budgets["other"] = Budget(blocked_until=0.107)
+        peer = Profile(b, "org", "project", "b")
+        jobs = [
+            Job("1", [[1] * 4], Profile(a, "org", "project", "a"), "pool"),
+            Job("2", [[2] * 3], peer, "pool"),
+            Job("3", [[3]], peer, "pool"),
+            Job("4", [[4]], Profile(c, "org", "other", "c"), "other"),
+        ]
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=2), jitter=(0.009, 0.0))
+
+    # Job 3 joined the refill wait before job 4 became ready. Its 429 retry
+    # would fit only if serving job 4 gave job 3 a new deadline.
+    assert sends == [2, 1, 4, 3]
+    assert (results["3"].state, results["3"].attempts) == ("failed", 1)
+    assert isinstance(results["3"].error, APIStatusError)
+
+
+async def test_blocked_successor_uses_refill_jitter(monkeypatch: pytest.MonkeyPatch) -> None:
+    order: list[int] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        order.append(number)
+        if number == 1:
+            # Reserve just after the next refill, before job 3's 9 ms of jitter elapses.
+            await asyncio.sleep(0.105)
+            assert await runner.reserve(direct, 4, 0.260) is None
+            order.append(4)
+        if number == 2:
+            await asyncio.sleep(0.050)
+        return response()
+
+    async with client(handler) as sdk, client(handler, "synthetic-b") as peer:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=0.360)
+        runner.budgets["pool-a"] = Budget(requests=1, tokens=1, reset_at=0.100)
+        first = Profile(sdk, ORG.name, PROJECT.name, "key-a")
+        other = Profile(peer, ORG.name, PROJECT.name, "key-b")
+        direct = Job("4", [[4] * 4], first, "pool-a")
+        jobs = [
+            Job("1", [[1] * 4], first, "pool-a"),
+            Job("2", [[2] * 3], other, "pool-a"),
+            Job("3", [[3]], other, "pool-a"),
+        ]
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=2), jitter=(0.009,))
+        assert order == [2, 1, 4, 3]
+        assert all(r.state == "completed" and r.attempts == 1 for r in results.values())
+
+
+@pytest.mark.parametrize("deadline", [0.260, 0.500])
+@pytest.mark.parametrize("separate", [False, True], ids=["one-run", "shared-budget"])
+async def test_smaller_waiter_can_use_tokens_left_by_retry(
+    monkeypatch: pytest.MonkeyPatch, deadline: float, separate: bool
+) -> None:
+    sends: list[tuple[int, float]] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append((number, asyncio.get_running_loop().time()))
+        if number == 1 and len(sends) == 1:
+            await asyncio.sleep(0.104)
+            return response(429)
+        return response()
+
+    async with client(handler) as sdk, client(handler, "synthetic-b") as peer:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=deadline)
+        second = job(sdk, "2")
+        jobs = [
+            Job("1", [[1] * 3], second.profile, "pool-a"),
+            second,
+            Job("3", [[3] * 4], second.profile, "pool-a"),
+            Job("4", [[4]], Profile(peer, ORG.name, PROJECT.name, "key-b"), "pool-a"),
+        ]
+
+        async def submit() -> dict[str, Result]:
+            if separate:
+                first, rest = await asyncio.gather(runner.run(jobs[:1], workers=1), runner.run(jobs[1:], workers=2))
+                return {**first, **rest}
+            return await runner.run(jobs, workers=3)
+
+        results = await run_with_jitter(monkeypatch, submit(), jitter=(0.009, 0.001, 0.003))
+        # Job 4 was waiting for job 3. The retry leaves one token, which only job 4 can use.
+        assert [number for number, _ in sends] == [1, 2, 1, 4, 3]
+        assert sends[3][1] - sends[2][1] < 0.010
+        assert all(r.state == "completed" for r in results.values())
+        assert [r.attempts for r in results.values()] == [2, 1, 1, 1]
+
+
+@pytest.mark.usefixtures("advance_time")
+async def test_direct_reservation_cannot_exceed_a_full_window() -> None:
+    async with client(lambda _: response()) as sdk:
+        runner = QueueRunner("synthetic", token_limit=4)
+        small = job(sdk, "2")
+        oversized = Job("1", [[1] * 5], small.profile, "pool-a")
+        with pytest.raises(asyncio.TimeoutError):
+            await runner.reserve(oversized, 5, end=1.5)
+        assert await runner.reserve(small, 1, end=1.5) is None
+        budget = runner.budgets["pool-a"]
+        assert (budget.requests, budget.tokens) == (1, 1)
+
+
+@pytest.mark.parametrize("rate_scope,expected", [("pool-a", [2, 1]), ("pool-b", [1, 2])])
+async def test_smaller_waiter_can_use_tokens_left_by_direct_reservation(
+    monkeypatch: pytest.MonkeyPatch, rate_scope: str, expected: list[int]
+) -> None:
+    sends: list[int] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sends.append(json.loads(request.content)["input"][0][0])
+        return response()
+
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.100, deadline=0.260)
+        small = job(sdk, "2")
+        large = Job("1", [[1] * 4], small.profile, "pool-a")
+        direct = Job("3", [[3] * 3], small.profile, rate_scope)
+        runner.budgets["pool-a"] = Budget(requests=2, tokens=4, reset_at=0.100)
+
+        async def reserve() -> None:
+            # The smaller job has yielded. A reservation in its pool leaves only one token.
+            await asyncio.sleep(0.104)
+            assert await runner.reserve(direct, 3, end=0.260) is None
+
+        async def submit() -> dict[str, Result]:
+            results, _ = await asyncio.gather(runner.run([large, small], workers=2), reserve())
+            return results
+
+        results = await run_with_jitter(monkeypatch, submit(), jitter=(0.009, 0.001, 0.0))
+        assert sends == expected
+        assert all(r.state == "completed" and r.attempts == 1 for r in results.values())
+
+
+async def test_deferred_job_keeps_priority_when_no_key_is_ready(advance_time: Callable[[float], None]) -> None:
+    sends: list[tuple[int, float]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append((number, asyncio.get_running_loop().time()))
+        if len(sends) == 1:
+            return response(429, **{"retry-after-ms": "100"})
+        if number == 2:
+            advance_time(0.260)
+        return response()
+
+    async with client(handler) as sdk, client(handler, "synthetic-peer") as peer:
+        runner = QueueRunner("synthetic", request_limit=2, token_limit=4, window=0.200, deadline=0.320)
+        jobs = [
+            Job("1", [[1] * 3], Profile(sdk, ORG.name, PROJECT.name, "key-a"), "pool"),
+            Job("2", [[2]], Profile(peer, ORG.name, PROJECT.name, "key-b"), "pool"),
+        ]
+        results = await runner.run(jobs, workers=1)
+        assert sends == [(1, 0), (1, 0.200), (2, 0.200)]
+        assert [(r.state, r.attempts) for r in results.values()] == [("completed", 2), ("completed", 1)]
+
+
+async def test_ready_keys_do_not_require_a_full_scan_per_dispatch() -> None:
+    class CountingRunner(QueueRunner):
+        checks = 0
+
+        @override
+        def _capacity_wait(self, job: Job, tokens: int, now: float) -> float:
+            self.checks += 1
+            return super()._capacity_wait(job, tokens, now)
+
+    async with client(lambda _: response()) as sdk:
+        size = 128
+        runner = CountingRunner("synthetic", request_limit=size, token_limit=size, window=60)
+        jobs = [Job(str(i), [[i]], Profile(sdk, ORG.name, PROJECT.name, str(i)), "shared") for i in range(size)]
+        results = await runner.run(jobs, workers=2)
+        assert all(r.state == "completed" and r.attempts == 1 for r in results.values())
+        assert runner.checks < 8 * size
+
+
+async def test_reserve_override_can_stop_a_send() -> None:
+    class PausedRunner(QueueRunner):
+        @override
+        async def reserve(
+            self, job: Job, tokens: int, end: float, *, waiter: asyncio.Future[None] | None = None
+        ) -> Scope | None:
+            return ORG
+
+    sends = 0
+
+    def handler(_request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        return response()
+
+    async with client(handler) as sdk:
+        runner = PausedRunner("synthetic")
+        result = (await runner.run([job(sdk, "1")]))["1"]
+        assert sends == 0
+        assert (result.state, result.scope, result.attempts) == ("paused", ORG, 0)
 
 
 async def test_ready_pools_keep_submission_order() -> None:
