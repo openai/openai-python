@@ -1005,6 +1005,7 @@ def test_instrumented_send_can_read_buffered_content(monkeypatch: pytest.MonkeyP
         (503, {"x-should-retry": "false", "retry-after-ms": "1"}, "non_retryable", 2),
         (429, {"Retry-After": "180"}, "retry_delay_exceeded", 2),
         (429, {"retry-after-ms": "180000"}, "retry_delay_exceeded", 2),
+        (429, {"retry-after-ms": "NaN", "Retry-After": "121"}, "retry_delay_exceeded", 2),
         (429, {"Retry-After": "1"}, "retries_exhausted", 0),
     ],
 )
@@ -1061,6 +1062,8 @@ async def test_stop_survives_incomplete_error_body(
         (429, {"retry-after-ms": "250", "Retry-After": "10"}, 0.25, "retry-after-ms"),
         (429, {"retry-after-ms": "invalid", "Retry-After": "2"}, 2, "retry-after"),
         (429, {"retry-after-ms": "-1", "Retry-After": "2"}, 2, "retry-after"),
+        (503, {"retry-after-ms": "-1e-400", "Retry-After": "2"}, 2, "retry-after"),
+        (429, {"retry-after-ms": "1_0"}, 0.01, "retry-after-ms"),
     ],
 )
 async def test_incomplete_body_without_stop_can_still_recover(

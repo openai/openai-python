@@ -971,14 +971,17 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
 
         # Prefer milliseconds, then seconds (allowing nonstandard floats).
         rejected: tuple[float | None, _retry.DelaySource] = (None, "backoff")
+        require_positive = False
         for header, divisor in (("retry-after-ms", 1000), ("retry-after", 1)):
             value = response_headers.get(header)
             if value is None:
                 continue
+            paired_ms = header == "retry-after-ms" and "retry-after" in response_headers
             # float() accepts Unicode digits, non-HTTP whitespace and underscores.
-            if rejected[0] is not None and (
+            nonstandard = (paired_ms or rejected[0] is not None) and (
                 "_" in value or not value.isascii() or not value.strip(" \t").isprintable()
-            ):
+            )
+            if rejected[0] is not None and nonstandard:
                 return rejected
             try:
                 delay = float(value)
@@ -989,11 +992,23 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                 # infinity literal. Keep a finite sentinel so retry eligibility
                 # refuses it instead of falling back to a shorter wait.
                 return MAX_RETRY_AFTER_DELAY + 1, header
-            if header == "retry-after-ms" and math.isfinite(delay) and delay < 0:
+            if paired_ms:
+                # A negative value can round to -0.0. Preserve the precedence of literal zero.
+                negative_underflow = (
+                    delay == 0
+                    and value.lstrip(" \t").startswith("-")
+                    and any(char in "123456789" for char in value.lower().partition("e")[0])
+                )
+                # Only a positive fallback may replace a previously selected hint.
+                # Never shorten an excessive delay, even if its spelling is nonstandard.
+                require_positive = not math.isfinite(delay) or (
+                    (nonstandard or negative_underflow) and delay >= 0 and delay / divisor <= MAX_RETRY_AFTER_DELAY
+                )
+            if header == "retry-after-ms" and (require_positive or (math.isfinite(delay) and delay < 0)):
                 # Preserve the rejected hint for observers if Retry-After gives no usable delay.
                 rejected = delay / divisor, header
                 continue
-            if rejected[0] is not None and (not math.isfinite(delay) or delay < 0):
+            if rejected[0] is not None and (not math.isfinite(delay) or delay < 0 or (require_positive and delay == 0)):
                 return rejected
             return delay / divisor, header
 
@@ -1038,7 +1053,7 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             and delay <= planned_delay <= retry_date - planning_started
         ):
             return planned_delay, "retry-after"
-        if rejected[0] is not None and delay < 0:
+        if rejected[0] is not None and (delay < 0 or (require_positive and delay == 0)):
             return rejected
         return delay, "retry-after"
 
