@@ -9,6 +9,7 @@ import email.policy
 import collections.abc
 import concurrent.futures
 from typing import Any, Callable, get_args, get_type_hints
+from functools import wraps
 from dataclasses import FrozenInstanceError
 from unittest.mock import patch
 from collections.abc import Iterator, AsyncIterator
@@ -921,13 +922,16 @@ class _InterruptedBody(httpx2.SyncByteStream, httpx2.AsyncByteStream):
 
 
 @pytest.mark.parametrize("is_async", [False, True])
-async def test_custom_send_leaves_buffering_to_sdk(is_async: bool) -> None:
-    sizes: list[tuple[int, int | None]] = []
+async def test_custom_send_preserves_buffered_and_streaming_calls(is_async: bool) -> None:
+    sizes: list[int | None] = []
 
     def record(response: httpx2.Response, stream: bool) -> httpx2.Response:
         if stream:
             assert not response.is_stream_consumed
-        sizes.append((response.status_code, None if stream else len(response.content)))
+            sizes.append(None)
+        else:
+            sizes.append(len(response.content))
+            assert response.elapsed.total_seconds() >= 0
         return response
 
     class SyncClient(httpx2.Client):
@@ -941,14 +945,7 @@ async def test_custom_send_leaves_buffering_to_sdk(is_async: bool) -> None:
             return record(await super().send(request, stream=stream, **kwargs), stream)
 
     payload = b'{"object":"list","data":[]}'
-    interrupted = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body"))
-    responses = iter(
-        [
-            httpx2.Response(200, stream=httpx2.ByteStream(payload)),
-            httpx2.Response(503, headers={"x-should-retry": "false"}, stream=interrupted),
-        ]
-    )
-    transport = httpx2.MockTransport(lambda _: next(responses))
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, stream=httpx2.ByteStream(payload)))
     finished: list[CallFinishedEvent] = []
     if is_async:
         client: OpenAI | AsyncOpenAI = AsyncOpenAI(
@@ -969,16 +966,33 @@ async def test_custom_send_leaves_buffering_to_sdk(is_async: bool) -> None:
         assert raw.http_response.is_closed
         assert raw.parse().data == []
         assert raw.call_summary is finished[0]
-        assert sizes == [(200, None)]
-        with pytest.raises(APIConnectionError) as caught:
-            await send(client)
+        assert sizes == [len(payload)]
+        if isinstance(client, AsyncOpenAI):
+            async with client.models.with_streaming_response.list() as streamed:
+                assert await streamed.read() == payload
+        else:
+            with client.models.with_streaming_response.list() as streamed:
+                assert streamed.read() == payload
     finally:
         await close(client)
 
-    assert sizes == [(200, None), (503, None)]
-    assert interrupted.closed and caught.value.__cause__ is interrupted.error
-    assert [event.outcome for event in finished] == ["success", "error"]
-    assert (finished[1].status_code, finished[1].attempts_sent, finished[1].stop_reason) == (503, 1, "non_retryable")
+    assert sizes == [len(payload), None]
+
+
+@pytest.mark.parametrize("decorated", [False, True])
+def test_instrumented_send_can_read_buffered_content(monkeypatch: pytest.MonkeyPatch, decorated: bool) -> None:
+    original = httpx2.Client.send
+    payload = b'{"object":"list","data":[]}'
+
+    def instrumented(client: httpx2.Client, request: httpx2.Request, **kwargs: Any) -> httpx2.Response:
+        response = original(client, request, **kwargs)
+        assert response.content == payload
+        return response
+
+    monkeypatch.setattr(httpx2.Client, "send", wraps(original)(instrumented) if decorated else instrumented)
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, stream=httpx2.ByteStream(payload)))
+    with OpenAI(api_key="synthetic-key", base_url=BASE_URL, http_client=httpx2.Client(transport=transport)) as client:
+        assert client.models.list().data == []
 
 
 @pytest.mark.parametrize("is_async", [False, True])

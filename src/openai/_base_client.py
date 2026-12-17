@@ -69,6 +69,7 @@ from ._utils import SensitiveHeadersFilter, is_dict, is_list, asyncify, is_given
 from ._compat import PYDANTIC_V1, model_copy
 from ._httpx2 import (
     status_exceptions,
+    uses_default_send,
     request_exceptions,
     timeout_exceptions,
     http_response_types,
@@ -1359,8 +1360,10 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
     ) -> httpx2.Response:
         if observation is not None:
             observation.begin_attempt()
-        response = self._client.send(request, stream=True, **kwargs)
-        if not stream:
+        send = self._client.send
+        buffer = not stream and uses_default_send(send)
+        response = send(request, stream=stream or buffer, **kwargs)
+        if buffer:
             self._read_buffered_response(request, response, observation)
         return response
 
@@ -2039,8 +2042,10 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
     ) -> httpx2.Response:
         if observation is not None:
             observation.begin_attempt()
-        response = await self._client.send(request, stream=True, **kwargs)
-        if not stream:
+        send = self._client.send
+        buffer = not stream and uses_default_send(send)
+        response = await send(request, stream=stream or buffer, **kwargs)
+        if buffer:
             await self._read_buffered_response(request, response, observation)
         return response
 

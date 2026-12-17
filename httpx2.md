@@ -153,47 +153,11 @@ If you subclass an HTTP authentication or transport interface, subclass the
 matching `httpx2` class. Third-party instrumentation, tracing middleware, and
 auth integrations must explicitly support HTTPX2.
 
-## If you override `send()`
-
-The SDK now passes `stream=True` to `send()` even for buffered calls.
-If the read fails, the SDK can still honor retry delays and `x-should-retry: false`.
-Code under `if not stream` skips these calls.
-
-1. Pass `stream` through to `super().send()`. When it's true, check only
-   the status and headers. Return the response unread.
-2. If your override raises after receiving the response, close it with
-   `response.close()` or `await response.aclose()`.
-3. For buffered calls, read `.content` after the SDK call returns.
-   Reading it earlier can raise `ResponseNotRead`. HTTPX2 sets `.elapsed`
-   when the response closes.
-
-To measure a call in seconds, including retry waits, use
-[`on_call_finished`](README.md#observing-retries) with SDK 3.69.0 or later.
-This example uses an existing `OpenAI` client.
-
-```python
-from openai import CallFinishedEvent
-
-
-def record_call(event: CallFinishedEvent) -> None:
-    print(event.outcome, event.elapsed)
-
-
-observed = client.with_options(on_call_finished=record_call)
-response = observed.models.with_raw_response.list()
-print(len(response.http_response.content))
-```
-
-With `AsyncOpenAI`, use `await observed.models.with_raw_response.list()`.
-
-If you set `stream=True` on the SDK request, `.with_raw_response`
-leaves the body unread. The callback runs when the SDK returns the stream.
-Time the read and handle read errors separately.
-
-Avoid reading the body in a client or response hook. If that read fails,
-the SDK can miss the stop header and retry. Set `max_retries=0` to disable
-SDK retries. The transport can still retry. Workload identity can refresh
-a token and resend a replayable request after a 401.
+With the standard HTTP client, the SDK checks retry headers even if a
+buffered read fails. If your `send()` override or response hook raises
+before the SDK gets the response, the SDK can't check those headers.
+Set `max_retries=0` to disable SDK retries. The transport or authentication
+flow may still resend a request.
 
 ## Raw responses, streaming, and exceptions
 
