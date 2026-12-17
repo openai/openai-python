@@ -1,45 +1,69 @@
 import asyncio
 
-import rich
-
 from openai import AsyncOpenAI
 
 
 async def main() -> None:
-    client = AsyncOpenAI()
+    client = AsyncOpenAI(max_retries=0)
     response_id = None
     last_sequence = -1
 
-    async with await client.responses.create(
-        input="solve 8x + 31 = 2",
-        model="gpt-6.2-sol",
-        background=True,
-        stream=True,
-    ) as stream:
-        async for event in stream:
-            last_sequence = event.sequence_number
-            if event.type == "response.created":
-                response_id = event.response.id
-            if event.type == "response.completed":
-                print(event.response.output_text)
-            if "output_text" in event.type:
-                rich.print(event)
-            if event.sequence_number == 10:
-                break
+    # Resume once after an early, clean EOF or the simulated interruption below.
+    for resumed in (False, True):
+        if not resumed:
+            stream = await client.responses.create(
+                input="solve 8x + 31 = 2",
+                model="gpt-6.2-sol",
+                background=True,
+                stream=True,
+            )
+        else:
+            if response_id is None:
+                raise RuntimeError("Cannot resume without a response ID.")
+            print("Resuming the background response.")
+            stream = await client.responses.retrieve(
+                response_id=response_id,
+                starting_after=last_sequence,
+                stream=True,
+            )
 
-    print("Interrupted. Continuing...")
+        async with stream as events:
+            async for event in events:
+                if event.type in ("error", "response.failed", "response.incomplete"):
+                    raise RuntimeError(f"Response ended with {event.type}.")
+                sequence = getattr(event, "sequence_number", None)
+                if type(sequence) is not int or sequence <= last_sequence:
+                    raise RuntimeError("Missing or stale event cursor.")
+                last_sequence = sequence
 
-    assert response_id is not None
-    async with await client.responses.retrieve(
-        response_id=response_id,
-        stream=True,
-        starting_after=last_sequence,
-    ) as stream:
-        async for event in stream:
-            if event.type == "response.completed":
-                print(event.response.output_text)
-            if "output_text" in event.type:
-                rich.print(event)
+                if event.type in ("response.created", "response.queued", "response.in_progress", "response.completed"):
+                    response = getattr(event, "response", None)
+                    current_id = getattr(response, "id", None)
+                    if not isinstance(current_id, str) or not current_id.strip():
+                        raise RuntimeError("Missing response ID.")
+                    if response_id is not None and response_id != current_id:
+                        raise RuntimeError("Response ID changed.")
+                    response_id = current_id
+
+                if event.type == "response.completed":
+                    result = event.response
+                    if result.status not in (None, "completed") or result.error or result.incomplete_details:
+                        raise RuntimeError("The response did not complete successfully.")
+                    answer = result.output_text if result.output else ""
+                    if not answer.strip() or any(
+                        part.type == "refusal"
+                        for item in result.output
+                        if item.type == "message"
+                        for part in item.content
+                    ):
+                        raise RuntimeError("The model refused or returned no answer.")
+                    print(answer)
+                    return
+
+                if not resumed and sequence == 10:
+                    break  # Simulate a disconnect, not a user stop.
+
+    raise RuntimeError("The resumed stream ended before response.completed.")
 
 
 if __name__ == "__main__":

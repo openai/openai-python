@@ -11,7 +11,7 @@ import httpx2
 import pytest
 
 from openai import APIError, AsyncOpenAI, AsyncStream, CallFinishedEvent
-from examples.stream_outcomes import consume
+from examples.stream_outcomes import main, consume
 
 
 @contextmanager
@@ -51,6 +51,39 @@ def server_for(
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+@pytest.mark.parametrize("kind", ["completed", "failed", "disconnect"])
+async def test_program_exit_status(
+    kind: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    events: list[dict[str, object]] = []
+    if kind != "disconnect":
+        events.append({"type": f"response.{kind}", "response": {"id": "resp_test", "status": kind, "output": []}})
+    with server_for(events) as (url, sends):
+        monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+        monkeypatch.setenv("OPENAI_BASE_URL", url)
+        monkeypatch.setenv("OPENAI_MODEL", "synthetic-model")
+        if kind == "completed":
+            await main()
+        else:
+            with pytest.raises(SystemExit) as exit_status:
+                await main()
+            assert exit_status.value.code == 1
+    assert capsys.readouterr().out.strip() == kind
+    assert sends == [1]
+
+
+async def test_completion_must_match_the_created_response() -> None:
+    events: list[dict[str, object]] = [
+        {"type": "response.created", "response": {"id": "resp_first", "output": []}},
+        {"type": "response.completed", "response": {"id": "resp_other", "output": []}},
+    ]
+    with server_for(events) as (url, sends):
+        async with AsyncOpenAI(api_key="synthetic-key", base_url=url) as client:
+            result = await consume(client, model="synthetic-model", stop=asyncio.Event())
+    assert result.kind == "failed"
+    assert sends == [1]
 
 
 @pytest.mark.parametrize(

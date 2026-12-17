@@ -3,7 +3,8 @@
 Set OPENAI_API_KEY and OPENAI_MODEL, then run python examples/stream_outcomes.py.
 Set the stop event from your application's stop button. Cancellation closes even
 an idle stream. The reader disables retries for this call. EOF alone does not
-prove completion.
+prove completion. The command exits with status 1 for any reported outcome
+except completion. Never retry a request the user stopped.
 """
 
 import os
@@ -36,12 +37,20 @@ async def consume(client: AsyncOpenAI, *, model: str, stop: asyncio.Event) -> St
         if stop.is_set():
             return StreamOutcome("user_stop")
         sdk = client.with_options(max_retries=0)
+        created_id: str | None = None
         terminal: StreamOutcome | None = None
         try:
             async with await sdk.responses.create(model=model, input="Say hello.", stream=True) as stream:
                 response = stream.response
                 async for event in stream:
-                    if event.type == "error":
+                    if event.type == "response.created":
+                        current_id = getattr(event.response, "id", None)
+                        if not isinstance(current_id, str) or not current_id.strip():
+                            return StreamOutcome("failed")
+                        if created_id is not None and current_id != created_id:
+                            return StreamOutcome("failed")
+                        created_id = current_id
+                    elif event.type == "error":
                         terminal = StreamOutcome("failed", event.code)
                     elif event.type in ("response.completed", "response.failed", "response.incomplete"):
                         final = getattr(event, "response", None)
@@ -52,6 +61,7 @@ async def consume(client: AsyncOpenAI, *, model: str, stop: asyncio.Event) -> St
                             event.type == "response.completed"
                             and isinstance(response_id, str)
                             and response_id.strip()
+                            and (created_id is None or response_id == created_id)
                             and isinstance(getattr(final, "output", None), list)
                             and final.status in (None, "completed")
                             and final.error is None
@@ -127,6 +137,8 @@ async def main() -> None:
     async with AsyncOpenAI() as client:
         result = await consume(client, model=os.environ["OPENAI_MODEL"], stop=asyncio.Event())
         print(result.kind)  # Never print the raw event, exception, or error code.
+    if result.kind != "completed":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
