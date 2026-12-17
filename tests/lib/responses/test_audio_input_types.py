@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from openai.types.beta import (
         BetaResponseInputItemParam,
         BetaResponseInputContentParam,
+        BetaResponseInputAudioURLParam,
+        BetaResponseInputAudioFileParam,
         BetaResponseMediaUserMessageParam,
         BetaResponseVideoReadCallInputParam,
     )
@@ -24,8 +26,10 @@ if TYPE_CHECKING:
         ClockToolParam,
         ResponseInputItemParam,
         ResponseInputContentParam,
+        ResponseInputAudioURLParam,
         ResponseVideoReadToolParam,
         ResponseClockCallParamParam,
+        ResponseInputAudioFileParam,
         ResponseMediaUserMessageParam,
         ResponseVideoReadCallInputParam,
         ResponseClockCallOutputParamParam,
@@ -164,6 +168,89 @@ if TYPE_CHECKING:
                     "content": [
                         {"type": "input_audio", "file_id": "file-test", "audio_url": "data:audio/wav;base64,AQID"}
                     ],
+                }
+            ],  # ty: ignore[invalid-argument-type]
+        )
+
+    def check_tool_audio(
+        client: OpenAI,
+        file: ResponseInputAudioFileParam,
+        url: ResponseInputAudioURLParam,
+        beta_file: BetaResponseInputAudioFileParam,
+        beta_url: BetaResponseInputAudioURLParam,
+    ) -> None:
+        client.responses.input_tokens.count(
+            input=[
+                {"type": "function_call_output", "call_id": "call_1", "output": [url]},
+                {
+                    "type": "custom_tool_call_output",
+                    "call_id": "call_2",
+                    "output": [file, {"type": "input_image", "file_id": "file-image"}],
+                },
+            ],
+        )
+        client.beta.responses.input_tokens.count(
+            input=[
+                {"type": "function_call_output", "call_id": "call_1", "output": [beta_url]},
+                {
+                    "type": "custom_tool_call_output",
+                    "call_id": "call_2",
+                    "output": [beta_file, {"type": "input_image", "file_id": "file-image"}],
+                },
+            ],
+        )
+        client.responses.create(
+            model="test-model",
+            input=[
+                {"type": "function_call_output", "call_id": "call_1", "output": [file, url]},
+                {
+                    "type": "custom_tool_call_output",
+                    "call_id": "call_2",
+                    "status": None,
+                    "output": [
+                        file,
+                        {"type": "input_image", "file_id": "file-image"},
+                        {"type": "input_text", "text": "label", "prompt_cache_breakpoint": None},
+                        url,
+                    ],
+                },
+            ],
+        )
+        client.beta.responses.create(
+            model="test-model",
+            input=[
+                {"type": "function_call_output", "call_id": "call_1", "output": [beta_file, beta_url]},
+                {
+                    "type": "custom_tool_call_output",
+                    "call_id": "call_2",
+                    "status": None,
+                    "output": [beta_file, {"type": "input_image", "file_id": "file-image"}, beta_url],
+                },
+            ],
+        )
+        client.responses.create(
+            model="test-model",
+            input=[{"type": "function_call_output", "call_id": "call", "output": [{"type": "input_audio"}]}],  # ty: ignore[invalid-argument-type]
+        )
+        client.beta.responses.create(
+            model="test-model",
+            input=[
+                {
+                    "type": "custom_tool_call_output",
+                    "call_id": "call",
+                    "output": [
+                        {"type": "input_audio", "file_id": "file-test", "audio_url": "data:audio/wav;base64,AQID"}
+                    ],
+                }
+            ],  # ty: ignore[invalid-argument-type]
+        )
+        client.responses.create(
+            model="test-model",
+            input=[
+                {
+                    "type": "custom_tool_call_output",
+                    "call_id": "call",
+                    "output": [{"type": "input_audio", "file_id": "file-test", "format": {"type": "audio/pcm"}}],
                 }
             ],  # ty: ignore[invalid-argument-type]
         )

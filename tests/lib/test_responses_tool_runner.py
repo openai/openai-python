@@ -32,6 +32,7 @@ from openai.lib.tool_diagnostics import ToolDiagnostic
 from openai.lib.responses_tool_runner import (
     ContextBudget,
     EarlyExecution,
+    FunctionResult,
     ToolRunnerError,
     AsyncContextBudget,
     RegisteredFunction,
@@ -2177,6 +2178,7 @@ async def iteration(
     stream: bool = False,
     eager: bool = False,
     override: bool = True,
+    result: FunctionResult | None = None,
     cancelled: Callable[[], bool] | None = None,
     save: Callable[[ResponsesToolCheckpoint], None] | None = None,
     early_execution: EarlyExecution | None = None,
@@ -2202,9 +2204,9 @@ async def iteration(
             )
         return httpx2.Response(200, json=data)
 
-    def record(args: dict[str, object]) -> str:
+    def record(args: dict[str, object]) -> FunctionResult:
         effects.append(str(args["text"]))
-        return str(args["text"])
+        return result if result is not None else str(args["text"])
 
     if lane == "sync":
         registration = RegisteredFunction(
@@ -2245,7 +2247,7 @@ async def iteration(
         async def policy(_ctx: BrowserConfirmContext, _url: str) -> bool:
             return True
 
-        async def execute(args: dict[str, object]) -> str:
+        async def execute(args: dict[str, object]) -> FunctionResult:
             return record(args)
 
         registration_async = AsyncRegisteredFunction(
@@ -6490,3 +6492,63 @@ async def test_ledger_rejects_non_json_function_constants(lane: str, mode: str, 
     assert requests == []
     assert len(records) == previous_writes
     assert effects == ([] if mode == "input" else ["first"])
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("replace", [False, True])
+async def test_tool_audio_keeps_order_and_metadata(lane: str, stream: bool, replace: bool) -> None:
+    parts: FunctionResult = [
+        {"type": "input_text", "text": "before"},
+        {"type": "input_audio", "file_id": "file-sound", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "30m"}},
+        {
+            "type": "input_audio",
+            "audio_url": "data:audio/pcm;base64," + "AAAA" * 200,
+            "format": {"type": "audio/pcm", "sample_rate": 24000},
+        },
+        {"type": "input_text", "text": "after"},
+    ]
+    expected = deepcopy(parts)
+    first = resp([fn("record", "one", text="play")], "r")
+    async with iteration(lane, first, stream=stream, result=parts) as rig:
+        turns, _, _, effects, requests, _ = rig
+        turn = await next_turn(turns)
+        if replace:
+            turn.supply_outputs([supplied("one", parts)])
+            parts.clear()
+        final = await next_turn(turns)
+        assert final.final
+        assert effects == ([] if replace else ["play"])
+        assert supplied("one", expected) in requests[1]["input"]
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        {},
+        {"file_id": " "},
+        {"file_id": "file-sensitive", "audio_url": "data:audio/wav;base64,AQID"},
+        {"audio_url": "https://example.org/sensitive"},
+        {"audio_url": "data:audio/wav;base64,!"},
+        {"audio_url": "data:audio/pcm;base64,AAA="},
+        {"file_id": "file-sensitive", "format": {"type": "audio/pcm", "sample_rate": True}},
+        {"file_id": "file-sensitive", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "5s"}},
+        {"file_id": "file-sensitive", "extra": True},
+    ],
+)
+async def test_tool_audio_rejects_invalid_replacement_before_effects(lane: str, source: dict[str, object]) -> None:
+    first = resp([fn("record", "one", text="never")], "r")
+    async with iteration(lane, first) as rig:
+        turns, _, _, effects, requests, _ = rig
+        turn = await next_turn(turns)
+        turn.supply_outputs([supplied("one", "keep")])
+        with pytest.raises(ValueError) as exc:
+            turn.supply_outputs(
+                [supplied("one", [{"type": "input_text", "text": "before"}, {"type": "input_audio", **source}])]
+            )
+        assert "sensitive" not in str(exc.value) and "base64" not in str(exc.value)
+        assert len(requests) == 1
+        assert (await next_turn(turns)).final
+        assert supplied("one", "keep") in requests[1]["input"]
+        assert effects == []

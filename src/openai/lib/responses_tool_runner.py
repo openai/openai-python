@@ -771,6 +771,48 @@ def _same_message_fields(original: object, parsed: object) -> bool:
     return original == parsed
 
 
+def _valid_audio_source(part: dict[str, object]) -> bool:
+    if ("file_id" in part) == ("audio_url" in part):
+        return False
+    source = part.get("file_id", part.get("audio_url"))
+    if type(source) is not str:
+        return False
+    mime = None
+    pcm_bytes = None
+    if "audio_url" in part:
+        if len(source) > _MAX_AUDIO_URL_LENGTH:
+            return False
+        header = re.match(r"data:(audio/[a-z0-9-]+);base64,", source)
+        if not header or (len(source) - header.end()) % 4 or not _AUDIO_BASE64.fullmatch(source, header.end()):
+            return False
+        mime = _AUDIO_MIME_ALIASES.get(header[1], header[1])
+        if mime == "audio/pcm":
+            # Count bytes without decoding or copying a potentially large recording.
+            padding = 2 if source.endswith("==") else 1 if source.endswith("=") else 0
+            pcm_bytes = (len(source) - header.end()) // 4 * 3 - padding
+    elif not source.strip():
+        return False
+    if "format" not in part:
+        return mime is None or mime in _AUDIO_CONTAINERS
+    if type(part["format"]) is not dict:
+        return False
+    audio_format = cast(dict[str, object], part["format"])
+    if mime is not None and audio_format.get("type") != mime:
+        return False
+    if audio_format.get("type") == "audio/pcm":
+        if audio_format.keys() != {"type", "sample_rate"}:
+            return False
+        rate = audio_format.get("sample_rate")
+        if type(rate) is not int or not 8000 <= rate <= 48000:
+            return False
+        if pcm_bytes is None:  # Only the server can inspect a file_id.
+            return True
+        # Mono PCM16 uses two bytes per sample. Clips must span 12.5 ms to 20 minutes.
+        samples, remainder = divmod(pcm_bytes, 2)
+        return remainder == 0 and rate * 0.0125 <= samples <= rate * 1200
+    return audio_format.keys() == {"type"} and audio_format.get("type") in _AUDIO_CONTAINERS
+
+
 def _valid_native_input_part_history(part: dict[str, object], *, role: str) -> bool:
     kind = part.get("type")
     # User messages accept request content, whose nullable fields differ from shared history.
@@ -783,45 +825,7 @@ def _valid_native_input_part_history(part: dict[str, object], *, role: str) -> b
         if cache.get("mode") != "explicit" or ("ttl" in cache and cache["ttl"] not in ("30m", "12h")):
             return False
     if kind == "input_audio":
-        if not user or ("file_id" in part) == ("audio_url" in part):
-            return False
-        source = part.get("file_id", part.get("audio_url"))
-        if type(source) is not str:
-            return False
-        mime = None
-        pcm_bytes = None
-        if "audio_url" in part:
-            if len(source) > _MAX_AUDIO_URL_LENGTH:
-                return False
-            header = re.match(r"data:(audio/[a-z0-9-]+);base64,", source)
-            if not header or (len(source) - header.end()) % 4 or not _AUDIO_BASE64.fullmatch(source, header.end()):
-                return False
-            mime = _AUDIO_MIME_ALIASES.get(header[1], header[1])
-            if mime == "audio/pcm":
-                # Count bytes without decoding or copying a potentially large recording.
-                padding = 2 if source.endswith("==") else 1 if source.endswith("=") else 0
-                pcm_bytes = (len(source) - header.end()) // 4 * 3 - padding
-        elif not source.strip():
-            return False
-        if "format" not in part:
-            return mime is None or mime in _AUDIO_CONTAINERS
-        if type(part["format"]) is not dict:
-            return False
-        audio_format = cast(dict[str, object], part["format"])
-        if mime is not None and audio_format.get("type") != mime:
-            return False
-        if audio_format.get("type") == "audio/pcm":
-            if audio_format.keys() != {"type", "sample_rate"}:
-                return False
-            rate = audio_format.get("sample_rate")
-            if type(rate) is not int or not 8000 <= rate <= 48000:
-                return False
-            if pcm_bytes is None:  # Only the server can inspect a file_id.
-                return True
-            # Mono PCM16 uses two bytes per sample. Clips must span 12.5 ms to 20 minutes.
-            samples, remainder = divmod(pcm_bytes, 2)
-            return remainder == 0 and rate * 0.0125 <= samples <= rate * 1200
-        return audio_format.keys() == {"type"} and audio_format.get("type") in _AUDIO_CONTAINERS
+        return user and _valid_audio_source(part)
     if kind == "input_text":
         return type(part.get("text")) is str
     if kind == "input_image":
@@ -871,13 +875,14 @@ def _has_observation(history: ResponseInputParam) -> bool:
             return True
         if type(content) is not list:
             continue
-        # User audio can supply a new observation. Function results still accept
-        # only text, images and files. The full history is checked before saving.
+        # Only user messages count as new observations, even when tools return audio.
         if any(
             type(part) is dict and cast(dict[str, object], part).get("type") == "input_audio"
             for part in cast(list[object], content)
-        ) and _valid_input_message_history(item):
-            return True
+        ):
+            if _valid_input_message_history(item):
+                return True
+            continue
         try:
             blocks = _supplied_result(cast(list[object], content))
         except ValueError:
@@ -1075,6 +1080,38 @@ def _valid_function_metadata(item: dict[str, object], *, output: bool = False) -
     )
 
 
+def _supplied_audio(block: dict[str, object]) -> dict[str, object]:
+    # Check the input before snapshotting it. Do not retain caller-owned nested
+    # objects in the runner's ledger or expose the waveform in validation errors.
+    if block.keys() - {"type", "file_id", "audio_url", "format", "prompt_cache_breakpoint"}:
+        raise ValueError("Supplied audio has unknown fields.")
+    output = block.copy()
+    if "format" in block:
+        fmt = block["format"]
+        if type(fmt) is not dict:
+            raise ValueError("Supplied audio format is invalid.")
+        fields = cast(dict[str, object], fmt)
+        if any(type(k) is not str for k in fields) or type(fields.get("type")) is not str:
+            raise ValueError("Supplied audio format is invalid.")
+        output["format"] = fields.copy()
+    if not _valid_audio_source(output):
+        raise ValueError("Supplied audio requires exactly one valid source with a compatible format.")
+    cache = block.get("prompt_cache_breakpoint")
+    if cache is not None:
+        if type(cache) is not dict:
+            raise ValueError("Supplied audio breakpoint is invalid.")
+        entries = cast(dict[str, object], cache)
+        if (
+            any(type(k) is not str or type(v) is not str for k, v in entries.items())
+            or entries.keys() - {"mode", "ttl"}
+            or entries.get("mode") != "explicit"
+            or ("ttl" in entries and entries["ttl"] not in ("30m", "12h"))
+        ):
+            raise ValueError("Supplied audio breakpoint is invalid.")
+        output["prompt_cache_breakpoint"] = entries.copy()
+    return output
+
+
 def _supplied_result(value: object) -> FunctionResult:
     if type(value) is str:
         return value
@@ -1088,8 +1125,11 @@ def _supplied_result(value: object) -> FunctionResult:
         if any(type(key) is not str for key in block):
             raise ValueError("Supplied input block keys must be strings.")
         kind = block.get("type")
-        if type(kind) is not str or kind not in ("input_text", "input_image", "input_file"):
+        if type(kind) is not str or kind not in ("input_text", "input_image", "input_file", "input_audio"):
             raise ValueError("Supplied input block type is invalid.")
+        if kind == "input_audio":
+            result.append(_supplied_audio(block))
+            continue
         allowed = {"type", "prompt_cache_breakpoint"}
         if kind == "input_text":
             allowed.add("text")

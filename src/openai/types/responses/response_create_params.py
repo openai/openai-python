@@ -101,10 +101,10 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     input: Union[str, ResponseInputParam]
     """Text, image, file, audio, or video inputs used to generate a response.
 
-    Audio parts are accepted only in a user message's content array. For each
-    `input_audio` part, supply exactly one of `audio_url` (a base64 data URL) or
-    `file_id` (an uploaded audio file). Remote audio URLs are not supported. For
-    video, set the same `execution` on `video_read` and each new
+    You can include audio in user messages and in function and custom tool outputs.
+    For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+    URL) or `file_id` (an uploaded audio file). Remote audio URLs are not supported.
+    For video, set the same `execution` on `video_read` and each new
     `input_video_reference`. Use `file_id` for server execution or `video_id` for
     client execution.
     """

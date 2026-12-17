@@ -13,7 +13,12 @@ __all__ = ["ItemCreateParams"]
 
 class ItemCreateParams(TypedDict, total=False):
     items: Required[Iterable[ConversationInputItemParam]]
-    """The items to add to the conversation. You may add up to 20 items at a time."""
+    """The items to add to the conversation.
+
+    You may add up to 20 items at a time. Function and custom tool outputs cannot
+    include audio here. To save a tool result with audio, pass the conversation ID
+    to `POST /v1/responses`.
+    """
 
     include: List[ResponseIncludable]
     """Additional fields to include in the response.
