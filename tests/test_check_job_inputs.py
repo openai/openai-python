@@ -79,6 +79,37 @@ class InputChecksTests(unittest.TestCase):
         self.assertIn("remove every message.output_text.logprobs entry", result[1]["allowed"][0])
         self.assertNotIn("secret", json.dumps(result))
 
+    def test_image_data_url_requires_one_subtype_token(self):
+        for subtype in ("png/extra", "png?query", "png#fragment", "png@host"):
+            warnings = checks.check_image_url(f"data:image/{subtype};base64,YQ==")
+            self.assertEqual([w["code"] for w in warnings], ["image_url_syntax"])
+        self.assertEqual(checks.check_image_url("data:image/x-example+png;base64,YQ=="), [])
+
+    def test_image_url_hosts_and_prefixes(self):
+        for value in (
+            "https://1.2.3.4.5/image.png",
+            "https://0x100000000/image.png",
+            "https://example.09/image.png",
+            "https://example%EF%BC%8F.test/image.png",
+            "https://%C2%AD/image.png",
+            "https://%EF%BF%BD/image.png",
+            "https://\ue000.test/image.png",
+            "https://a.\u0301test/image.png",
+            "https://a\u200cb.test/image.png",
+            "https://a\u200db.test/image.png",
+            "data:\u0130mage/png;base64,YQ==",
+            "http\u017f://example.test/image.png",
+        ):
+            self.assertEqual([w["code"] for w in checks.check_image_url(value)], ["image_url_syntax"])
+        for value in (
+            "http://127.1/image.png",
+            "http://0x/image.png",
+            "https://e\u0301.test/image.png",
+            "https://क्\ufe0f\u200dष.test/image.png",
+            "https://ب\u200cت.test/image.png",
+        ):
+            self.assertEqual(checks.check_image_url(value), [])
+
     def test_image_check_releases_full_url(self):
         class ImageURL(str):
             pass
@@ -161,7 +192,8 @@ class InputChecksTests(unittest.TestCase):
         for value in [None, [], "synthetic", 12]:
             self.assertEqual(checks.check_settings("gpt-5.4", value)[0]["code"], "invalid_settings_shape")
             self.assertEqual(checks.check_settings(value, {})[0]["code"], "unknown_model_settings")
-            self.assertEqual(checks.lint_schema(value)[0]["code"], "schema_object")
+            warning = checks.lint_schema(value)[0]
+            self.assertEqual((warning["code"], warning["path"]), ("schema_object", "/schema"))
         settings = {
             "reasoning": {"effort": "high"},
             "temperature": None,
@@ -194,6 +226,10 @@ class InputChecksTests(unittest.TestCase):
         self.assertEqual(checks.check_settings(model, {"messages": [], "logprobs": False}), [])
         self.assertEqual(checks.check_settings(model, {"messages": [], "top_p": 1}), [])
         self.assertEqual(checks.check_settings(model, {"messages": []}), [])
+
+    def test_root_composition_warning_order(self):
+        warnings = checks.lint_schema({"allOf": [], "anyOf": []})
+        self.assertEqual([w["code"] for w in warnings], ["schema_all_of", "schema_root_type", "schema_root_union"])
 
     def test_missing_definition_requires_a_complete_scan(self):
         definitions = {str(i): {"type": "string"} for i in range(998)}
