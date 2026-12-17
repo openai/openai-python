@@ -266,6 +266,102 @@ Realtime speech requires a WebSocket workflow, not a model substitution at the
 Speech endpoint. `picture.py` now saves image bytes rather than expecting a
 DALL-E URL. Azure and Bedrock deployment IDs remain provider-specific.
 
+## Queue Flex requests offline
+
+Run `python flex_queue.py` from `examples/`. The [queue](flex_queue.py)
+runs job 1 while job 0 waits for capacity. It prints results in input order.
+
+```text
+job=0 state=completed attempts=2
+job=1 state=completed attempts=1
+```
+
+This example and the background example use a mock server. They need no
+credentials or network access. Both set `max_retries=0`.
+
+Pass `run_flex` one `AsyncOpenAI` client, one Flex model, and nonempty text
+inputs you can safely resend. Use a separate queue for each billing profile.
+The queue stays on Flex and retries only known capacity errors. It honors
+server delays and adds jitter. Each job gets three attempts by default.
+The queue has 60 seconds in total.
+
+To keep results after cancellation, pass a fresh empty list as `progress`.
+Save it before exiting. The queue runs in memory.
+
+| State | What to do |
+| --- | --- |
+| `paused` | Fix billing before resubmitting. |
+| `deferred` | Reschedule if needed. |
+| `failed` | Inspect the error or incomplete reply. |
+| `unknown` | Check whether the request succeeded before retrying, even after cancellation. |
+
+## Move deferrable work to discounted background Responses
+
+From `examples/`, run either command to simulate a restart offline.
+
+```sh
+python background_discounted.py --window 2h
+python background_discounted.py --window 8h
+```
+
+Each run prints `queued: pending`, `in_progress: pending`, then
+`completed: terminal success`.
+
+### Choose a window
+
+The [background guide](https://developers.openai.com/api/docs/guides/background#use-discounted-completion-windows)
+lists discounts of 30% for `2h` and 40% for `8h` on Standard model token
+rates. The window starts when the API accepts the job. Jobs can take longer.
+
+Check three things before passing `consent=True` to [`submit`](background_discounted.py).
+
+1. Move Chat Completions requests to Responses. Check that your project
+   and model support the window.
+2. Get approval for the tier, price, and window. Discounted Standard can
+   cost more than Flex.
+3. Check capacity and retention. Input tokens count against the shared Batch
+   and Background limit at submission. The service stores response data
+   temporarily even with `store=False`.
+
+`submit` sets `service_tier="default"` (Standard), `background=True`,
+`stream=False`, and `background_options={"completion_window": window}`.
+It never switches models, tiers, or windows on error.
+
+### Recover a background job
+
+Use one private checkpoint file per job and one worker per file. `submit` creates
+the file before sending, then saves the response ID and status. If the ID
+is missing, verify the original outcome. Don't delete the file to retry.
+
+Call `await resume(client, checkpoint)` to check the saved ID once.
+
+- For `queued` or `in_progress`, check again later.
+- Only `completed` without errors or incomplete details means success.
+- For `failed`, `incomplete`, or `cancelled`, stop and inspect the details privately.
+- For `unknown`, check the original response. If the ID or a final status
+  changes, `resume` raises `ValueError` and keeps the original checkpoint.
+
+Stopping the worker leaves the job running. To cancel it, call
+`await resume(client, checkpoint, cancel=True)`. Check the saved ID again
+if the outcome is unclear.
+
+Local checkpoints can't prevent server duplicates. In production, use a
+transactional job store.
+
+## Check callbacks after an SDK upgrade
+
+Both examples use private SDK hooks. A deadline or cancellation can interrupt
+`on_call_finished`. The callback can report success even if a checkpoint
+write fails. Check the file before resuming.
+
+After an upgrade, run both tests from the checkout root in the
+[development environment](../CONTRIBUTING.md#with-uv).
+
+```sh
+python -m pytest tests/test_flex_queue.py
+python -m pytest tests/test_background_discounted.py
+```
+
 ## Tests
 
 Run the offline checks from `examples/` with SDK 3.69.0 or later.
