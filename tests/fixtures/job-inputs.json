@@ -2316,6 +2316,11 @@
       },
       "codes": ["schema_missing_type"],
       "paths": ["/schema/properties/@0/anyOf/1/items/type"]
+    },
+    {
+      "value": null,
+      "codes": ["schema_object"],
+      "paths": ["/schema"]
     }
   ],
   "content": [
@@ -2463,6 +2468,28 @@
         ["omit image_url and use a valid file_id", "omit file_id and supply a valid image_url"],
         ["omit image_url and use a valid file_id", "omit file_id and supply a valid image_url"]
       ]
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "image_url": "data:image/png/path;base64,YQ=="
+        },
+        {
+          "type": "input_image",
+          "image_url": "data:image/png;base64,YQ=="
+        },
+        {
+          "type": "input_image",
+          "image_url": "https://192%EF%B8%8F.0.2.1/a"
+        },
+        {
+          "type": "input_image",
+          "image_url": "https://%EF%B8%8F/a"
+        }
+      ],
+      "codes": ["image_url_syntax", "image_url_syntax"],
+      "paths": ["/content/0/image_url", "/content/3/image_url"]
     }
   ],
   "sampling": [
