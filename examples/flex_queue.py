@@ -59,6 +59,9 @@ def delay(error: APIStatusError, attempt: int) -> float:
                 seconds = max(0, (retry_at - datetime.now(timezone.utc)).total_seconds())
             except (ValueError, TypeError, OverflowError):
                 continue
+        if seconds == math.inf and all(char in "0123456789.+-eE" for char in value.strip(" \t")):
+            # Numeric overflow exceeds any finite budget. Ignore invalid hints such as literal infinity.
+            return math.inf
         if math.isfinite(seconds) and seconds >= 0:
             return seconds + random.uniform(0, 0.05)
     ceiling = min(8, 0.5 * 2 ** min(attempt - 1, 4))

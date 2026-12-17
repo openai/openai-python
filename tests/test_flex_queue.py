@@ -74,13 +74,28 @@ async def test_ready_work_and_delayed_retry(queue: Any) -> None:
 
 
 @pytest.mark.asyncio
-async def test_attempt_and_time_budget(queue: Any) -> None:
+async def test_attempt_budget(queue: Any) -> None:
     run, records = queue
     [result] = await run({"a": [error(503, "server_is_overloaded", **{"retry-after-ms": "0"})]}, max_attempts=2)
     assert (result.state, result.attempts, len(records)) == ("deferred", 2, 2)
-    results = await run({"a": [error(**{"retry-after": "900"})], "b": [success()]}, budget_seconds=1)
-    assert [r.state for r in results] == ["deferred", "completed"]
-    assert len(records) == 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "denial",
+    [
+        error(**{"retry-after": "900"}),
+        error(**{"retry-after": "9" * 400}),
+        error(503, "server_is_overloaded", **{"retry-after-ms": "1e999", "retry-after": "0"}),
+    ],
+)
+async def test_delay_beyond_budget_defers_only_the_rejected_job(queue: Any, denial: httpx2.Response) -> None:
+    run, records = queue
+    waiting, ready = await run({"a": [denial, success()], "b": [success()]}, budget_seconds=1)
+    assert (waiting.state, waiting.attempts, ready.state) == ("deferred", 1, "completed")
+    assert isinstance(waiting.error, APIStatusError)
+    assert waiting.error.status_code == denial.status_code
+    assert [record["input"] for record in records] == ["a", "b"]
 
 
 @pytest.mark.asyncio
@@ -388,6 +403,9 @@ def test_delay_headers_and_jitter(monkeypatch: pytest.MonkeyPatch) -> None:
         ({"retry-after-ms": "100"}, 0.15),
         ({"retry-after": "2"}, 2.05),
         ({"retry-after": "nan"}, 0.5),
+        ({"retry-after": " +Infinity "}, 0.5),
+        ({"retry-after-ms": "inf", "retry-after": "2"}, 2.05),
+        ({"retry-after-ms": "-1", "retry-after": "1e9_99"}, 0.5),
         ({"retry-after": "-1"}, 0.5),
     ]:
         response = error(**headers)
