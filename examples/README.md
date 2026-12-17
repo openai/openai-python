@@ -225,6 +225,18 @@ If you see `unverified_effort` at `/reasoning_effort`, the example can't confirm
 that the model accepts `max` in Chat Completions. It still suggests `max` for
 the same model in Responses. Change the effort only if it suits your job.
 
+For Chat Completions, include `tools` or the legacy `functions` field in the
+settings you check. If you omit `reasoning_effort`, include `messages`.
+
+The checker inspects lists and tuples. It leaves iterators untouched.
+If you see `unverified_tools`, convert the field's value to a list once.
+Use the same list in `check_settings` and in the request.
+
+When a function tool requires `reasoning_effort="none"`, the example suggests
+only `none`. If the model doesn't support `none`, it flags `/tools` or
+`/functions` and leaves `allowed` empty. To use reasoning with function tools,
+[use the Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses#additional-differences).
+
 To check your own inputs, copy the script and [job_input_rules.json](job_input_rules.json)
 into the same folder as your code. Import the functions you need from `check_job_inputs`.
 

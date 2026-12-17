@@ -9,6 +9,7 @@ from typing import Any, TypeGuard
 from pathlib import Path
 from unicodedata import category, combining, normalize
 from urllib.parse import SplitResult, unquote, urlsplit
+from collections.abc import Iterable
 
 CHAT_CREATE = "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create"
 RESPONSES_CREATE = "https://developers.openai.com/api/reference/resources/responses/methods/create"
@@ -136,6 +137,25 @@ def _check_chat_logprobs(
     return []
 
 
+def _function_tool_paths(settings: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Find the first declared function and the first collection we can't safely inspect."""
+    confirmed = unchecked = None
+    for field in ("functions", "tools"):
+        items = settings.get(field)
+        # Only inspect plain lists and tuples. Other iterables may be single-use.
+        if type(items) in (list, tuple):
+            if not items or confirmed:
+                continue
+            if field == "functions" or any(
+                isinstance(tool, dict) and isinstance(tool.get("type"), str) and tool["type"] == "function"
+                for tool in items
+            ):
+                confirmed = "/" + field
+        elif isinstance(items, Iterable) and not isinstance(items, (str, bytes, dict)):
+            unchecked = unchecked or "/" + field
+    return confirmed, unchecked
+
+
 def check_settings(model: object, settings: object) -> list[dict[str, Any]]:
     rule = METADATA["settings"].get(model) if isinstance(model, str) else None
     chat_effort = settings.get("reasoning_effort") if isinstance(settings, dict) else None
@@ -166,16 +186,29 @@ def check_settings(model: object, settings: object) -> list[dict[str, Any]]:
     if effort is None:
         effort = rule.get("default_effort")
     unverified = rule.get("unverified_chat_efforts", []) if chat else []
+    tool_path = unchecked_path = None
+    if chat and rule.get("chat_function_tools_require_none"):
+        tool_path, unchecked_path = _function_tool_paths(settings)
     allowed = [value for value in rule["efforts"] if value not in unverified]
-    if effort is not None and effort not in rule["efforts"]:
-        return [diagnostic("unsupported_effort", path, allowed, rule["source"])]
+    if tool_path or unchecked_path:
+        allowed = ["none"] if "none" in allowed else []
+    unsupported = effort is not None and effort not in rule["efforts"]
+    result = []
+    if unsupported or (tool_path and allowed and effort != "none"):
+        result.append(diagnostic("unsupported_effort", path, allowed, rule["source"]))
+    elif chat_effort in unverified:
+        result.append(diagnostic("unverified_effort", path, allowed, rule["source"]))
+    if tool_path and not allowed:
+        result.append(diagnostic("unsupported_parameter", tool_path, [], rule["source"]))
+    if unchecked_path:
+        advice = "convert to a list once and use the same list for check_settings and the request"
+        result.append(diagnostic("unverified_tools", unchecked_path, [advice], CHAT_CREATE))
+    if unsupported:
+        return result
     reasoning_enabled = effort is not None and effort != "none"
     restricted = rule.get("none_only", []) if reasoning_enabled else []
     source = CHAT_CREATE if chat else RESPONSES_CREATE
     correction = "reasoning_effort=none" if chat else "reasoning.effort=none"
-    result = []
-    if chat_effort in unverified:
-        result.append(diagnostic("unverified_effort", path, allowed, rule["source"]))
     for field, maximum in (("temperature", 2), ("top_p", 1)):
         value = settings.get(field)
         if value is None:

@@ -227,6 +227,63 @@ class InputChecksTests(unittest.TestCase):
         self.assertEqual(checks.check_settings(model, {"messages": [], "top_p": 1}), [])
         self.assertEqual(checks.check_settings(model, {"messages": []}), [])
 
+    def test_non_string_tool_type(self):
+        class NumericType(int):
+            def __eq__(self, other: object) -> bool:
+                raise AssertionError("Tool type compared to a non-string")
+
+        model = next(
+            name for name, rule in checks.METADATA["settings"].items() if rule.get("chat_function_tools_require_none")
+        )
+        settings = {"tools": [{"type": NumericType(1)}], "reasoning_effort": "medium"}
+        self.assertEqual(checks.check_settings(model, settings), [])
+
+    def test_chat_tool_iterators(self):
+        function = {"name": "example"}
+        tool = {"type": "function", "function": function}
+        for model, rule in checks.METADATA["settings"].items():
+            if not rule.get("chat_function_tools_require_none"):
+                continue
+            allowed = ["none"] if "none" in rule["efforts"] else []
+            for field, declaration in (("tools", tool), ("functions", function)):
+                with self.subTest(model=model, field=field):
+                    items = iter([declaration])
+                    settings = {"messages": [{"role": "user", "content": "Hello"}], field: items}
+                    warnings = checks.check_settings(model, {**settings, "reasoning_effort": "medium"})
+                    self.assertEqual([(w["code"], w["path"]) for w in warnings], [("unverified_tools", "/" + field)])
+                    self.assertIn("same list", warnings[0]["allowed"][0])
+
+                    warnings = checks.check_settings(model, {**settings, "reasoning_effort": "typo"})
+                    self.assertEqual([w["code"] for w in warnings], ["unsupported_effort", "unverified_tools"])
+                    self.assertEqual(warnings[0]["allowed"], allowed)
+                    self.assertEqual(list(items), [declaration])
+
+    def test_unchecked_tools_preserve_other_diagnostics(self):
+        model = next(
+            name
+            for name, rule in checks.METADATA["settings"].items()
+            if rule.get("chat_function_tools_require_none") and "none" not in rule["efforts"]
+        )
+        function = {"name": "example"}
+        tool = {"type": "function", "function": function}
+        tools = iter([tool])
+        functions = iter([function])
+        messages = [{"role": "user", "content": "Hello"}]
+        settings = {"messages": messages, "reasoning_effort": None, "tools": tools, "functions": functions}
+        warnings = checks.check_settings(model, settings)
+        self.assertEqual([w["code"] for w in warnings], ["unverified_tools", "omit_null_field"])
+        for field, declarations in (("tools", [tool]), ("functions", (function,))):
+            warnings = checks.check_settings(model, {**settings, field: declarations})
+            self.assertEqual((warnings[0]["code"], warnings[0]["path"]), ("unsupported_parameter", "/" + field))
+            self.assertEqual([w["code"] for w in warnings[1:]], ["unverified_tools", "omit_null_field"])
+        self.assertEqual(list(tools), [tool])
+        self.assertEqual(list(functions), [function])
+
+        response_tool = {"type": "function", "name": "example"}
+        items = iter([response_tool])
+        self.assertEqual(checks.check_settings(model, {"input": "Hello", "tools": items}), [])
+        self.assertEqual(list(items), [response_tool])
+
     def test_root_composition_warning_order(self):
         warnings = checks.lint_schema({"allOf": [], "anyOf": []})
         self.assertEqual([w["code"] for w in warnings], ["schema_all_of", "schema_root_type", "schema_root_union"])
