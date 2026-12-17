@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Union
 from typing_extensions import TypeAlias
 
+from .response_tool_audio_param import ResponseToolAudioParam
 from .response_input_file_content_param import ResponseInputFileContentParam
 from .response_input_text_content_param import ResponseInputTextContentParam
 from .response_input_image_content_param import ResponseInputImageContentParam
@@ -12,5 +13,5 @@ from .response_input_image_content_param import ResponseInputImageContentParam
 __all__ = ["ResponseFunctionCallOutputItemParam"]
 
 ResponseFunctionCallOutputItemParam: TypeAlias = Union[
-    ResponseInputTextContentParam, ResponseInputImageContentParam, ResponseInputFileContentParam
+    ResponseInputTextContentParam, ResponseInputImageContentParam, ResponseInputFileContentParam, ResponseToolAudioParam
 ]

@@ -176,6 +176,7 @@ from openai.types.responses import (
     ResponseTextConfig,
     ResponseTextDeltaEvent,
     ResponseTextDoneEvent,
+    ResponseToolAudio,
     ResponseToolSearchCall,
     ResponseToolSearchOutputItem,
     ResponseToolSearchOutputItemParam,

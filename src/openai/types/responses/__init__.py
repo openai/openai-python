@@ -60,6 +60,7 @@ from .response_includable import ResponseIncludable as ResponseIncludable
 from .response_input_file import ResponseInputFile as ResponseInputFile
 from .response_input_item import ResponseInputItem as ResponseInputItem
 from .response_input_text import ResponseInputText as ResponseInputText
+from .response_tool_audio import ResponseToolAudio as ResponseToolAudio
 from .tool_choice_allowed import ToolChoiceAllowed as ToolChoiceAllowed
 from .tool_choice_options import ToolChoiceOptions as ToolChoiceOptions
 from .computer_action_list import ComputerActionList as ComputerActionList
@@ -128,6 +129,7 @@ from .response_input_item_param import ResponseInputItemParam as ResponseInputIt
 from .response_input_text_param import ResponseInputTextParam as ResponseInputTextParam
 from .response_steer_error_code import ResponseSteerErrorCode as ResponseSteerErrorCode
 from .response_text_delta_event import ResponseTextDeltaEvent as ResponseTextDeltaEvent
+from .response_tool_audio_param import ResponseToolAudioParam as ResponseToolAudioParam
 from .response_tool_search_call import ResponseToolSearchCall as ResponseToolSearchCall
 from .tool_choice_allowed_param import ToolChoiceAllowedParam as ToolChoiceAllowedParam
 from .computer_action_list_param import ComputerActionListParam as ComputerActionListParam

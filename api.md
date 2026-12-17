@@ -1118,6 +1118,7 @@ from openai.types.beta import (
     BetaResponseTextConfig,
     BetaResponseTextDeltaEvent,
     BetaResponseTextDoneEvent,
+    BetaResponseToolAudio,
     BetaResponseToolSearchCall,
     BetaResponseToolSearchOutputItem,
     BetaResponseToolSearchOutputItemParam,

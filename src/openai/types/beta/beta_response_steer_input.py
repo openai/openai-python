@@ -82,7 +82,14 @@ class ResponseSteerInputItemListFunctionCallOutput(BaseModel):
     """The output of a function tool call."""
 
     output: Union[str, BetaResponseFunctionCallOutputItemList]
-    """Text, image, or file output of the function tool call."""
+    """Tool output can mix text, images, files, and audio.
+
+    Each audio part requires either an uploaded file ID in `file_id` or a base64
+    data URL in `audio_url`, never both. Submit tool audio when creating a response
+    over HTTP or WebSocket (`response.create`), counting input tokens, or
+    compacting. `response.steer` and direct Conversations writes do not support tool
+    audio.
+    """
 
     type: Literal["function_call_output"]
     """The type of the function tool call output. Always `function_call_output`."""
