@@ -156,7 +156,7 @@ auth integrations must explicitly support HTTPX2.
 ## If you override `send()`
 
 The SDK now passes `stream=True` to `send()` even for buffered calls.
-This lets it honor `x-should-retry: false` if the body read fails.
+If the read fails, the SDK can still honor retry delays and `x-should-retry: false`.
 Code under `if not stream` skips these calls.
 
 1. Pass `stream` through to `super().send()`. When it's true, check only

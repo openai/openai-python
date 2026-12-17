@@ -206,7 +206,9 @@ async def test_network_errors_reset_response_and_keep_backoff(is_async: bool) ->
 
 
 @pytest.mark.parametrize("is_async", [False, True])
-async def test_cancelled_future_stops_retry(is_async: bool) -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_cancelled_future_stops_retry(is_async: bool, interrupted: bool) -> None:
+    body = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body")) if interrupted else None
     future: concurrent.futures.Future[None] = concurrent.futures.Future()
     future.cancel()
     requests: list[httpx2.Request] = []
@@ -215,7 +217,7 @@ async def test_cancelled_future_stops_retry(is_async: bool) -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
         if len(requests) == 1:
-            return httpx2.Response(429, headers={"retry-after-ms": "1"})
+            return httpx2.Response(429, headers={"retry-after-ms": "1"}, stream=body)
         return httpx2.Response(200, json={})
 
     client = client_for(is_async, handler)
@@ -229,6 +231,7 @@ async def test_cancelled_future_stops_retry(is_async: bool) -> None:
     (summary,) = finished
     assert (summary.outcome, summary.stop_reason, summary.status_code) == ("cancelled", "cancelled", 429)
     assert len(requests) == summary.attempts_sent == 1
+    assert body is None or body.closed
     assert summary.retries_sent == summary.total_wait == 0
 
 
@@ -263,13 +266,15 @@ def test_cancelled_scope_delivers_completion(backend: str) -> None:
     anyio.run(run, backend=backend)
 
 
-async def test_cancel_during_wait() -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_cancel_during_wait(interrupted: bool) -> None:
+    body = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body")) if interrupted else None
     retries: list[RetryEvent] = []
     finished: list[CallFinishedEvent] = []
     waiting = asyncio.Event()
 
     def handler(_request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(429, headers={"x-request-id": "first", "retry-after": "60"})
+        return httpx2.Response(429, headers={"x-request-id": "first", "retry-after": "60"}, stream=body)
 
     async def wait(delay: float) -> None:
         waiting.set()
@@ -297,6 +302,7 @@ async def test_cancel_during_wait() -> None:
     assert (summary.attempts_sent, summary.retries_sent, summary.request_id) == (1, 0, "first")
     assert (summary.outcome, summary.stop_reason) == ("cancelled", "cancelled")
     assert 0 < summary.total_wait < retry.planned_delay
+    assert body is None or body.closed
 
 
 @pytest.mark.parametrize("is_async", [False, True])
@@ -761,12 +767,22 @@ async def test_custom_send_leaves_buffering_to_sdk(is_async: bool) -> None:
 
 @pytest.mark.parametrize("is_async", [False, True])
 @pytest.mark.parametrize("observe", [False, True])
-@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize(
+    "status, headers, reason, budget",
+    [
+        (429, {"x-should-retry": "false", "retry-after-ms": "1"}, "non_retryable", 2),
+        (503, {"x-should-retry": "false", "retry-after-ms": "1"}, "non_retryable", 2),
+        (429, {"Retry-After": "180"}, "retry_delay_exceeded", 2),
+        (429, {"retry-after-ms": "180000"}, "retry_delay_exceeded", 2),
+        (429, {"Retry-After": "1"}, "retries_exhausted", 0),
+    ],
+)
 @pytest.mark.parametrize("timeout", [False, True])
-async def test_stop_survives_incomplete_error_body(is_async: bool, observe: bool, status: int, timeout: bool) -> None:
+async def test_stop_survives_incomplete_error_body(
+    is_async: bool, observe: bool, status: int, headers: dict[str, str], reason: str, budget: int, timeout: bool
+) -> None:
     error = httpx2.ReadTimeout("synthetic timeout") if timeout else httpx2.RemoteProtocolError("incomplete body")
     body = _InterruptedBody(error)
-    headers = {"x-should-retry": "false", "retry-after-ms": "1", "x-request-id": "first"}
     sends = 0
     retries: list[RetryEvent] = []
     finished: list[CallFinishedEvent] = []
@@ -775,10 +791,10 @@ async def test_stop_survives_incomplete_error_body(is_async: bool, observe: bool
         nonlocal sends
         sends += 1
         if sends == 1:
-            return httpx2.Response(status, headers=headers, stream=body)
+            return httpx2.Response(status, headers={**headers, "x-request-id": "first"}, stream=body)
         return httpx2.Response(200, json={})
 
-    client = client_for(is_async, handler)
+    client = client_for(is_async, handler).with_options(max_retries=budget)
     try:
         if observe:
             client = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
@@ -798,20 +814,54 @@ async def test_stop_survives_incomplete_error_body(is_async: bool, observe: bool
         (summary,) = finished
         assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (1, 0, 0)
         assert (summary.status_code, summary.request_id) == (status, "first")
-        assert (summary.outcome, summary.stop_reason) == ("error", "non_retryable")
+        assert (summary.outcome, summary.stop_reason) == ("error", reason)
 
 
 @pytest.mark.parametrize("is_async", [False, True])
-async def test_incomplete_body_without_stop_can_still_recover(is_async: bool) -> None:
-    body = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body"))
-    responses = iter([httpx2.Response(503, stream=body), httpx2.Response(200, json={"ok": True})])
+@pytest.mark.parametrize("observe", [False, True])
+@pytest.mark.parametrize("timeout", [False, True])
+@pytest.mark.parametrize(
+    "status, headers, delay, source",
+    [
+        (200, {}, 0.5, "backoff"),
+        (503, {}, 0.5, "backoff"),
+        (429, {"Retry-After": "120"}, 120, "retry-after"),
+        (429, {"retry-after-ms": "120000", "Retry-After": "180"}, 120, "retry-after-ms"),
+        (429, {"retry-after-ms": "250", "Retry-After": "10"}, 0.25, "retry-after-ms"),
+        (429, {"retry-after-ms": "invalid", "Retry-After": "2"}, 2, "retry-after"),
+    ],
+)
+async def test_incomplete_body_without_stop_can_still_recover(
+    is_async: bool, observe: bool, timeout: bool, status: int, headers: dict[str, str], delay: float, source: str
+) -> None:
+    body = _InterruptedBody(httpx2.ReadTimeout("timeout") if timeout else httpx2.RemoteProtocolError("incomplete body"))
+    responses = iter(
+        [
+            httpx2.Response(status, headers={**headers, "x-request-id": "first"}, stream=body),
+            httpx2.Response(200, headers={"x-request-id": "last"}, json={"ok": True}),
+        ]
+    )
     retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
     client = client_for(is_async, lambda _: next(responses))
     try:
-        with patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep"):
-            assert await send(client.with_options(on_retry=retries.append)) == {"ok": True}
+        if observe:
+            client = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        with (
+            patch("openai._base_client.random", return_value=0),
+            patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+        ):
+            assert await send(client) == {"ok": True}
     finally:
         await close(client)
 
     assert body.closed
-    assert [retry.reason for retry in retries] == ["connection"]
+    sleep.assert_called_once_with(delay)
+    if observe:
+        (retry,) = retries
+        assert retry.reason == ("timeout" if timeout else "connection")
+        assert (retry.status_code, retry.request_id) == (status, "first")
+        assert (retry.planned_delay, retry.delay_source) == (delay, source)
+        assert retry.server_delay == (None if source == "backoff" else delay)
+        (summary,) = finished
+        assert (summary.attempts_sent, summary.status_code, summary.request_id) == (2, 200, "last")
