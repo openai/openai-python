@@ -136,6 +136,18 @@ def _check_chat_logprobs(
     return []
 
 
+def _function_tool_path(settings: dict[str, Any]) -> str | None:
+    functions = settings.get("functions")
+    if isinstance(functions, (list, tuple)) and functions:
+        return "/functions"
+    tools = settings.get("tools")
+    if isinstance(tools, (list, tuple)) and any(
+        isinstance(tool, dict) and tool.get("type") == "function" for tool in tools
+    ):
+        return "/tools"
+    return None
+
+
 def check_settings(model: object, settings: object) -> list[dict[str, Any]]:
     rule = METADATA["settings"].get(model) if isinstance(model, str) else None
     chat_effort = settings.get("reasoning_effort") if isinstance(settings, dict) else None
@@ -166,16 +178,22 @@ def check_settings(model: object, settings: object) -> list[dict[str, Any]]:
     if effort is None:
         effort = rule.get("default_effort")
     unverified = rule.get("unverified_chat_efforts", []) if chat else []
-    allowed = [value for value in rule["efforts"] if value not in unverified]
-    if effort is not None and effort not in rule["efforts"]:
-        return [diagnostic("unsupported_effort", path, allowed, rule["source"])]
+    tool_path = _function_tool_path(settings) if chat and rule.get("chat_function_tools_require_none") else None
+    allowed = [value for value in rule["efforts"] if value not in unverified and (not tool_path or value == "none")]
+    unsupported = effort is not None and effort not in rule["efforts"]
+    result = []
+    if unsupported or (tool_path and allowed and effort != "none"):
+        result.append(diagnostic("unsupported_effort", path, allowed, rule["source"]))
+    elif chat_effort in unverified:
+        result.append(diagnostic("unverified_effort", path, allowed, rule["source"]))
+    if tool_path and not allowed:
+        result.append(diagnostic("unsupported_parameter", tool_path, [], rule["source"]))
+    if unsupported:
+        return result
     reasoning_enabled = effort is not None and effort != "none"
     restricted = rule.get("none_only", []) if reasoning_enabled else []
     source = CHAT_CREATE if chat else RESPONSES_CREATE
     correction = "reasoning_effort=none" if chat else "reasoning.effort=none"
-    result = []
-    if chat_effort in unverified:
-        result.append(diagnostic("unverified_effort", path, allowed, rule["source"]))
     for field, maximum in (("temperature", 2), ("top_p", 1)):
         value = settings.get(field)
         if value is None:

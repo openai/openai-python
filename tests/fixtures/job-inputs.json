@@ -276,6 +276,65 @@
       "allowed": [["none", "low", "medium", "high"]]
     },
     {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "minimal",
+        "tools": [{ "type": "function", "function": { "name": "example" } }]
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["none"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": { "reasoning_effort": "medium", "functions": [{ "name": "example" }], "top_p": 0 },
+      "codes": ["unsupported_effort", "requires_none_effort"],
+      "paths": ["/reasoning_effort", "/top_p"],
+      "allowed": [["none"], ["omit field", "set top_p=0.5 with reasoning_effort=none"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": { "messages": [], "tools": [{ "type": "function", "function": { "name": "example" } }] },
+      "codes": []
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "none",
+        "tools": [{ "type": "function", "function": { "name": "example" } }]
+      },
+      "codes": ["unsupported_effort", "unsupported_parameter"],
+      "paths": ["/reasoning_effort", "/tools"],
+      "allowed": [[], []]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "reasoning_effort": "max", "functions": [{ "name": "example" }] },
+      "codes": ["unverified_effort", "unsupported_parameter"],
+      "paths": ["/reasoning_effort", "/functions"],
+      "allowed": [[], []]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "messages": [], "tools": [{ "type": "function", "function": { "name": "example" } }] },
+      "codes": ["unsupported_parameter"],
+      "paths": ["/tools"],
+      "allowed": [[]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "reasoning": { "effort": "max" }, "tools": [{ "type": "function", "name": "example" }] },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "medium",
+        "tools": [{ "type": "custom", "custom": { "name": "example" } }]
+      },
+      "codes": []
+    },
+    {
       "model": "gpt-6.3-astra",
       "settings": {
         "reasoning_effort": "none"
