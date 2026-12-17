@@ -14,6 +14,9 @@ contains its own code and fixtures and can be copied independently after install
 the SDK. Helpers and guest build assets are components, not separate applications.
 No example needs imports from another example folder.
 
+The [embedding queue](#queue-embeddings-offline) and its offline test
+require SDK 3.69.0 or later.
+
 From the checkout root, install into a virtual environment:
 
 ```sh
@@ -30,6 +33,133 @@ setup is documented in their folders. Export credentials in your shell; never
 paste them into source files. Programs use `OPENAI_API_KEY` and optionally
 `OPENAI_BASE_URL`. API calls consume credits. Examples send synthetic prompts;
 use synthetic files for uploads and recordings too.
+
+## Avoid replaying an audio request
+
+The server may receive an upload even if you lose the reply. The SDK can
+retry twice by default. Set `max_retries=0` for calls you can't safely
+repeat. Run this offline example to see how many uploads reach the server.
+
+```python
+import httpx2
+from openai import APIConnectionError, OpenAI
+
+sends = []
+
+
+def lose_reply(request: httpx2.Request) -> httpx2.Response:
+    sends.append(len(request.content))
+    raise httpx2.RemoteProtocolError("lost reply", request=request)
+
+
+with OpenAI(
+    api_key="synthetic-key",
+    base_url="https://retry.test/v1",
+    http_client=httpx2.Client(transport=httpx2.MockTransport(lose_reply), trust_env=False),
+) as client:
+    try:
+        client.with_options(max_retries=0).audio.transcriptions.create(
+            model="synthetic", file=("sample.wav", b"synthetic bytes", "audio/wav")
+        )
+    except APIConnectionError:
+        assert len(sends) == 1
+        print("The mock server received one upload. The outcome is unknown.")
+```
+
+Save a job ID before sending. If you lose the reply, check the saved result.
+Pause if you can't verify the outcome. Redirects, token refreshes, gateways,
+transports, and workers can still resend the request. The SDK's `call_id`
+links [retry events](../README.md#observing-retries). It can't prevent duplicates.
+
+- **Buffered audio or JSON.** If the download breaks after HTTP 200, the SDK
+  can retry. `on_call_finished` may report no status.
+- **Rate limits.** Stop on `x-should-retry: false`. A truncated 429 can hide
+  that header from SDK 3.69.1 and 3.72.0 with HTTPX2 2.18.1. Honor
+  `Retry-After` when a retry is safe.
+- **Streaming speech.** With `audio.speech.with_streaming_response.create`,
+  success means the stream opened. The SDK won't retry later read errors.
+  Discard partial audio and don't restart playback automatically.
+  For new apps, see [Realtime speech](realtime/speech.py).
+
+Keep audio, transcripts, credentials, and raw exceptions out of logs.
+
+## Recover from failed requests
+
+Run these commands from `examples/`.
+
+### Queue embeddings offline
+
+If you copied [the script](embedding_queue.py), install `openai>=3.69.0`.
+Run `python embedding_queue.py` to simulate a 429. You should see
+`Completed 2 jobs in 3 sends`. Only the workers retry. The script sets
+`max_retries=0` on the SDK.
+
+Use one `QueueRunner` for workers that share rate limits. Give their jobs
+the same `rate_scope`. Workers reserve requests and tokens before sending
+and share retry delays. Tokenize inputs for the runner's model. Set the runner's
+`deadline` in seconds. The clock starts at pickup. It covers the wait and the call.
+
+Use consistent local names for the organization, project, and key in each
+`Profile`. Keep credentials out of names. Retest after SDK upgrades because
+the queue uses private SDK code.
+
+To keep results after cancellation, replace the `runner.run` line in `main()`.
+Use a fresh dictionary for each run.
+
+```python
+progress = {}
+results = await runner.run(jobs, progress=progress)
+```
+
+Check each job's `state`. The SDK can report success before the queue
+validates the vectors.
+
+| State | What to do |
+| --- | --- |
+| `completed` | Keep the vectors. |
+| `unsent` | Schedule the job. No request started. |
+| `deferred` | Retry later. The server rejected the last request. |
+| `failed` | Inspect the error. Honor any explicit retry stop. |
+| `unknown` | Keep the original result. Check whether the request succeeded before retrying. |
+| `paused` | Use the private `scope` to find and fix the billing issue. |
+
+After you verify the billing change, call `runner.resume_after_billing_change(scope)`.
+Requeue only paused jobs. The runner blocks a restart until all requests in
+that scope have a known outcome.
+
+For example, suppose job `"0"` lost its reply and job `"1"` paused in the
+same scope. Once you confirm that `"0"` finished, pass its original result.
+
+```python
+scope = progress["1"].scope
+assert scope is not None
+runner.resume_after_billing_change(scope, reconciled=[progress["0"]])
+```
+
+Across processes, share reservations and save jobs, pauses, and recovery
+decisions. Before marking a job `unsent`, make sure no worker can still
+send it. Check that no earlier attempt reached the service.
+
+### Check Responses API outcomes
+
+Export `OPENAI_API_KEY` and `OPENAI_MODEL`. Both examples use API credits.
+Choose a Responses model that supports [encrypted reasoning](https://developers.openai.com/api/docs/guides/reasoning)
+for the two-turn example.
+
+Run `python stream_outcomes.py`. HTTP 200 only opens the stream.
+The [reader](stream_outcomes.py) prints `completed` after a valid
+`response.completed` event. Call `stop.set()` to cancel a read. Save any
+billing pause across runs.
+
+Run `python stateless_responses.py`. After two valid replies, it prints
+`Second turn completed.` The [example](stateless_responses.py) disables
+SDK retries. It keeps the first turn's output in order, including message
+`phase` values. With `store=False`, reasoning items include
+`encrypted_content` by default. The example also sets `include` for compatibility.
+
+A refusal counts as a reply. Commentary or reasoning alone won't start
+another turn. Keep history private. If you lose a reply, check the outcome
+before repeating a turn.
 
 ## Programs in this folder
 
@@ -127,7 +257,7 @@ Models are specified directly in the scripts. Text examples use `gpt-6.2-sol`;
 Chat Completions function-tool examples use `gpt-6-luna` with
 `reasoning_effort="none"` for endpoint compatibility. Images use
 `gpt-image-2.6-flare` and transcription uses `gpt-transcribe`.
-No model environment variables are needed for the OpenAI examples.
+The [Responses recovery examples](#check-responses-api-outcomes) use `OPENAI_MODEL`.
 
 Removed `video.py`: Videos/Sora shut down September 24, 2026, without a direct
 replacement. Replaced the deprecated `audio.py` / `text_to_speech.py` Speech API
@@ -138,7 +268,8 @@ DALL-E URL. Azure and Bedrock deployment IDs remain provider-specific.
 
 ## Tests
 
-Offline check, no API credentials required:
+Run the offline checks from `examples/` with SDK 3.69.0 or later.
+You don't need API credentials.
 
 ```sh
 python test_examples.py -v
@@ -148,6 +279,7 @@ Live program checks (real subprocesses, real APIs, no mock responses):
 
 ```sh
 python test_examples.py --live core -v
+python test_examples.py --live recovery -v  # Set OPENAI_MODEL for encrypted reasoning.
 python test_examples.py --live realtime audio images -v
 python test_examples.py --live browser -v
 ```

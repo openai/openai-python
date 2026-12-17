@@ -71,6 +71,21 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("Here is the answer.", text)
         self.assertIn("closed:", text)
 
+    def test_offline_embedding_queue(self) -> None:
+        text, _ = self.run_example("embedding_queue.py")
+        self.assertEqual(text.strip(), "Completed 2 jobs in 3 sends")
+
+    def test_response_recovery(self) -> None:
+        self.live("recovery")
+        self.assertTrue(os.environ.get("OPENAI_MODEL"), "Set OPENAI_MODEL to a model that supports encrypted reasoning")
+        for name, expected in (
+            ("stateless_responses.py", "Second turn completed."),
+            ("stream_outcomes.py", "completed"),
+        ):
+            with self.subTest(program=name):
+                text, _ = self.run_example(name)
+                self.assertEqual(text.strip(), expected)
+
     def test_text_programs(self) -> None:
         self.live()
         for name, expected in (
@@ -289,6 +304,7 @@ if __name__ == "__main__":
         default=[],
         choices=(
             "core",
+            "recovery",
             "websocket",
             "multi_agent",
             "realtime",
