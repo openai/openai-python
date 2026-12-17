@@ -282,13 +282,32 @@
       },
       "codes": ["unsupported_effort"],
       "paths": ["/reasoning_effort"],
-      "allowed": [["low", "medium", "high", "xhigh", "max"]]
+      "allowed": [["low", "medium", "high", "xhigh"]]
     },
     {
       "model": "gpt-6.3-astra",
       "settings": {
         "reasoning_effort": "max",
         "temperature": 0.3
+      },
+      "codes": ["unverified_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "max",
+        "logprobs": true
+      },
+      "codes": ["unverified_effort", "unsupported_parameter"],
+      "paths": ["/reasoning_effort", "/logprobs"],
+      "allowed": [["low", "medium", "high", "xhigh"], ["omit field"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "xhigh"
       },
       "codes": []
     },

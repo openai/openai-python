@@ -30,8 +30,9 @@
     "gpt-6.3-astra": {
       "chat_effort": true,
       "efforts": ["low", "medium", "high", "xhigh", "max"],
+      "unverified_chat_efforts": ["max"],
       "source": "https://developers.openai.com/api/docs/guides/reasoning"
     }
   },
-  "version": 4
+  "version": 5
 }

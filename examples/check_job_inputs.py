@@ -163,13 +163,17 @@ def check_settings(model: object, settings: object) -> list[dict[str, Any]]:
     path = "/reasoning_effort" if chat else "/reasoning/effort"
     if effort is None:
         effort = rule.get("default_effort")
+    unverified = rule.get("unverified_chat_efforts", []) if chat else []
+    allowed = [value for value in rule["efforts"] if value not in unverified]
     if effort is not None and effort not in rule["efforts"]:
-        return [diagnostic("unsupported_effort", path, list(rule["efforts"]), rule["source"])]
+        return [diagnostic("unsupported_effort", path, allowed, rule["source"])]
     reasoning_enabled = effort is not None and effort != "none"
     restricted = rule.get("none_only", []) if reasoning_enabled else []
     source = CHAT_CREATE if chat else RESPONSES_CREATE
     correction = "reasoning_effort=none" if chat else "reasoning.effort=none"
     result = []
+    if chat_effort in unverified:
+        result.append(diagnostic("unverified_effort", path, allowed, rule["source"]))
     for field, maximum in (("temperature", 2), ("top_p", 1)):
         value = settings.get(field)
         if value is None:
