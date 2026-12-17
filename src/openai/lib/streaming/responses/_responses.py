@@ -17,7 +17,7 @@ from ...._types import Omit, omit
 from ...._utils import is_given, consume_sync_iterator, consume_async_iterator
 from ...._compat import PYDANTIC_V1, model_copy
 from ...._models import build, construct_type_unchecked
-from ...._streaming import Stream, AsyncStream
+from ...._streaming import Stream, AsyncStream, _close_raw_stream, _finish_async_stream
 from ....types.responses import (
     ParsedResponse,
     ResponseStreamEvent as RawResponseStreamEvent,
@@ -147,6 +147,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
         starting_after: int | None,
     ) -> None:
         self._raw_stream = raw_stream
+        # Existing instrumentation reads headers through this alias.
         self._response = raw_stream.response
         self._iterator = self.__stream__()
         self._state = ResponseStreamState(text_format=text_format, input_tools=input_tools)
@@ -175,7 +176,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
         exc: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        await self.close()
+        await _finish_async_stream(self.close, exc)
 
     async def close(self) -> None:
         """
@@ -183,7 +184,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
 
         Automatically called if the response body is read to completion.
         """
-        await self._response.aclose()
+        await _close_raw_stream(self._raw_stream)
 
     async def get_final_response(self) -> ParsedResponse[TextFormatT]:
         """Waits until the stream has been read to completion and returns
@@ -236,7 +237,7 @@ class AsyncResponseStreamManager(Generic[TextFormatT]):
         exc_tb: TracebackType | None,
     ) -> None:
         if self.__stream is not None:
-            await self.__stream.close()
+            await self.__stream.__aexit__(exc_type, exc, exc_tb)
 
 
 def _output_identity(

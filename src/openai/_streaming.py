@@ -5,7 +5,8 @@ import re
 import json
 import inspect
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, Iterator, Optional, AsyncIterator, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, Callable, Iterator, Optional, Awaitable, AsyncIterator, cast
+from contextlib import AsyncExitStack, suppress
 from typing_extensions import Self, Protocol, TypeGuard, override, get_origin, runtime_checkable
 
 import httpx2
@@ -168,13 +169,18 @@ class AsyncStream(Generic[_T]):
             yield item
 
     async def _iter_events(self) -> AsyncIterator[ServerSentEvent]:
-        try:
-            async for sse in self._decoder.aiter_bytes(self.response.aiter_bytes()):
-                yield sse
-        except timeout_exceptions() as err:
-            raise APITimeoutError(request=self.response.request) from err
-        except request_exceptions() as err:
-            raise APIConnectionError(request=self.response.request) from err
+        async with AsyncExitStack() as cleanup:
+            try:
+                chunks = self.response.aiter_bytes()
+                cleanup.push_async_callback(_close_paused, chunks)
+                events = self._decoder.aiter_bytes(chunks)
+                cleanup.push_async_callback(_close_paused, events)
+                async for sse in events:
+                    yield sse
+            except timeout_exceptions() as err:
+                raise APITimeoutError(request=self.response.request) from err
+            except request_exceptions() as err:
+                raise APIConnectionError(request=self.response.request) from err
 
     async def __stream__(self) -> AsyncIterator[_T]:
         cast_to = cast(Any, self._cast_to)
@@ -183,6 +189,7 @@ class AsyncStream(Generic[_T]):
         iterator = self._iter_events()
         legacy = self._options is None or self._options.stream_mode == "legacy"
 
+        failed = False
         try:
             async for sse in iterator:
                 if sse.data.startswith("[DONE]"):
@@ -235,9 +242,16 @@ class AsyncStream(Generic[_T]):
                         cast_to=cast_to,
                         response=response,
                     )
+        except BaseException as exc:
+            # Explicit close injects GeneratorExit and must still report transport errors.
+            failed = not isinstance(exc, GeneratorExit)
+            raise
         finally:
-            # Ensure the response is closed even if the consumer doesn't read all data
-            await response.aclose()
+            try:
+                await _close_stream(iterator, response)
+            except _close_errors():
+                if not failed:
+                    raise
 
     async def __aenter__(self) -> Self:
         return self
@@ -248,7 +262,7 @@ class AsyncStream(Generic[_T]):
         exc: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        await self.close()
+        await _finish_async_stream(self.close, exc)
 
     async def close(self) -> None:
         """
@@ -256,11 +270,51 @@ class AsyncStream(Generic[_T]):
 
         Automatically called if the response body is read to completion.
         """
-        await self.response.aclose()
+        await _close_stream(self._iterator, self.response)
 
     async def aclose(self) -> None:
         """Close the response and release the connection. Alias for `close()`."""
         await self.close()
+
+
+def _close_errors() -> tuple[type[Exception], ...]:
+    # HTTPX2 can forward a socket error directly from transport shutdown.
+    return (*request_exceptions(), OSError)
+
+
+async def _finish_async_stream(close: Callable[[], Awaitable[None]], error: BaseException | None) -> None:
+    try:
+        await close()
+    except _close_errors():
+        if error is None:
+            raise
+
+
+async def _close_raw_stream(stream: AsyncStream[Any]) -> None:
+    if isinstance(stream, AsyncStream):
+        await stream.close()
+    else:
+        # Some adapters expose only an async iterator and its HTTP response.
+        await stream.response.aclose()
+
+
+async def _close_stream(iterator: AsyncIterator[object], response: httpx2.Response) -> None:
+    # Release the connection before a body iterator's finalizer can suspend.
+    try:
+        await response.aclose()
+    except Exception:
+        # HTTPX2 may retry a failed close while finalizing the byte iterator.
+        # Preserve the first failure. Do not restart a cancelled close.
+        with suppress(*_close_errors()):
+            await _close_paused(iterator)
+        raise
+    await _close_paused(iterator)
+
+
+async def _close_paused(iterator: AsyncIterator[object]) -> None:
+    # A concurrent reader or subclass may already be running this generator.
+    if inspect.isasyncgen(iterator) and not iterator.ag_running:
+        await iterator.aclose()
 
 
 class ServerSentEvent:

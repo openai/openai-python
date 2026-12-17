@@ -20,7 +20,13 @@ from .._types import (
 )
 from .._models import SecurityOptions, FinalRequestOptions
 from .._provider import _Provider, _ProviderRuntime
-from .._base_client import DEFAULT_MAX_RETRIES, _merge_headers
+from .._base_client import (
+    DEFAULT_MAX_RETRIES,
+    _merge_headers,
+    _RequestBodyReplay,
+    _close_on_retry_error,
+    _aclose_on_retry_error,
+)
 from .._data_residency import DataResidency
 
 if TYPE_CHECKING:
@@ -287,7 +293,7 @@ def sync_send_with_auth_retry(
     **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
     used_access_token: str | None = None
-    request_is_replayable = False
+    replay = None
     x509_auth = self._workload_identity_auth
     if x509_auth is not None:
         if isinstance(x509_auth, _sdk_client.SyncX509WorkloadIdentityAuth):
@@ -306,7 +312,9 @@ def sync_send_with_auth_retry(
                 else x509_auth.get_token()
             )
             request.headers["Authorization"] = f"Bearer {used_access_token}"
-            request_is_replayable = x509_auth._can_retry_request(request)
+            replay = _RequestBodyReplay.from_request(
+                request, allow_sequences=isinstance(x509_auth, _sdk_client.WorkloadIdentityAuth)
+            )
     if isinstance(x509_auth, _sdk_client.SyncX509WorkloadIdentityAuth):
         if observation is not None:
             observation.begin_attempt()
@@ -324,10 +332,12 @@ def sync_send_with_auth_retry(
     if response.status_code != 401 or self._workload_identity_auth is None or used_access_token is None:
         return response
     self._workload_identity_auth.invalidate_token(used_access_token)
-    if retried or not request_is_replayable:
+    if retried:
         return response
+    with _close_on_retry_error(response):
+        if replay is None or not replay.rewind():
+            return response
     response.close()
-    self._workload_identity_auth._prepare_retry_request(request)
     request.headers["Authorization"] = f"Bearer {_sdk_client.WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER}"
     # A refresh replay is another API send within the same retry-budget attempt.
     return self._send_with_auth_retry(request, stream=stream, observation=observation, retried=True, **kwargs)
@@ -772,7 +782,7 @@ async def async_send_with_auth_retry(
     **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
     used_access_token: str | None = None
-    request_is_replayable = False
+    replay = None
     x509_auth = self._workload_identity_auth
     if x509_auth is not None:
         if isinstance(x509_auth, _sdk_client.AsyncX509WorkloadIdentityAuth):
@@ -791,7 +801,7 @@ async def async_send_with_auth_retry(
                 else await x509_auth.get_token_async()
             )
             request.headers["Authorization"] = f"Bearer {used_access_token}"
-            request_is_replayable = x509_auth._can_retry_request(request)
+            replay = _RequestBodyReplay.from_request(request, is_async=True)
     if isinstance(x509_auth, _sdk_client.AsyncX509WorkloadIdentityAuth):
         if observation is not None:
             observation.begin_attempt()
@@ -809,10 +819,12 @@ async def async_send_with_auth_retry(
     if response.status_code != 401 or self._workload_identity_auth is None or used_access_token is None:
         return response
     self._workload_identity_auth.invalidate_token(used_access_token)
-    if retried or not request_is_replayable:
+    if retried:
         return response
+    async with _aclose_on_retry_error(response):
+        if replay is None or not replay.rewind():
+            return response
     await response.aclose()
-    self._workload_identity_auth._prepare_retry_request(request)
     request.headers["Authorization"] = f"Bearer {_sdk_client.WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER}"
     # A refresh replay is another API send within the same retry-budget attempt.
     return await self._send_with_auth_retry(request, stream=stream, observation=observation, retried=True, **kwargs)

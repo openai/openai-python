@@ -1,0 +1,216 @@
+"""Bounded Flex scheduling for one profile and replay-safe, text-only Responses jobs."""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+import heapq
+import random
+import asyncio
+from datetime import datetime, timezone
+from dataclasses import field, dataclass
+from email.utils import parsedate_to_datetime
+
+import anyio
+import httpx2
+
+from openai import APIError, AsyncOpenAI, APIStatusError
+from openai.types.responses import Response
+
+CAPACITY = {(429, "flex_unavailable"), (503, "server_is_overloaded")}
+BILLING = {
+    "billing_not_active",
+    "credit_balance_exhausted",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+}
+
+
+@dataclass
+class Result:
+    state: str = "deferred"
+    attempts: int = 0
+    response: Response | None = field(default=None, repr=False)
+    error: APIError | asyncio.TimeoutError | None = field(default=None, repr=False)
+
+
+def delay(error: APIStatusError, attempt: int) -> float:
+    headers = error.response.headers
+    for field_name, scale in (("retry-after-ms", 0.001), ("retry-after", 1.0)):
+        value = headers.get(field_name)
+        if value is None:
+            continue
+        try:
+            seconds = float(value) * scale
+        except ValueError:
+            if field_name != "retry-after":
+                continue
+            try:
+                retry_at = parsedate_to_datetime(value)
+                if retry_at.tzinfo is None:
+                    # HTTP asctime dates use UTC and pad a one-digit day with a space or zero.
+                    asctime = time.asctime(retry_at.timetuple())
+                    if len(asctime) != 24 or value.strip(" \t") not in (asctime, asctime.replace("  ", " 0", 1)):
+                        continue
+                    retry_at = retry_at.replace(tzinfo=timezone.utc)
+                seconds = max(0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+            except (ValueError, TypeError, OverflowError):
+                continue
+        if math.isfinite(seconds) and seconds >= 0:
+            return seconds + random.uniform(0, 0.05)
+    ceiling = min(8, 0.5 * 2 ** min(attempt - 1, 4))
+    return random.uniform(ceiling / 2, ceiling)
+
+
+async def run_flex(
+    client: AsyncOpenAI,
+    model: str,
+    inputs: list[str],
+    *,
+    max_attempts: int = 3,
+    budget_seconds: float = 60,
+    progress: list[Result] | None = None,
+) -> list[Result]:
+    """Use one client, one model and one total time budget. No price-tier fallback."""
+    if type(max_attempts) is not int or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
+    if not math.isfinite(budget_seconds) or budget_seconds <= 0:
+        raise ValueError("budget_seconds must be finite and positive")
+    if not model or not all(isinstance(text, str) and text for text in inputs):
+        raise ValueError("Supply a model and nonempty text inputs")
+    clock = asyncio.get_running_loop().time
+    start = clock()
+    deadline = start + budget_seconds
+    pending = [(start, i) for i in range(len(inputs))]
+    # Keep completed jobs visible to the caller even if the queue is cancelled.
+    results = progress if progress is not None else []
+    if results:
+        raise ValueError("Pass a new, empty progress list for each queue")
+    results.extend(Result() for _ in inputs)
+    observer = getattr(client, "_on_call_finished", None)
+    if observer is None:
+        sdk = client.with_options(max_retries=0)
+    else:
+        # Older SDKs have no observers. On newer ones, record the reply before
+        # awaiting the callback by capturing its event on this client copy.
+        from openai import CallFinishedEvent, _retry
+
+        events: list[CallFinishedEvent] = []
+        sdk = client.with_options(max_retries=0, on_call_finished=events.append)
+    stopping = False
+
+    async def send(text: str, result: Result) -> Response | None:
+        # The event loop may start this task after the queue deadline.
+        if clock() >= deadline:
+            return None
+        result.attempts += 1
+        # Until we receive a response, cancellation leaves the outcome unknown.
+        result.state = "unknown"
+        result.error = None
+        # Record the outcome here. Cancellation can interrupt the queue's wait
+        # even after this task has finished.
+        try:
+            response = await sdk.responses.create(model=model, input=text, service_tier="flex", store=False)
+        except APIStatusError as error:
+            result.error = error
+            directives = error.response.headers.get_list("x-should-retry")
+            if directives == ["false"] and error.status_code == 429 and error.code in BILLING:
+                result.state = "paused"
+                # Jobs that spent their last attempt are no longer in the heap.
+                for other in results:
+                    if other.state == "deferred":
+                        other.state = "paused"
+            elif directives in ([], ["true"]) and (error.status_code, error.code) in CAPACITY:
+                result.state = "deferred"
+            else:
+                result.state = "failed"
+            raise
+        except (APIError, asyncio.TimeoutError) as error:
+            result.error = error
+            raise
+        else:
+            # A custom transport can return a reply during deadline cleanup.
+            result.error = None
+            result.response = response
+            complete = response.status == "completed" and response.error is None and response.incomplete_details is None
+            result.state = "completed" if complete else "failed"
+            return response
+        finally:
+            if observer is not None and events:
+                # During cleanup the queue can no longer interrupt a slow callback.
+                with anyio.move_on_after(0 if stopping else None):
+                    await _retry.notify_async(observer, events.pop())
+
+    while pending:
+        ready, i = heapq.heappop(pending)
+        if ready >= deadline:
+            break
+        if ready > clock():
+            await asyncio.sleep(max(0, ready - clock()))
+        remaining = deadline - clock()
+        if remaining <= 0:
+            break
+        result = results[i]
+        task = asyncio.create_task(send(inputs[i], result))
+        try:
+            done, _ = await asyncio.wait({task}, timeout=remaining)
+            if not done:
+                if result.state == "unknown" and result.error is None:
+                    result.error = asyncio.TimeoutError("Queue deadline expired during a send")
+                break
+            if task.result() is None:
+                break
+        except (APIError, asyncio.TimeoutError) as error:
+            if result.state == "paused":
+                break
+            if result.state == "deferred" and isinstance(error, APIStatusError) and result.attempts < max_attempts:
+                heapq.heappush(pending, (clock() + delay(error, result.attempts), i))
+        finally:
+            if not task.done():
+                stopping = True
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+    return results
+
+
+async def main() -> None:
+    """Run synthetic requests in memory without credentials or network access."""
+    counts: dict[str, int] = {}
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        job = body["input"]
+        counts[job] = counts.get(job, 0) + 1
+        if job == "wait" and counts[job] == 1:
+            return httpx2.Response(
+                429,
+                headers={"retry-after-ms": "1"},
+                json={"error": {"code": "flex_unavailable", "message": "Synthetic capacity denial"}},
+            )
+        return httpx2.Response(
+            200,
+            json={
+                "id": "resp_synthetic",
+                "object": "response",
+                "created_at": 0,
+                "model": "synthetic-model",
+                "status": "completed",
+                "output": [],
+            },
+        )
+
+    async with AsyncOpenAI(
+        api_key="synthetic-key-not-a-credential",
+        base_url="https://synthetic.invalid/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)),
+    ) as client:
+        results = await run_flex(client, "synthetic-model", ["wait", "ready"])
+    for index, result in enumerate(results):
+        print(f"job={index} state={result.state} attempts={result.attempts}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

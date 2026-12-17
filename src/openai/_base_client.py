@@ -29,10 +29,11 @@ from typing import (
     Optional,
     Generator,
     AsyncIterator,
+    AsyncGenerator,
     cast,
     overload,
 )
-from contextlib import suppress
+from contextlib import suppress, contextmanager, asynccontextmanager
 from typing_extensions import Unpack, Literal, override, get_origin
 
 import anyio
@@ -120,6 +121,17 @@ class _SendRequestArgs(HttpxSendArgs, total=False):
     observation: _retry.Observation
 
 
+class _ReadErrorWithRetryAfter(Exception):
+    """Pass only retry headers from a failed buffered read to the retry scheduler."""
+
+    def __init__(self, error: Exception, headers: httpx2.Headers) -> None:
+        super().__init__("Incomplete response body")
+        self.error = error
+        self.retry_headers = httpx2.Headers(
+            [(key, value) for key, value in headers.raw if key.lower() in (b"retry-after", b"retry-after-ms")]
+        )
+
+
 def _wants_raw_response(options: FinalRequestOptions) -> bool:
     # Both with_raw_response and with_streaming_response set this header.
     return is_given(options.headers) and bool(options.headers.get(RAW_RESPONSE_HEADER))
@@ -135,25 +147,61 @@ def _finish_success(observation: _retry.Observation | None, result: object) -> _
     return summary
 
 
-class _ReadErrorWithRetryAfter(Exception):
-    """Pass only retry headers from a failed buffered read to the retry scheduler."""
+@contextmanager
+def _close_on_retry_error(response: httpx2.Response) -> Generator[None, None, None]:
+    """A failed retry decision leaves no caller to close a streamed rejection."""
+    try:
+        yield
+    except BaseException:
+        with suppress(Exception):
+            response.close()
+        raise
 
-    def __init__(self, error: Exception, headers: httpx2.Headers) -> None:
-        super().__init__("Incomplete response body")
-        self.error = error
-        self.retry_headers = httpx2.Headers(
-            [(key, value) for key, value in headers.raw if key.lower() in (b"retry-after", b"retry-after-ms")]
-        )
+
+@asynccontextmanager
+async def _aclose_on_retry_error(response: httpx2.Response) -> AsyncGenerator[None, None]:
+    try:
+        yield
+    except BaseException:
+        with anyio.CancelScope(shield=True), suppress(Exception):
+            await response.aclose()
+        raise
 
 
 class _RequestBodyReplay:
-    def __init__(self, options: FinalRequestOptions) -> None:
+    def __init__(self, options: FinalRequestOptions | None = None, *, is_async: bool = False) -> None:
         self._positions: list[tuple[object, int]] = []
-        self._replayable = all(
-            self._capture(content) for content in (options.content, *_iter_file_contents(options.files))
+        self._replayable = options is None or (
+            self._capture(options.content, async_content=is_async)
+            and all(self._capture(content) for content in _iter_file_contents(options.files))
         )
 
-    def _capture(self, content: object) -> bool:
+    @classmethod
+    def from_request(
+        cls, request: httpx2.Request, *, is_async: bool = False, allow_sequences: bool = False
+    ) -> _RequestBodyReplay:
+        """A credential refresh resends the prepared HTTPX request."""
+        replay = cls()
+        if isinstance(getattr(request, "_content", None), bytes):
+            return replay
+
+        stream = request.stream
+        fields = getattr(stream, "fields", None)
+        if isinstance(fields, list):
+            files = (getattr(field, "file", None) for field in cast(list[object], fields))
+            replay._replayable = all(isinstance(file, str) or replay._capture(file) for file in files)
+        else:
+            source = getattr(stream, "_stream", None)
+            # Only subject-token clients already replay concrete binary sequences.
+            if allow_sequences and type(source) in (list, tuple):
+                return replay
+            # Rewinding a file cannot restart a consumed iterator. HTTPX must
+            # use the reader corresponding to this transport on every send.
+            reader = getattr(source, "aread" if is_async else "read", None)
+            replay._replayable = callable(reader) and replay._capture_position(source)
+        return replay
+
+    def _capture(self, content: object, *, async_content: bool = False) -> bool:
         if content is None or isinstance(content, (bytes, bytearray)):
             return True
 
@@ -162,10 +210,20 @@ class _RequestBodyReplay:
             # return the same stored generator. Only trust known concrete containers.
             return type(content) in (list, tuple)
 
+        # HTTPX uses aread for async raw content, but read for multipart files.
+        # A sync read method alone cannot restart an exhausted async iterator.
+        if async_content and not callable(getattr(content, "aread", None)):
+            return False
+
+        return self._capture_position(content)
+
+    def _capture_position(self, content: object) -> bool:
         seekable = getattr(content, "seekable", None)
         tell = getattr(content, "tell", None)
         seek = getattr(content, "seek", None)
         if not callable(seekable) or not callable(tell) or not callable(seek):
+            return False
+        if any(inspect.iscoroutinefunction(method) for method in (seekable, tell, seek)):
             return False
         try:
             if not seekable():
@@ -184,10 +242,13 @@ class _RequestBodyReplay:
             return False
         for content, position in self._positions:
             seek = getattr(content, "seek", None)
-            if not callable(seek):
+            tell = getattr(content, "tell", None)
+            if not callable(seek) or not callable(tell):
                 return False
             try:
                 seek(position)
+                if tell() != position:
+                    return False
             except (OSError, ValueError):
                 return False
         return True
@@ -908,10 +969,16 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             return None, "backoff"
 
         # Prefer milliseconds, then seconds (allowing nonstandard floats).
+        rejected: tuple[float | None, _retry.DelaySource] = (None, "backoff")
         for header, divisor in (("retry-after-ms", 1000), ("retry-after", 1)):
             value = response_headers.get(header)
             if value is None:
                 continue
+            # float() accepts Unicode digits, non-HTTP whitespace and underscores.
+            if rejected[0] is not None and (
+                "_" in value or not value.isascii() or not value.strip(" \t").isprintable()
+            ):
+                return rejected
             try:
                 delay = float(value)
             except ValueError:
@@ -921,6 +988,12 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                 # infinity literal. Keep a finite sentinel so retry eligibility
                 # refuses it instead of falling back to a shorter wait.
                 return MAX_RETRY_AFTER_DELAY + 1, header
+            if header == "retry-after-ms" and math.isfinite(delay) and delay < 0:
+                # Preserve the rejected hint for observers if Retry-After gives no usable delay.
+                rejected = delay / divisor, header
+                continue
+            if rejected[0] is not None and (not math.isfinite(delay) or delay < 0):
+                return rejected
             return delay / divisor, header
 
         # Last, try parsing `retry-after` as a date.
@@ -928,11 +1001,32 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         try:
             retry_date_tuple = email.utils.parsedate_tz(retry_header)
             if retry_date_tuple is None:
-                return None, "backoff"
+                return rejected
+
+            # Only dates exposed by a rejected millisecond hint need the stricter check.
+            checked = (retry_header or "").strip(" \t") if rejected[0] is not None else None
+            if checked is not None and checked.find(",") > 3:
+                # RFC 850 uses a two-digit year with a rolling 50-year cutoff.
+                now = time.gmtime(time.time())
+                limit = now.tm_year + 50
+                year = limit // 100 * 100 + retry_date_tuple[0] % 100
+                if (year, *retry_date_tuple[1:6]) > (limit, *now[1:6]):
+                    year -= 100
+                retry_date_tuple = (year, *retry_date_tuple[1:])
 
             retry_date = email.utils.mktime_tz(retry_date_tuple)
+            if checked is not None:
+                # The mail parser accepts extra text and normalizes impossible dates.
+                utc = time.gmtime(retry_date)
+                standard = email.utils.formatdate(retry_date, usegmt=True)
+                short, day, month, year_text, clock, _ = standard.split()
+                weekdays = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+                rfc850 = f"{weekdays[utc.tm_wday]}, {day}-{month}-{year_text[-2:]} {clock} GMT"
+                asctime = f"{short[:3]} {month} {day} {clock} {year_text}"
+                if checked not in (standard, rfc850, asctime, time.asctime(utc)):
+                    return rejected
         except (TypeError, ValueError, OverflowError, OSError):
-            return None, "backoff"
+            return rejected
 
         delay = float(retry_date - time.time())
         # The duration until an HTTP date shrinks while the policy runs. Preserve
@@ -943,6 +1037,8 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             and delay <= planned_delay <= retry_date - planning_started
         ):
             return planned_delay, "retry-after"
+        if rejected[0] is not None and delay < 0:
+            return rejected
         return delay, "retry-after"
 
     @staticmethod
@@ -1059,15 +1155,16 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
 
     @staticmethod
     def _http_stop_reason(response: httpx2.Response, retry_after: float | None) -> _retry.StopReason | None:
+        # A stop applies regardless of the delay. A positive hint still respects the delay cap.
+        should_retry = response.headers.get("x-should-retry")
+        if should_retry == "false":
+            return "non_retryable"
+
         if retry_after is not None and math.isfinite(retry_after) and retry_after > MAX_RETRY_AFTER_DELAY:
             return "retry_delay_exceeded"
 
-        # An explicit server decision takes precedence over the status code.
-        should_retry = response.headers.get("x-should-retry")
         if should_retry == "true":
             return None
-        if should_retry == "false":
-            return "non_retryable"
 
         if response.status_code in (408, 409, 429) or response.status_code >= 500:
             return None
@@ -1428,7 +1525,9 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
             except status_exceptions() as err:  # thrown on 4xx and 5xx status code
                 log.debug("Encountered an HTTP status error: %i", response.status_code)
 
-                if self._can_retry(remaining_retries, request_body_replay, observation, err.response):
+                with _close_on_retry_error(err.response):
+                    retry = self._can_retry(remaining_retries, request_body_replay, observation, err.response)
+                if retry:
                     err.response.close()
                     self._sleep_for_retry(
                         retries_taken=retries_taken,
@@ -2055,7 +2154,7 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
                 observation.reset_response()
             options = model_copy(input_options)
             options = await self._prepare_options(options)
-            request_body_replay = _RequestBodyReplay(options)
+            request_body_replay = _RequestBodyReplay(options, is_async=True)
 
             remaining_retries = max_retries - retries_taken
             request = self._build_request(options, retries_taken=retries_taken)
@@ -2114,7 +2213,9 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
             except status_exceptions() as err:  # thrown on 4xx and 5xx status code
                 log.debug("Encountered an HTTP status error: %i", response.status_code)
 
-                if self._can_retry(remaining_retries, request_body_replay, observation, err.response):
+                async with _aclose_on_retry_error(err.response):
+                    retry = self._can_retry(remaining_retries, request_body_replay, observation, err.response)
+                if retry:
                     await err.response.aclose()
                     await self._sleep_for_retry(
                         retries_taken=retries_taken,
