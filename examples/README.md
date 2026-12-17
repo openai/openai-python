@@ -244,6 +244,34 @@ Test the Node fixtures and run both demos.
 
 </details>
 
+### Check model access before starting a job
+
+A model listing can't confirm that your job can use an endpoint. This
+[example](check_job_access.py) tests a text classification job on the Responses API.
+
+1. Set `OPENAI_API_KEY`, `OPENAI_PROJECT_ID` and `OPENAI_MODEL` to the job's key,
+   project and exact model ID.
+2. From the repository root, send one billable sample.
+
+   ```sh
+   python examples/check_job_access.py --live
+   ```
+
+3. Check that the label is `positive`. Use the token counts and
+   [prices for your model and tier](https://developers.openai.com/api/docs/pricing)
+   to estimate cost. Type `run` to send two more billable requests with the same
+   settings. Press Ctrl-C to leave the queue untouched.
+
+The example disables retries and sets `max_output_tokens=256`. Reasoning can
+use the entire budget before the model returns a label.
+
+If an alias resolves to a different ID, choose the exact ID before paying for
+another check. A 404 alone doesn't confirm retirement. After a timeout, check
+whether the request ran before retrying.
+
+For your own job, test a representative input, endpoint, tools and settings.
+Repeat the check when the model, project or key changes.
+
 ## Applications
 
 - [Responses](responses/README.md): structured output, background, WebSocket and multi-agent examples.
