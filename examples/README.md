@@ -215,6 +215,10 @@ Run the demo again. The image warning disappears.
 
 For other warnings, see `allowed` for suggestions and `source` for the guide.
 
+If you see `unverified_effort` at `/reasoning_effort`, the example can't confirm
+that the model accepts `max` in Chat Completions. It still suggests `max` for
+the same model in Responses. Change the effort only if it suits your job.
+
 To check your own inputs, copy the script and [job_input_rules.json](job_input_rules.json)
 into the same folder as your code. Import the functions you need from `check_job_inputs`.
 
