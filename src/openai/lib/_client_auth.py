@@ -322,9 +322,11 @@ def sync_send_with_auth_retry(
             request,
             expected_origin=self.base_url,
             expected_authorization=request.headers.get("Authorization"),
-            stream=stream,
+            stream=True,
             **kwargs,
         )
+        if not stream:
+            self._read_buffered_response(request, response, observation)
     else:
         response = super(_owner, self)._send_request(request, stream=stream, observation=observation, **kwargs)
     if response.status_code != 401 or self._workload_identity_auth is None or used_access_token is None:
@@ -807,9 +809,11 @@ async def async_send_with_auth_retry(
             request,
             expected_origin=self.base_url,
             expected_authorization=request.headers.get("Authorization"),
-            stream=stream,
+            stream=True,
             **kwargs,
         )
+        if not stream:
+            await self._read_buffered_response(request, response, observation)
     else:
         response = await super(_owner, self)._send_request(request, stream=stream, observation=observation, **kwargs)
     if response.status_code != 401 or self._workload_identity_auth is None or used_access_token is None:

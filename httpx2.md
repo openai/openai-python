@@ -153,6 +153,12 @@ If you subclass an HTTP authentication or transport interface, subclass the
 matching `httpx2` class. Third-party instrumentation, tracing middleware, and
 auth integrations must explicitly support HTTPX2.
 
+With the standard HTTP client, the SDK checks retry headers even if a
+buffered read fails. If your `send()` override or response hook raises
+before the SDK gets the response, the SDK can't check those headers.
+Set `max_retries=0` to disable SDK retries. The transport or authentication
+flow may still resend a request.
+
 ## Raw responses, streaming, and exceptions
 
 Parsed SDK response models are unchanged. When using a native HTTPX2 client,
