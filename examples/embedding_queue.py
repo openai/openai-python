@@ -12,12 +12,13 @@ from __future__ import annotations
 import re
 import math
 import time
+import heapq
 import random
 import asyncio
 import concurrent.futures
 from datetime import datetime, timezone
 from functools import partial
-from collections import Counter, deque
+from collections import Counter
 from dataclasses import field, dataclass
 from email.utils import parsedate_to_datetime
 from collections.abc import Iterable
@@ -227,11 +228,11 @@ class QueueRunner:
                 raise asyncio.TimeoutError("Queue deadline precedes next available capacity")
             await asyncio.sleep(wait)
 
-    async def _execute(self, job: Job, tokens: int, progress: dict[str, Result]) -> Result:
+    async def _attempt(self, job: Job, tokens: int, end: float, progress: dict[str, Result]) -> Result:
         loop = asyncio.get_running_loop()
-        end = loop.time() + self.deadline
-        attempts = 0
-        last_error: APIStatusError | None = None
+        previous = progress[job.name]
+        attempts = previous.attempts
+        last_error = previous.error
 
         def settle(waiter: asyncio.Future[None], _request: object = None) -> None:
             if not waiter.done():
@@ -257,14 +258,14 @@ class QueueRunner:
                 milliseconds = None
             if milliseconds is not None and (not math.isfinite(milliseconds) or milliseconds < 0):
                 milliseconds = None
-            seconds = duration(headers.get("retry-after", ""))
-            retry_delay = milliseconds / 1000 if milliseconds is not None else seconds
-            if retry_delay is None:
-                retry_delay = 0.05 * 2 ** (attempts - 1)
-            # Retry-After-Ms wins over Retry-After. Separately, the shared
-            # limiter must wait until both request and token pools reset.
-            resets = [duration(headers.get(h, "")) for h in ("x-ratelimit-reset-requests", "x-ratelimit-reset-tokens")]
-            delay = max([retry_delay] + [reset for reset in resets if reset is not None])
+            delay = milliseconds / 1000 if milliseconds is not None else duration(headers.get("retry-after", ""))
+            if delay is None:
+                # A retry can fit before the entire pool refills. Use reset times only as a fallback.
+                delay = 0.05 * 2 ** (attempts - 1)
+                for limit in ("requests", "tokens", "project-requests", "project-tokens"):
+                    reset = duration(headers.get(f"x-ratelimit-reset-{limit}", ""))
+                    if reset is not None:
+                        delay = max(delay, reset)
             delay += random.uniform(0, 0.01)
             now = loop.time()
             # Share the cooldown, even when another worker owns the next job.
@@ -287,7 +288,6 @@ class QueueRunner:
                 return Result("paused", attempts, last_error, scope)
             attempts += 1
             self._unsettled[claim] = job.profile.scopes
-            previous = progress[job.name]
             progress[job.name] = pending
             try:
                 response = await client.embeddings.with_raw_response.create(
@@ -326,44 +326,40 @@ class QueueRunner:
                         await _retry.notify_async(observer, events[0])
             return progress[job.name]
 
-        while attempts < self.max_attempts:
-            if loop.time() >= end:
-                return Result("failed", attempts, last_error or asyncio.TimeoutError("Queue deadline exceeded"))
-            claim = object()
-            pending = Result("unknown", attempts + 1)
+        if loop.time() >= end:
+            return Result("failed", attempts, last_error or asyncio.TimeoutError("Queue deadline exceeded"))
+        claim = object()
+        pending = Result("unknown", attempts + 1)
+        try:
+            # Cancelling run() cancels this waiter before the worker gets another turn.
+            # Check it at admission, even when a capacity wait has just ended.
+            waiter: asyncio.Future[None] = loop.create_future()
+            request = asyncio.create_task(send(claim, pending, waiter))
+            request.add_done_callback(partial(settle, waiter))
+            timer = loop.call_at(end, settle, waiter)
             try:
-                # Cancelling run() cancels this waiter before the worker gets another turn.
-                # Check it at admission, even when a capacity wait has just ended.
-                waiter: asyncio.Future[None] = loop.create_future()
-                request = asyncio.create_task(send(claim, pending, waiter))
-                request.add_done_callback(partial(settle, waiter))
-                timer = loop.call_at(end, settle, waiter)
-                try:
-                    await waiter
-                    if not request.done():
-                        raise asyncio.TimeoutError("Queue deadline exceeded")
-                    result = request.result()
-                    if result.state != "deferred":
-                        return result
-                finally:
-                    timer.cancel()
-                    request.cancel()
-                    await asyncio.gather(request, return_exceptions=True)
-            except (OpenAIError, asyncio.TimeoutError) as error:
-                if progress[job.name] is not pending:
-                    # A transport can still return a response during timeout cleanup.
-                    if progress[job.name].state in ("completed", "paused", "failed"):
-                        return progress[job.name]
-                    return Result("failed", attempts, last_error or error)
-                pending.error = error
-                return pending
+                await waiter
+                if not request.done():
+                    raise asyncio.TimeoutError("Queue deadline exceeded")
+                return request.result()
             finally:
-                if progress[job.name] is pending:
-                    # A live request cannot be reconciled. Expose its claim only once it ends uncertain.
-                    pending._claim = claim
-                else:
-                    self._unsettled.pop(claim, None)
-        raise AssertionError("max_attempts must be positive")
+                timer.cancel()
+                request.cancel()
+                await asyncio.gather(request, return_exceptions=True)
+        except (OpenAIError, asyncio.TimeoutError) as error:
+            if progress[job.name] is not pending:
+                # A transport can still return a response during timeout cleanup.
+                if progress[job.name].state in ("completed", "paused", "failed"):
+                    return progress[job.name]
+                return Result("failed", attempts, last_error or error)
+            pending.error = error
+            return pending
+        finally:
+            if progress[job.name] is pending:
+                # A live request cannot be reconciled. Expose its claim only once it ends uncertain.
+                pending._claim = claim
+            else:
+                self._unsettled.pop(claim, None)
 
     async def run(
         self, jobs: list[Job], workers: int = 3, *, progress: dict[str, Result] | None = None
@@ -386,7 +382,8 @@ class QueueRunner:
         if len({job.name for job in jobs}) != len(jobs):
             raise ValueError("Job names must be unique; do not enqueue duplicate submissions")
         # Check the whole submission before a worker can complete a job.
-        pools: dict[str, deque[tuple[int, Job, int]]] = {}
+        # Keep each pool in submission order, including retries that finish out of order.
+        pools: dict[str, list[tuple[int, Job, int, float | None]]] = {}
         busy: Counter[str] = Counter()
         order: list[str] = []
         for index, job in enumerate(jobs):
@@ -397,20 +394,20 @@ class QueueRunner:
                 or tokens > min(self.token_limit, MAX_REQUEST_TOKENS)
             ):
                 raise ValueError("Split whole inputs with batches() before enqueueing")
-            pools.setdefault(job.rate_scope, deque()).append((index, job, tokens))
+            pools.setdefault(job.rate_scope, []).append((index, job, tokens, None))
             order.append(job.rate_scope)
         results: dict[str, Result] = progress if progress is not None else {}
         results.update((job.name, Result("unsent")) for job in jobs)
 
         front = 0
 
-        def take() -> tuple[Job, int]:
+        def take() -> tuple[int, Job, int, float | None]:
             nonlocal front
             # Check one head per pool. Prefer ready work and spread concurrent workers across pools.
             now = asyncio.get_running_loop().time()
 
             def priority(pool: str) -> tuple[float, int, int]:
-                index, job, tokens = pools[pool][0]
+                index, job, tokens, _ = pools[pool][0]
                 return self._capacity_wait(job, tokens, now), busy[pool], index
 
             # A ready, idle pool at the front wins without scanning every independent pool.
@@ -419,17 +416,25 @@ class QueueRunner:
             pool = order[front]
             if priority(pool)[:2] != (0.0, 0):
                 pool = min(pools, key=priority)
-            _, job, tokens = pools[pool].popleft()
+            item = heapq.heappop(pools[pool])
             if not pools[pool]:
                 del pools[pool]
             busy[pool] += 1
-            return job, tokens
+            return item
 
         async def worker() -> None:
+            nonlocal front
             while pools:
-                job, tokens = take()
+                index, job, tokens, end = take()
+                if end is None:
+                    end = asyncio.get_running_loop().time() + self.deadline
                 try:
-                    results[job.name] = await self._execute(job, tokens, results)
+                    result = await self._attempt(job, tokens, end, results)
+                    results[job.name] = result
+                    if result.state == "deferred":
+                        # Let this worker take ready work while the pool cools down.
+                        heapq.heappush(pools.setdefault(job.rate_scope, []), (index, job, tokens, end))
+                        front = min(front, index)
                 finally:
                     busy[job.rate_scope] -= 1
 

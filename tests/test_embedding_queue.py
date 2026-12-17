@@ -1017,6 +1017,132 @@ async def test_saturated_pool_cannot_occupy_all_workers(monkeypatch: pytest.Monk
         assert sorted(sends) == list(range(1, 15))
 
 
+@pytest.fixture
+async def advance_time(monkeypatch: pytest.MonkeyPatch) -> Callable[[float], None]:
+    now = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    async def sleep(delay: float) -> None:
+        advance(delay)
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: now)
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    monkeypatch.setattr("examples.embedding_queue.random.uniform", lambda _a, _b: 0.0)
+    return advance
+
+
+@pytest.mark.usefixtures("advance_time")
+@pytest.mark.parametrize(
+    "headers,wait",
+    [
+        ({"retry-after-ms": "1000", "retry-after": "10", "x-ratelimit-reset-requests": "1m0s"}, 1),
+        ({"retry-after": "2", "x-ratelimit-reset-tokens": "1m0s"}, 2),
+        ({"x-ratelimit-reset-project-tokens": "3s"}, 3),
+        ({"x-ratelimit-reset-project-requests": "4s"}, 4),
+        ({"retry-after": "0", "x-ratelimit-reset-tokens": "30s"}, 0),
+        ({"x-ratelimit-reset-requests": "0s", "x-ratelimit-reset-tokens": "bad"}, 0.05),
+    ],
+)
+async def test_retry_delay_before_full_reset(headers: dict[str, str], wait: float) -> None:
+    sends: list[float] = []
+
+    def handler(_request: httpx2.Request) -> httpx2.Response:
+        sends.append(asyncio.get_running_loop().time())
+        return response(429, **headers) if len(sends) == 1 else response()
+
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic", deadline=5)
+        result = (await runner.run([job(sdk, "1")]))["1"]
+        assert sends == [0, wait]
+        assert result.state == "completed"
+
+
+async def test_retry_wait_releases_workers_for_ready_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    both_waiting = asyncio.Event()
+    sleep = asyncio.sleep
+    waiting = 0
+    sends: list[int] = []
+
+    async def hold_retry(delay: float) -> None:
+        nonlocal waiting
+        if delay < 100:
+            await sleep(delay)
+            return
+        waiting += 1
+        if waiting == 2:
+            both_waiting.set()
+        await asyncio.Event().wait()
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        return response() if number == 3 else response(429, **{"retry-after": "3600"})
+
+    monkeypatch.setattr(asyncio, "sleep", hold_retry)
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic", deadline=7200)
+        jobs = [job(sdk, str(i), rate=str(i)) for i in (1, 2, 3)]
+        progress: dict[str, Result] = {}
+        task = asyncio.create_task(runner.run(jobs, workers=2, progress=progress))
+        try:
+            await asyncio.wait_for(both_waiting.wait(), 2)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        assert sorted(sends) == [1, 2, 3]
+        assert progress["3"].state == "completed"
+        assert progress["1"].state == progress["2"].state == "deferred"
+
+
+@pytest.mark.parametrize("other_time,attempts", [(1, 2), (5, 1)])
+async def test_requeued_job_keeps_deadline_and_attempt_limit(
+    advance_time: Callable[[float], None], other_time: int, attempts: int
+) -> None:
+    sends: list[tuple[int, float]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append((number, asyncio.get_running_loop().time()))
+        if number == 2:
+            advance_time(other_time)
+            return response()
+        advance_time(1)
+        return response(429, **{"retry-after": "1"})
+
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic", deadline=6, max_attempts=2, token_limit=1, window=3)
+        results = await runner.run([job(sdk, "1"), job(sdk, "2", rate="other")], workers=1)
+        # The retry must wait for the local refill at t=3 and cannot start at the original deadline.
+        assert sends == [(1, 0), (2, 1)] + ([(1, 3)] if attempts == 2 else [])
+        assert results["2"].state == "completed"
+        result = results["1"]
+        assert (result.state, result.attempts) == ("failed", attempts)
+        assert isinstance(result.error, APIStatusError) and result.error.code == "rate_limit_exceeded"
+
+
+@pytest.mark.usefixtures("advance_time")
+async def test_requeued_job_obeys_billing_pause_from_another_pool() -> None:
+    sends: list[int] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append(number)
+        if number == 1:
+            return response(429, **{"retry-after": "1"})
+        return response(429, "billing_not_active", **{"x-should-retry": "false"})
+
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic")
+        results = await runner.run([job(sdk, "1"), job(sdk, "2", rate="other")], workers=1)
+        assert sends == [1, 2]
+        assert all(r.state == "paused" and r.scope == ORG and r.attempts == 1 for r in results.values())
+        runner.resume_after_billing_change(ORG)
+
+
 async def test_ready_pools_keep_submission_order() -> None:
     sends: list[int] = []
 
