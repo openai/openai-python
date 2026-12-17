@@ -97,120 +97,99 @@ DALL-E URL. Azure and Bedrock deployment IDs remain provider-specific.
 
 ## Queue Flex requests offline
 
-Run `python examples/flex_queue.py` from the checkout root with this SDK
-installed. The async client uses an in-memory transport and a synthetic model.
-You need no credentials or network access. The second job runs while the first
-waits for capacity. The program prints results in input order.
+Run `python flex_queue.py` from `examples/`. The [queue](flex_queue.py)
+runs job 1 while job 0 waits for capacity. It prints results in input order.
 
 ```text
 job=0 state=completed attempts=2
 job=1 state=completed attempts=1
 ```
 
-To adapt `run_flex`, pass one client, one Flex model and a list of text inputs
-that you can safely send again. Keep each billing profile in a separate queue.
-Leave out tools and other actions that could run twice. The queue turns off
-SDK retries and retries only known capacity errors. It honors the server's
-retry delay and adds jitter. By default, each job gets up to three attempts
-and the whole queue gets 60 seconds.
+This example and the background example use a mock server. They need no
+credentials or network access. Both set `max_retries=0`.
 
-The queue lives only in memory. To keep results if you cancel a run, pass a
-fresh empty list as `progress`. After cancellation, check it in input order.
-The list keeps settled replies and any confirmed billing pause even if
-cancellation interrupts the queue before it starts the next job.
-Save completed results and any unfinished jobs before the process exits.
+Pass `run_flex` one `AsyncOpenAI` client, one Flex model, and nonempty text
+inputs you can safely resend. Use a separate queue for each billing profile.
+The queue stays on Flex and retries only known capacity errors. It honors
+server delays and adds jitter. Each job gets three attempts by default.
+The queue has 60 seconds in total.
 
-- **Paused** means a billing error told the client to stop. Fix billing before
-  you submit the paused jobs again.
-- **Deferred** means the job ran out of attempts or the queue stopped. Schedule the job
-  later if it still matters.
-- **Failed** means you should inspect the error or incomplete response.
-- **Unknown** means the server may have processed the request. Check the
-  outcome before you try again. Cancelling a send can also leave this unclear.
+To keep results after cancellation, pass a fresh empty list as `progress`.
+Save it before exiting. The queue runs in memory.
 
-If you set `on_call_finished`, the queue records each reply before it calls
-your callback. Cancellation or the queue deadline can interrupt the callback.
-This step uses internal SDK hooks. If you copy the example with a callback,
-use the matching SDK release. After each upgrade, run
-`python -m pytest tests/test_flex_queue.py` from the checkout root in the
-[development environment](../CONTRIBUTING.md#with-uv).
-
-The queue always requests Flex. Get explicit consent before switching to
-another tier that could cost more.
+| State | What to do |
+| --- | --- |
+| `paused` | Fix billing before resubmitting. |
+| `deferred` | Reschedule if needed. |
+| `failed` | Inspect the error or incomplete reply. |
+| `unknown` | Check whether the request succeeded before retrying, even after cancellation. |
 
 ## Move deferrable work to discounted background Responses
 
-Run the offline migration example from the checkout root:
+From `examples/`, run either command to simulate a restart offline.
 
 ```sh
-python examples/background_discounted.py --window 2h
-python examples/background_discounted.py --window 8h
+python background_discounted.py --window 2h
+python background_discounted.py --window 8h
 ```
 
-Both commands use a synthetic model and `httpx2.MockTransport`. They make no
-network calls and need no credentials. Each prints `queued: pending`, then
-`in_progress: pending`, then `completed: terminal success`. The temporary
-checkpoint represents a restart between acceptance and completion.
+Each run prints `queued: pending`, `in_progress: pending`, then
+`completed: terminal success`.
 
-The example requires an explicit window selection. It sends Responses with
-`background=True`, `stream=False`, `service_tier="default"` (Standard), and
-`background_options={"completion_window": "2h"}` or `"8h"`. It does not change
-the Flex queue or automatically move failed Flex jobs to Standard. Chat
-Completions callers must move the request to Responses to use these windows.
+### Choose a window
 
-Before sending a real request, check that the model supports your window and
-the project allows Standard processing. Check retention requirements and
-available Batch/Background input tokens. Compare the project's prices with
-Flex and get approval for the cost, tier and window before passing
-`consent=True`. A discount from Standard can still cost more than Flex.
-The synthetic run cannot establish project eligibility. The
-[background guide](https://developers.openai.com/api/docs/guides/background#use-discounted-completion-windows)
-reviewed for this example describes `2h` and `8h` targets after acceptance,
-with model token rates 30% and 40% below Standard respectively. These requests
-share capacity limits with Batch and count input tokens at submission. Compare
-current pricing, completion time and limits with your existing workflow before
-choosing. The example neither measures savings nor guarantees a completion time.
+The [background guide](https://developers.openai.com/api/docs/guides/background#use-discounted-completion-windows)
+lists discounts of 30% for `2h` and 40% for `8h` on Standard model token
+rates. The window starts when the API accepts the job. Jobs can take longer.
 
-Use a private checkpoint path for each logical job and one worker per path.
-`submit` creates the marker before sending and saves the response ID immediately
-on acceptance. A repeated submission using that path stops locally. Keep the
-checkpoint after the process exits; the demo uses a temporary directory only
-because all its responses are simulated. The checkpoint contains only response
-ID and status, with no credentials or request content.
+Check three things before passing `consent=True` to [`submit`](background_discounted.py).
 
-`resume` checks the saved ID once and rejects a reply for a different ID.
-If the checkpoint has a missing, blank or non-text ID, it sends nothing.
-Schedule later checks for `queued` or `in_progress`. Only `completed` with
-no error or incomplete details counts as success. If those fields conflict
-before a terminal result, the checkpoint records `unknown` and keeps the ID.
-`failed`, `incomplete`, and `cancelled` end this response without success.
-If a later reply contradicts a saved terminal status, `resume` raises
-`ValueError` and leaves the checkpoint intact. Reconcile the discrepancy.
-Inspect the returned response's error or incomplete details privately. To stop
-server work, call `resume(client, checkpoint, cancel=True)` explicitly. Stopping
-a local worker does not cancel the server response. After an uncertain cancel,
-retrieve the saved ID to learn the current status.
+1. Move Chat Completions requests to Responses. Check that your project
+   and model support the window.
+2. Get approval for the tier, price, and window. Discounted Standard can
+   cost more than Flex.
+3. Check capacity and retention. Input tokens count against the shared Batch
+   and Background limit at submission. The service stores response data
+   temporarily even with `store=False`.
 
-If you set `on_call_finished`, `submit` and `resume` save the ID and status
-from each valid reply before calling your callback. If the write fails, the
-callback still reports the SDK outcome. Check the file after a cancellation.
-This ordering uses internal SDK hooks. Use the matching SDK release and run
-`python -m pytest tests/test_background_discounted.py` from the checkout root
-after each upgrade.
+`submit` sets `service_tier="default"` (Standard), `background=True`,
+`stream=False`, and `background_options={"completion_window": window}`.
+It never switches models, tiers, or windows on error.
 
-SDK retries are disabled for submission and resume. If a disconnect, local
-cancellation or checkpoint write failure leaves no saved ID, the marker blocks
-another submission. Reconcile the original outcome before deciding what to do;
-never delete the marker merely to retry. Unsupported configurations surface the
-API error without changing the window, tier or model. Local validation rejects
-windows other than `2h` and `8h` before sending. The checkpoint provides no
-server-side deduplication or exactly-once execution guarantee. Use a durable
-transactional job store for production recovery and concurrent workers.
+### Recover a background job
 
-The request sets `store=False`, but background processing still temporarily
-stores response data for execution and retrieval. Review the guide's data
-controls before migrating sensitive work. This text-only example adds no tools,
-webhook receiver, provider fallback or downstream result delivery.
+Use one private checkpoint file per job and one worker per file. `submit` creates
+the file before sending, then saves the response ID and status. If the ID
+is missing, verify the original outcome. Don't delete the file to retry.
+
+Call `await resume(client, checkpoint)` to check the saved ID once.
+
+- For `queued` or `in_progress`, check again later.
+- Only `completed` without errors or incomplete details means success.
+- For `failed`, `incomplete`, or `cancelled`, stop and inspect the details privately.
+- For `unknown`, check the original response. If the ID or a final status
+  changes, `resume` raises `ValueError` and keeps the original checkpoint.
+
+Stopping the worker leaves the job running. To cancel it, call
+`await resume(client, checkpoint, cancel=True)`. Check the saved ID again
+if the outcome is unclear.
+
+Local checkpoints can't prevent server duplicates. In production, use a
+transactional job store.
+
+## Check callbacks after an SDK upgrade
+
+Both examples use private SDK hooks. A deadline or cancellation can interrupt
+`on_call_finished`. The callback can report success even if a checkpoint
+write fails. Check the file before resuming.
+
+After an upgrade, run both tests from the checkout root in the
+[development environment](../CONTRIBUTING.md#with-uv).
+
+```sh
+python -m pytest tests/test_flex_queue.py
+python -m pytest tests/test_background_discounted.py
+```
 
 ## Tests
 
