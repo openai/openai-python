@@ -16,9 +16,10 @@ import heapq
 import random
 import asyncio
 import concurrent.futures
+from bisect import insort, bisect_left
 from datetime import datetime, timezone
 from functools import partial
-from collections import Counter
+from collections import defaultdict
 from dataclasses import field, dataclass
 from email.utils import parsedate_to_datetime
 from collections.abc import Iterable
@@ -171,6 +172,84 @@ def duration(value: str) -> float | None:
     return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
+class _Requeue(Exception):
+    """Let this worker pick again before it charges an attempt."""
+
+
+@dataclass(order=True)
+class _Item:
+    index: int  # Submission order across all pools.
+    job: Job = field(compare=False)
+    tokens: int = field(compare=False)
+    group: int = field(compare=False)
+    end: float | None = field(default=None, compare=False)
+    queued: bool = field(default=False, compare=False)
+    bypassed_by: tuple[int, float] | None = field(default=None, compare=False)
+    skipped: _Item | None = field(default=None, compare=False, repr=False)
+    waiting: asyncio.Event | None = field(default=None, compare=False)
+
+
+@dataclass
+class _Slot:
+    """A peer freed one worker early by running ahead of an older job."""
+
+    peer: int | None
+    overlap: float
+    released: asyncio.Event = field(default_factory=asyncio.Event)
+
+
+class _Pool:
+    """Only the oldest pending job on each key competes for spare tokens."""
+
+    def __init__(self) -> None:
+        self.active = 0
+        self.bypassed: dict[int, _Slot] = {}
+        self.sleepers: dict[int, list[_Item]] = defaultdict(list)
+        self.by_key: dict[str, list[_Item]] = defaultdict(list)
+        self.groups: dict[int, list[tuple[int, _Item]]] = {}
+
+    def earlier_waiter(self, item: _Item, available: int) -> _Item | None:
+        if not available:
+            # Jobs of the same size can share one timer. Smaller jobs may fit sooner.
+            group = self.sleepers.get(item.tokens, [])
+            position = bisect_left(group, item)
+            return group[position - 1] if position else None
+        # Jitter can wake a newer job first. Consider only the oldest waiter of each size that fits.
+        oldest = min((group[0] for cost, group in self.sleepers.items() if cost <= available), default=item)
+        return oldest if oldest < item else None
+
+    def update(self, item: _Item, *, queued: bool) -> None:
+        # Keep groups in submission order even when a key has several pending jobs.
+        self.groups.setdefault(item.group, [])
+        key = item.job.profile.key
+        queue = self.by_key[key]
+        previous = queue[0] if queue else None
+        if queued:
+            heapq.heappush(queue, item)
+        else:
+            heapq.heappop(queue)
+        item.queued = queued
+        # A retry can replace the first pending job on this key.
+        head = queue[0] if queue else None
+        if previous is head:
+            return
+        if previous:
+            self.groups[previous.group].remove((previous.tokens, previous))
+        if head:
+            insort(self.groups[head.group], (head.tokens, head))
+        else:
+            del self.by_key[key]
+
+    def first(self, tokens: int = MAX_REQUEST_TOKENS, *, exclude: str | None = None) -> _Item | None:
+        for group in self.groups.values():
+            # The cheapest job tells us if we can skip the entire group.
+            if group and group[0][0] <= tokens:
+                ready = (item for cost, item in group if cost <= tokens and item.job.profile.key != exclude)
+                if item := min(ready, default=None):
+                    return item
+        return None
+
+
 @dataclass
 class QueueRunner:
     model: str
@@ -183,6 +262,12 @@ class QueueRunner:
     paused: dict[Scope, str] = field(default_factory=dict)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     _unsettled: dict[object, tuple[Scope, ...]] = field(default_factory=dict, init=False, repr=False)
+    _recheck: dict[str, tuple[int, dict[_Pool, asyncio.Event]]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    _waiting: dict[asyncio.Future[None], tuple[_Pool, _Item, dict[str, _Pool]]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     def resume_after_billing_change(self, scope: Scope, *, reconciled: Iterable[Result] = ()) -> None:
         """Confirm the billing change first. Pass only unknown results independently reconciled by the operator."""
@@ -202,10 +287,40 @@ class QueueRunner:
             wait = max(wait, budget.reset_at - now)
         return wait
 
+    def _ready_peer(self, pool: _Pool, job: Job, now: float) -> _Item | None:
+        # Request limits and server cooldowns affect every key in the pool.
+        if self._capacity_wait(job, 1, now):
+            return None
+        remaining = self.token_limit - self.budgets[job.rate_scope].tokens
+        return pool.first(remaining, exclude=job.profile.key)
+
+    def _wake_smaller(self, rate_scope: str, remaining: int) -> None:
+        # A charge can change the order only if an older job no longer fits.
+        if pending := self._recheck.get(rate_scope):
+            largest, events = pending
+            if remaining < largest:
+                del self._recheck[rate_scope]
+                for event in events.values():
+                    event.set()
+
+    def _turn(self, pool: _Pool, item: _Item, available: int) -> asyncio.Event | None:
+        earlier = pool.earlier_waiter(item, available)
+        if earlier is None:
+            return None
+        if earlier.tokens <= item.tokens:
+            return earlier.waiting
+        # Concurrent runs share the budget. Track the largest job holding up smaller ones.
+        scope = item.job.rate_scope
+        largest, events = self._recheck.get(scope, (0, {}))
+        self._recheck[scope] = max(largest, earlier.tokens), events
+        return events.setdefault(pool, asyncio.Event())
+
     async def reserve(
         self, job: Job, tokens: int, end: float, *, waiter: asyncio.Future[None] | None = None
     ) -> Scope | None:
+        queued = self._waiting.get(waiter) if waiter is not None else None
         while True:
+            turn = None
             async with self.lock:
                 if waiter is not None and waiter.cancelled():
                     raise asyncio.CancelledError
@@ -215,21 +330,53 @@ class QueueRunner:
                 if now >= end:
                     raise asyncio.TimeoutError("Queue deadline exceeded")
                 budget = self.budgets.setdefault(job.rate_scope, Budget())
-                if now >= budget.reset_at:
-                    budget.requests, budget.tokens = 0, 0
-                    budget.reset_at = now + self.window
-                wait = self._capacity_wait(job, tokens, now)
-                if not wait:
-                    budget.requests += 1
-                    budget.tokens += tokens
-                    return None
-            wait += random.uniform(0, 0.01)
+                if queued is not None:
+                    pool, item, pools = queued
+                    wait = self._capacity_wait(job, tokens, now)
+                    if wait:
+                        # After losing a refill, reconsider other pools before sleeping again.
+                        if item.waiting is not None and any(p is not pool for p in pools.values()):
+                            raise _Requeue
+                        first = pool.first()
+                        # Another worker may have spent the spare tokens. Put this job back behind older work.
+                        if first and first < item:
+                            raise _Requeue
+                        item.end = end
+                        if first and self._ready_peer(pool, job, now):
+                            raise _Requeue
+                    if pool.sleepers:
+                        used = budget.tokens if now < budget.reset_at else 0
+                        turn = self._turn(pool, item, 0 if wait else self.token_limit - used)
+                    if (wait or turn) and item.waiting is None:
+                        item.end = end
+                        item.waiting = asyncio.Event()
+                        insort(pool.sleepers[tokens], item)
+                if turn is None:
+                    if now >= budget.reset_at:
+                        budget.requests, budget.tokens = 0, 0
+                        budget.reset_at = now + self.window
+                    if queued is None:
+                        # Direct callers bypass run()'s size check. Validate against the refreshed budget.
+                        wait = self._capacity_wait(job, tokens, now)
+                    if not wait:
+                        budget.requests += 1
+                        budget.tokens += tokens
+                        self._wake_smaller(job.rate_scope, self.token_limit - budget.tokens)
+                        return None
+            if turn is None:
+                wait += random.uniform(0, 0.01)
             if now + wait >= end:
                 raise asyncio.TimeoutError("Queue deadline precedes next available capacity")
-            await asyncio.sleep(wait)
+            if turn is not None:
+                await turn.wait()
+            else:
+                await asyncio.sleep(wait)
 
-    async def _attempt(self, job: Job, tokens: int, end: float, progress: dict[str, Result]) -> Result:
+    async def _attempt(self, item: _Item, progress: dict[str, Result], pool: _Pool, pools: dict[str, _Pool]) -> Result:
         loop = asyncio.get_running_loop()
+        # Bound each admission check. A speculative pickup alone does not start the job's deadline.
+        end = item.end if item.end is not None else loop.time() + self.deadline
+        job, tokens = item.job, item.tokens
         previous = progress[job.name]
         attempts = previous.attempts
         last_error = previous.error
@@ -283,9 +430,32 @@ class QueueRunner:
             events: list[CallFinishedEvent] = []
             observer = job.profile.client._on_call_finished
             client = job.profile.client.with_options(max_retries=0, on_call_finished=events.append)
-            scope = await self.reserve(job, tokens, end, waiter=waiter)
+            # Only queued calls can yield their worker. Direct reserve() calls still wait.
+            self._waiting[waiter] = pool, item, pools
+            try:
+                scope = await self.reserve(job, tokens, end, waiter=waiter)
+            finally:
+                del self._waiting[waiter]
+                # A pause, cancellation or override can release followers in this run without a charge.
+                if pending_turns := self._recheck.get(job.rate_scope):
+                    _, turns = pending_turns
+                    if turn := turns.pop(pool, None):
+                        turn.set()
+                    if not turns:
+                        del self._recheck[job.rate_scope]
+                if item.waiting is not None:
+                    pool.sleepers[tokens].remove(item)
+                    if not pool.sleepers[tokens]:
+                        del pool.sleepers[tokens]
+                    item.waiting.set()
+                    item.waiting = None
             if scope is not None:
                 return Result("paused", attempts, last_error, scope)
+            # A speculative selection can lose its tokens. Record only an admitted peer.
+            skipped = item.skipped
+            if skipped is not None and skipped.queued:
+                skipped.bypassed_by = item.index, loop.time()
+            item.end = end
             attempts += 1
             self._unsettled[claim] = job.profile.scopes
             progress[job.name] = pending
@@ -382,10 +552,10 @@ class QueueRunner:
         if len({job.name for job in jobs}) != len(jobs):
             raise ValueError("Job names must be unique; do not enqueue duplicate submissions")
         # Check the whole submission before a worker can complete a job.
-        # Keep each pool in submission order, including retries that finish out of order.
-        pools: dict[str, list[tuple[int, Job, int, float | None]]] = {}
-        busy: Counter[str] = Counter()
-        order: list[str] = []
+        pools: dict[str, _Pool] = defaultdict(_Pool)
+        # With roughly as many groups as jobs per group, a search can skip most of the queue.
+        width = max(1, math.isqrt(len(jobs)))
+        order: list[_Item] = []
         for index, job in enumerate(jobs):
             tokens = sum(map(len, job.inputs))
             if (
@@ -394,49 +564,123 @@ class QueueRunner:
                 or tokens > min(self.token_limit, MAX_REQUEST_TOKENS)
             ):
                 raise ValueError("Split whole inputs with batches() before enqueueing")
-            pools.setdefault(job.rate_scope, []).append((index, job, tokens, None))
-            order.append(job.rate_scope)
+            item = _Item(index, job, tokens, index // width)
+            pools[job.rate_scope].update(item, queued=True)
+            order.append(item)
         results: dict[str, Result] = progress if progress is not None else {}
         results.update((job.name, Result("unsent")) for job in jobs)
 
         front = 0
+        loop = asyncio.get_running_loop()
 
-        def take() -> tuple[int, Job, int, float | None]:
+        def select() -> tuple[_Pool, _Item, _Item | None]:
             nonlocal front
-            # Check one head per pool. Prefer ready work and spread concurrent workers across pools.
-            now = asyncio.get_running_loop().time()
+            now = loop.time()
 
-            def priority(pool: str) -> tuple[float, int, int]:
-                index, job, tokens, _ = pools[pool][0]
-                return self._capacity_wait(job, tokens, now), busy[pool], index
+            def priority(pool: _Pool) -> tuple[float, int, _Item, _Item | None]:
+                item = pool.first()
+                assert item is not None
+                wait = self._capacity_wait(item.job, item.tokens, now)
+                # Keep the oldest job's place unless another key can send now.
+                if wait and (peer := self._ready_peer(pool, item.job, now)):
+                    return 0.0, pool.active, peer, item
+                return wait, pool.active, item, None
 
             # A ready, idle pool at the front wins without scanning every independent pool.
-            while order[front] not in pools or pools[order[front]][0][0] != front:
+            while not order[front].queued:
                 front += 1
-            pool = order[front]
-            if priority(pool)[:2] != (0.0, 0):
-                pool = min(pools, key=priority)
-            item = heapq.heappop(pools[pool])
-            if not pools[pool]:
-                del pools[pool]
-            busy[pool] += 1
-            return item
+            item = order[front]
+            pool = pools[item.job.rate_scope]
+            skipped = None
+            if (pool.active and len(pools) > 1) or self._capacity_wait(item.job, item.tokens, now):
+                _, _, item, skipped = min(map(priority, pools.values()))
+                pool = pools[item.job.rate_scope]
+            return pool, item, skipped
+
+        def take(pool: _Pool, item: _Item, skipped: _Item | None) -> tuple[_Pool, _Item]:
+            item.skipped = skipped
+            if skipped is not None:
+                # A worker was available again. Only the next admitted peer can displace this job.
+                skipped.bypassed_by = None
+            pool.update(item, queued=False)
+            if not pool.by_key:
+                del pools[item.job.rate_scope]
+            pool.active += 1
+            return pool, item
+
+        async def wait_for_slot(pool: _Pool, item: _Item, previous: int | None, available_since: float) -> bool:
+            if previous is None or item.end is not None:
+                return False
+            # A blocked successor can stay queued for at most the time this worker gained.
+            # Stop waiting as soon as the older job finishes or the successor can send.
+            for older, slot in pool.bypassed.items():
+                if older >= item.index or slot.peer not in (None, previous):
+                    continue
+                slot.peer = previous
+                now = loop.time()
+                remaining = available_since + slot.overlap - now
+                if remaining <= 0:
+                    continue
+                wait = self._capacity_wait(item.job, item.tokens, now)
+                budget = self.budgets[item.job.rate_scope]
+                used = budget.tokens if wait < budget.reset_at - now else 0
+                turn = self._turn(pool, item, self.token_limit - used)
+                if turn is None:
+                    if not wait:
+                        return False
+                    remaining = min(remaining, wait + random.uniform(0, 0.01))
+                with anyio.move_on_after(remaining):
+                    await (turn or slot.released).wait()
+                return True
+            return False
 
         async def worker() -> None:
             nonlocal front
-            while pools:
-                index, job, tokens, end = take()
-                if end is None:
-                    end = asyncio.get_running_loop().time() + self.deadline
+            previous: int | None = None
+            available_since = loop.time()
+            next_job = None
+            while pools or next_job:
+                if next_job is not None:
+                    pool, item = next_job
+                    next_job = None
+                else:
+                    pool, item, skipped = select()
+                    if pool.bypassed and await wait_for_slot(pool, item, previous, available_since):
+                        continue
+                    take(pool, item, skipped)
+                if item.bypassed_by is not None:
+                    peer_index, since = item.bypassed_by
+                    item.bypassed_by = None
+                    # A speculative requeue leaves the worker available. Only a busy worker
+                    # can delay the older job. If the peer itself finished first, the next
+                    # free worker would have run it.
+                    if previous is not None and available_since > since:
+                        owner = peer_index if previous != peer_index else None
+                        pool.bypassed.setdefault(item.index, _Slot(owner, available_since - since))
+                job = item.job
                 try:
-                    result = await self._attempt(job, tokens, end, results)
+                    result = await self._attempt(item, results, pool, pools)
+                except _Requeue:
+                    # Pick ready work before restoring this job at the front of its key.
+                    if self._ready_peer(pool, job, loop.time()):
+                        next_pool, peer, skipped = select()
+                        if item.end is not None and next_pool is pool and item < peer:
+                            skipped = item
+                        next_job = take(next_pool, peer, skipped)
+                else:
+                    if item.end is not None:
+                        previous = item.index
+                        available_since = loop.time()
+                    if held := pool.bypassed.pop(item.index, None):
+                        held.released.set()
                     results[job.name] = result
-                    if result.state == "deferred":
-                        # Let this worker take ready work while the pool cools down.
-                        heapq.heappush(pools.setdefault(job.rate_scope, []), (index, job, tokens, end))
-                        front = min(front, index)
+                    if result.state != "deferred":
+                        continue
                 finally:
-                    busy[job.rate_scope] -= 1
+                    pool.active -= 1
+                pool.update(item, queued=True)
+                pools[job.rate_scope] = pool
+                front = min(front, item.index)
 
         tasks = [asyncio.create_task(worker()) for _ in range(workers)]
         try:
