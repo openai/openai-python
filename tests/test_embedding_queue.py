@@ -1342,7 +1342,7 @@ async def run_with_jitter(
             if task.done():
                 return task.result()
             now += 0.001
-        pytest.fail("Queue did not finish in 6 seconds of virtual time")
+        raise AssertionError("Queue did not finish in 6 seconds of virtual time")
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
