@@ -14,7 +14,7 @@ contains its own code and fixtures and can be copied independently after install
 the SDK. Helpers and guest build assets are components, not separate applications.
 No example needs imports from another example folder.
 
-The [embedding queue](#recover-from-failed-requests) and its offline test
+The [embedding queue](#queue-embeddings-offline) and its offline test
 require SDK 3.69.0 or later.
 
 From the checkout root, install into a virtual environment:
@@ -36,12 +36,9 @@ use synthetic files for uploads and recordings too.
 
 ## Avoid replaying an audio request
 
-If repeating an audio request could duplicate work, set `max_retries=0` on
-that call to disable the SDK retry loop. By default, the loop can send a
-replayable request up to three times after connection failures.
-
-This offline example uses synthetic bytes and a mock receiver. The receiver
-gets the entire upload and drops the connection before returning any headers.
+The server may receive an upload even if you lose the reply. The SDK can
+retry twice by default. Set `max_retries=0` for calls you can't safely
+repeat. Run this offline example to see how many uploads reach the server.
 
 ```python
 import httpx2
@@ -66,131 +63,103 @@ with OpenAI(
         )
     except APIConnectionError:
         assert len(sends) == 1
-        print("The fixture received one upload. The outcome is unknown.")
+        print("The mock server received one upload. The outcome is unknown.")
 ```
 
-Record your own job ID before sending. Check for a saved result before
-submitting the work again. If you cannot verify the outcome, pause the job.
-A redirect or token refresh can still resend a request. Check the transport,
-gateway and worker settings too. The SDK's `call_id` links
-`on_retry` and `on_call_finished` events locally. It cannot prevent a
-duplicate on the server. Keep audio, transcripts, credentials and full
-exceptions out of logs.
+Save a job ID before sending. If you lose the reply, check the saved result.
+Pause if you can't verify the outcome. Redirects, token refreshes, gateways,
+transports, and workers can still resend the request. The SDK's `call_id`
+links [retry events](../README.md#observing-retries). It can't prevent duplicates.
 
-If a 200 response breaks while the client buffers speech or a JSON transcript,
-the SDK can retry. Its `on_call_finished` callback can report no status even though
-the HTTP client saw headers. A complete 429 with `x-should-retry: false`
-stops retries. In Python SDK 3.69.1 with HTTPX2 2.18.1, a truncated error
-body can prevent the SDK from seeing that instruction. If you can safely make a new
-request, honor any `Retry-After` delay. Never retry an explicit stop.
+- **Buffered audio or JSON.** If the download breaks after HTTP 200, the SDK
+  can retry. `on_call_finished` may report no status.
+- **Rate limits.** Stop on `x-should-retry: false`. A truncated 429 can hide
+  that header from SDK 3.69.1 and 3.72.0 with HTTPX2 2.18.1. Honor
+  `Retry-After` when a retry is safe.
+- **Streaming speech.** With `audio.speech.with_streaming_response.create`,
+  success means the stream opened. The SDK won't retry later read errors.
+  Discard partial audio and don't restart playback automatically.
+  For new apps, see [Realtime speech](realtime/speech.py).
 
-For existing Speech calls, `audio.speech.with_streaming_response.create`
-reports success when it hands you the stream. Reading it can still fail after
-the first bytes. The SDK does not resend that call on a read failure. Mark the
-audio incomplete and avoid restarting playback automatically. For new speech
-applications, see [Realtime speech](realtime/speech.py).
+Keep audio, transcripts, credentials, and raw exceptions out of logs.
 
 ## Recover from failed requests
 
-The embedding queue uses `CallFinishedEvent`, available in SDK 3.69.0 or later.
-If you copied the example, install the SDK in your virtual environment with
-`python -m pip install 'openai>=3.69.0'`.
+Run these commands from `examples/`.
 
-Run `python examples/embedding_queue.py` from the checkout root. The offline
-example prints `Completed 2 jobs in 3 sends`. Its workers reserve requests
-and tokens before dispatch and share a cooldown after a temporary throttle.
-The queue owns the retry budget, so it disables SDK retries.
+### Queue embeddings offline
 
-The queue uses private SDK interfaces. It reads `_on_call_finished` and calls
-`_retry.notify_async` to forward the client's completion callback. It also
-uses `_exceptions.SubjectTokenProviderError` to recognize failures before
-dispatch. Retest these paths when you upgrade the SDK.
+If you copied [the script](embedding_queue.py), install `openai>=3.69.0`.
+Run `python embedding_queue.py` to simulate a 429. You should see
+`Completed 2 jobs in 3 sends`. Only the workers retry. The script sets
+`max_retries=0` on the SDK.
 
-For real work, create a `Profile` with your configured client and local aliases
-for its organization, project, and API key. Give each job the matching profile
-and a name for its shared rate limit. Use the same alias wherever workers
-share a scope. Keep credentials out of aliases. Pass the selected embedding
-model to `QueueRunner` and tokenize each input for that model.
+Use one `QueueRunner` for workers that share rate limits. Give their jobs
+the same `rate_scope`. Workers reserve requests and tokens before sending
+and share retry delays. Tokenize inputs for the runner's model. Set the runner's
+`deadline` in seconds. The clock starts at pickup. It covers the wait and the call.
 
-Use one `QueueRunner` for the workers that share these limits. When a worker
-is free, it favors pools that can send now. Set `QueueRunner.deadline` in
-seconds. It covers the time from pickup through the capacity wait and API
-call. Measure the time before pickup separately.
+Use consistent local names for the organization, project, and key in each
+`Profile`. Keep credentials out of names. Retest after SDK upgrades because
+the queue uses private SDK code.
 
-Pass a fresh dictionary for each run. Keep it if you might cancel and reuse
-the runner. Without it, you can lose the records you need to resolve a
-billing pause after cancellation.
+To keep results after cancellation, replace the `runner.run` line in `main()`.
+Use a fresh dictionary for each run.
 
 ```python
 progress = {}
-await runner.run(jobs, progress=progress)
+results = await runner.run(jobs, progress=progress)
 ```
 
-Keep completed outputs. `unsent` jobs never started. A `deferred` job has a
-known rejection. Each input index needs one nonempty vector of finite numbers.
-The vectors can arrive in any order. An unusable result, a timeout, or a
-disconnect after a send can leave the outcome `unknown`. Check whether the
-job finished before you consider another send.
+Check each job's `state`. The SDK can report success before the queue
+validates the vectors.
 
-For large batches, allow for the cost of decoding the JSON twice. The queue
-checks the raw coordinates before the SDK parses the typed response.
-The `on_call_finished` callback can report success even if the vectors are
-unusable. Count completed jobs from the entries in `progress` whose `state`
-is `completed`.
+| State | What to do |
+| --- | --- |
+| `completed` | Keep the vectors. |
+| `unsent` | Schedule the job. No request started. |
+| `deferred` | Retry later. The server rejected the last request. |
+| `failed` | Inspect the error. Honor any explicit retry stop. |
+| `unknown` | Keep the original result. Check whether the request succeeded before retrying. |
+| `paused` | Use the private `scope` to find and fix the billing issue. |
 
-A confirmed billing denial pauses the affected organization, project, or key.
-The notice links to settings. Use the paused result's `scope` to identify the
-local account privately. Verify the balance or cap change and wait for earlier
-sends in that scope to settle. Then call `runner.resume_after_billing_change(scope)`
-and requeue only the paused jobs.
+After you verify the billing change, call `runner.resume_after_billing_change(scope)`.
+Requeue only paused jobs. The runner blocks a restart until all requests in
+that scope have a known outcome.
 
-If a job has an unknown outcome, keep its original result. For example, if
-you independently confirm that `job-1` completed and `job-2` is paused in the
-same scope, release the pause like this. Do not send `job-1` again.
+For example, suppose job `"0"` lost its reply and job `"1"` paused in the
+same scope. Once you confirm that `"0"` finished, pass its original result.
 
 ```python
-scope = progress["job-2"].scope
+scope = progress["1"].scope
 assert scope is not None
-runner.resume_after_billing_change(scope, reconciled=[progress["job-1"]])
+runner.resume_after_billing_change(scope, reconciled=[progress["0"]])
 ```
 
-The runner raises `RuntimeError` if another matching request is still in
-flight or unresolved. Keep a record of unknown outcomes even if the run
-ends. For multiple processes, persist jobs, pauses, and recovery decisions
-and coordinate reservations in shared storage. Before you reset a job to
-`unsent`, verify that its previous worker cannot send it and that no earlier
-attempt reached the service.
+Across processes, share reservations and save jobs, pauses, and recovery
+decisions. Before marking a job `unsent`, make sure no worker can still
+send it. Check that no earlier attempt reached the service.
 
-The next two programs make API calls and consume credits. Set `OPENAI_API_KEY`
-and set `OPENAI_MODEL` to a Responses model your project can use that supports
-[encrypted reasoning](https://developers.openai.com/api/docs/guides/reasoning).
-From the checkout root, run either program.
+### Check Responses API outcomes
 
-- `python examples/stream_outcomes.py` prints the stream outcome. Connect your
-  stop button to the example's event to cancel a read. An HTTP success can
-  still end in a failed or interrupted stream. For a `response.completed`
-  event, the example checks for a nonempty response ID and an output list.
-  A conflicting status, an error, or incomplete details signal failure.
-  The example keeps any error code. Track the stream outcome separately
-  and keep a billing pause across scheduled runs.
-- `python examples/stateless_responses.py` sends two text requests with
-  storage disabled. It passes the full first output to the second request
-  in order. A refusal counts as a reply. Reasoning and intermediate
-  commentary alone do not. The example keeps each assistant message's
-  `phase`. It accepts `final_answer` or a missing or null phase as a reply.
-  An unknown phase on the first turn stops the next request.
-  A reasoning item can omit `status` and `content`. If present, the example
-  requires `status` to be `completed` and `content` to be an array. It stops
-  on `null` in either field.
-  Each reasoning item in the history must include its original
-  `encrypted_content`. The example checks both turns for errors, incomplete
-  responses, and malformed messages. It skips the follow-up if the first
-  check fails. This text example accepts only messages and reasoning items.
-  Parsed responses and tool results may need additional input normalization.
-  The `two_turns` helper disables SDK retries for both requests without
-  changing your client's retry settings. If you lose a reply, check whether
-  the turn completed before sending it again.
-  The command reports the outcome without printing history or API errors.
+Export `OPENAI_API_KEY` and `OPENAI_MODEL`. Both examples use API credits.
+Choose a Responses model that supports [encrypted reasoning](https://developers.openai.com/api/docs/guides/reasoning)
+for the two-turn example.
+
+Run `python stream_outcomes.py`. HTTP 200 only opens the stream.
+The [reader](stream_outcomes.py) prints `completed` after a valid
+`response.completed` event. Call `stop.set()` to cancel a read. Save any
+billing pause across runs.
+
+Run `python stateless_responses.py`. After two valid replies, it prints
+`Second turn completed.` The [example](stateless_responses.py) disables
+SDK retries. It keeps the first turn's output in order, including message
+`phase` values. With `store=False`, reasoning items include
+`encrypted_content` by default. The example also sets `include` for compatibility.
+
+A refusal counts as a reply. Commentary or reasoning alone won't start
+another turn. Keep history private. If you lose a reply, check the outcome
+before repeating a turn.
 
 ## Programs in this folder
 
@@ -247,8 +216,7 @@ Models are specified directly in the scripts. Text examples use `gpt-6.2-sol`;
 Chat Completions function-tool examples use `gpt-6-luna` with
 `reasoning_effort="none"` for endpoint compatibility. Images use
 `gpt-image-2.6-flare` and transcription uses `gpt-transcribe`.
-The two [recovery examples](#recover-from-failed-requests) that call the
-Responses API read the model from `OPENAI_MODEL`.
+The [Responses recovery examples](#check-responses-api-outcomes) use `OPENAI_MODEL`.
 
 Removed `video.py`: Videos/Sora shut down September 24, 2026, without a direct
 replacement. Replaced the deprecated `audio.py` / `text_to_speech.py` Speech API
@@ -259,8 +227,8 @@ DALL-E URL. Azure and Bedrock deployment IDs remain provider-specific.
 
 ## Tests
 
-Run the offline checks from `examples/` without API credentials. The
-embedding queue check requires SDK 3.69.0 or later.
+Run the offline checks from `examples/` with SDK 3.69.0 or later.
+You don't need API credentials.
 
 ```sh
 python test_examples.py -v
@@ -270,7 +238,7 @@ Live program checks (real subprocesses, real APIs, no mock responses):
 
 ```sh
 python test_examples.py --live core -v
-python test_examples.py --live recovery -v  # Also set OPENAI_MODEL as described above.
+python test_examples.py --live recovery -v  # Set OPENAI_MODEL for encrypted reasoning.
 python test_examples.py --live realtime audio images -v
 python test_examples.py --live browser -v
 ```
