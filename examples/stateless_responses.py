@@ -7,6 +7,7 @@ Tool calls need their matching results before you continue.
 """
 
 import os
+import sys
 from typing import cast
 
 from openai import OpenAI
@@ -138,7 +139,7 @@ def two_turns(client: OpenAI, *, model: str) -> Response:
 
 def main(client: OpenAI, *, model: str) -> None:
     try:
-        two_turns(client, model=model)
+        response = two_turns(client, model=model)
     except UnusableHistory:
         raise SystemExit("First turn has no usable history. Skipped the continuation.") from None
     except UnusableFollowup:
@@ -146,6 +147,12 @@ def main(client: OpenAI, *, model: str) -> None:
     except Exception:
         # Transport and parsing errors can quote private data from either turn.
         raise SystemExit("Request failed. Check the outcome before trying again.") from None
+    transformations = response.input_transformations
+    if isinstance(transformations, list) and any(
+        getattr(item, "type", None) == "reasoning" and getattr(item, "action", None) == "removed"
+        for item in transformations
+    ):
+        print("The API removed at least one reasoning item from the second request.", file=sys.stderr)
     print("Second turn completed.")
 
 

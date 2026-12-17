@@ -18,6 +18,7 @@ MESSAGE = {
     "content": [{"type": "output_text", "text": "synthetic-private-answer", "annotations": []}],
 }
 REASONING = {"type": "reasoning", "id": "rs_test", "summary": []}
+REMOVAL = {"type": "reasoning", "action": "removed", "id": "rs_test", "reason": "turn_boundary"}
 
 
 @pytest.mark.parametrize("opaque", [None, "synthetic-v1+/=", "synthetic-v2:☃"])
@@ -77,6 +78,44 @@ def test_preserves_commentary_before_an_answer(phase: str | None) -> None:
     assert isinstance(history, list)
     assert history[1:-1] == output
     assert "phase" not in history[0] and "phase" not in history[-1]
+
+
+@pytest.mark.parametrize(
+    ("transformations", "removed"),
+    [
+        (None, False),
+        ([], False),
+        (REMOVAL, False),
+        ([None], False),
+        ([{"type": "reasoning"}], False),
+        ([{"action": "removed"}], False),
+        ([REMOVAL], True),
+        ([None, REMOVAL], True),
+        ([REMOVAL, REMOVAL], True),
+    ],
+)
+def test_command_reports_removed_reasoning_once(
+    transformations: object, removed: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sends = 0
+
+    def handle(_request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        body: dict[str, object] = {"id": "resp_test", "object": "response", "status": "completed", "output": [MESSAGE]}
+        if sends == 1:
+            body["output"] = [{**REASONING, "encrypted_content": "synthetic-private-opaque"}, MESSAGE]
+        elif transformations is not None:
+            body["input_transformations"] = transformations
+        return httpx2.Response(200, json=body)
+
+    with OpenAI(api_key="fixture", http_client=httpx2.Client(transport=httpx2.MockTransport(handle))) as client:
+        main(client, model="fixture")
+
+    assert sends == 2
+    captured = capsys.readouterr()
+    assert captured.out == "Second turn completed.\n"
+    assert captured.err == ("The API removed at least one reasoning item from the second request.\n" if removed else "")
 
 
 @pytest.mark.parametrize("lost_turn", [1, 2])
