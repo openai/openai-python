@@ -86,11 +86,13 @@ class Operation:
     _target: UUID | None = field(default=None, repr=False)
 
     def stop_locally(self, reason: Literal["blocked", "user_stop"]) -> None:
-        self.outcome = reason
         if reason == "blocked":
             self.blocked = True
         else:
             self.stop_requested = True
+            if self.first_delivery is not None:
+                return  # The job already delivered its result.
+        self.outcome = reason
         self.elapsed = monotonic() - self.started
 
     def _matches(self, action: Action, request: httpx2.Request) -> bool:
@@ -114,8 +116,6 @@ class Operation:
         """Run one SDK call at a time per job. Use the same checkpoint for follow-ups."""
         call = Invocation(action)
         self.calls.append(call)
-        was_completed = self.outcome == "completed"
-        self.outcome = "unknown"
 
         def send(request: httpx2.Request) -> httpx2.Response:
             if not self._matches(action, request):
@@ -145,7 +145,7 @@ class Operation:
                 if action != "create":
                     call.matched = False
                     return
-                self.outcome = result.kind
+                call.result = result.kind
                 if result.kind == "user_stop":
                     self.stop_requested = True
             else:
@@ -160,17 +160,17 @@ class Operation:
                 elif target != self._target:
                     call.matched = False
                     return
-                self.outcome = background_discounted.job_status(result)
-                if self.outcome == "completed" and not isinstance(getattr(result, "output", None), list):
-                    self.outcome = "unknown"
+                call.result = background_discounted.job_status(result)
+                if call.result == "completed" and not isinstance(getattr(result, "output", None), list):
+                    call.result = "unknown"
                 # Set stop_requested from the application, never from the HTTP status.
-                if self.outcome == "cancelled" and self.stop_requested:
-                    self.outcome = "user_stop"
-            call.result = self.outcome
+                if call.result == "cancelled" and self.stop_requested:
+                    call.result = "user_stop"
             # A pre-existing receipt can't acknowledge this result, even if
             # both events have the same timestamp. The inbox is append-only.
             if (
-                self.outcome == "completed"
+                call.result == "completed"
+                and self.outcome != "user_stop"
                 and self._completed_at is None
                 and call.linked
                 and call.sdk_outcome == "success"
@@ -178,10 +178,17 @@ class Operation:
             ):
                 self._completed_at = monotonic()
         finally:
-            # A failed GET of the same job leaves its verified result intact.
-            # Keep the failed call and let its exception propagate.
-            if was_completed and action == "retrieve" and call.statuses and call.linked and call.sdk_outcome == "error":
-                self.outcome = "completed"
+            # An interrupted read of this job cannot undo its verified result.
+            # Keep the call's own outcome and let errors and cancellation propagate.
+            interrupted_recheck = (
+                self.outcome == "completed"
+                and action == "retrieve"
+                and bool(call.statuses)
+                and call.linked
+                and call.sdk_outcome in ("error", "cancelled")
+            )
+            if self.outcome != "user_stop" and not interrupted_recheck:
+                self.outcome = call.result
             self.elapsed = monotonic() - self.started
 
     @property

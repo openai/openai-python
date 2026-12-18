@@ -4,6 +4,7 @@ import json
 import socket
 import asyncio
 from uuid import uuid4
+from typing import AsyncIterator
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -218,6 +219,59 @@ async def test_failed_recheck_preserves_delivery(tmp_path: Path) -> None:
     assert job.outcome == "completed" and job.clean_completion and job.first_delivery == first
     job.inbox.append(Receipt(job.key))
     assert len(job.deliveries) == 2 and not job.clean_completion
+
+
+@pytest.mark.parametrize("case", ["same_job", "early_stop", "late_stop", "wrong_id", "unlinked"])
+async def test_cancelled_recheck(case: str) -> None:
+    job = Operation()
+    await job.invoke("create", lambda _: reply(), create)
+    if case != "early_stop":
+        job.inbox.append(Receipt(job.key))
+        assert job.clean_completion
+    first = job.first_delivery
+
+    async def body() -> AsyncIterator[bytes]:
+        # Cancel the read after the GET has received headers.
+        yield b"{"
+        if case in ("early_stop", "late_stop"):
+            job.stop_locally("user_stop")
+        task = asyncio.current_task()
+        assert task is not None
+        task.cancel()
+        await asyncio.sleep(0)
+
+    async def retrieve(sdk: AsyncOpenAI) -> Response:
+        if case == "unlinked":
+            sdk = sdk.with_options(on_call_finished=None)
+        return await sdk.responses.retrieve("resp_other" if case == "wrong_id" else "resp_private")
+
+    poll = asyncio.create_task(job.invoke("retrieve", lambda _: httpx2.Response(200, content=body()), retrieve))
+    with pytest.raises(asyncio.CancelledError):
+        await poll
+    call = job.calls[-1]
+    assert call.statuses == [200] and call.result == "unknown"
+    assert call.sdk_outcome == (None if case == "unlinked" else "cancelled")
+    assert job.stop_requested == (case in ("early_stop", "late_stop"))
+    if case in ("same_job", "late_stop"):
+        assert job.outcome == "completed" and job.clean_completion and job.first_delivery == first
+        job.inbox.append(Receipt(job.key))
+    elif case == "early_stop":
+        assert job.outcome == "user_stop" and job.first_delivery is None
+        await job.invoke("retrieve", lambda _: reply(), retrieve)
+        assert job.calls[-1].result == "completed" and job.outcome == "user_stop"
+    else:
+        assert not job.linked
+    assert not job.clean_completion
+
+
+async def test_completed_job_can_win_a_cancel_race() -> None:
+    job = Operation()
+    await job.invoke("create", lambda _: reply("queued"), create)
+    job.stop_requested = True
+    await job.invoke("cancel", lambda _: reply(), lambda sdk: sdk.responses.cancel("resp_private"))
+    assert job.outcome == "completed" and not job.clean_completion
+    job.inbox.append(Receipt(job.key))
+    assert job.stop_requested and job.clean_completion
 
 
 @pytest.mark.parametrize("new_create", [True, False])
