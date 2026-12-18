@@ -11,10 +11,14 @@ __all__ = ["HostedSkillParam", "HostedSkillParamSkillReference", "HostedSkillPar
 
 
 class HostedSkillParamSkillReference(TypedDict, total=False):
-    """References a skill uploaded through the Skills API."""
+    """References a skill by ID."""
 
     skill_id: Required[str]
-    """The ID of the skill created through `/v1/skills`."""
+    """A project skill ID from `/v1/skills`.
+
+    Beta agent environments also accept OpenAI skills by ID, such as
+    `openai/diagnose-ci-jobs`.
+    """
 
     type: Required[Literal["skill_reference"]]
     """The type of the object. Always `skill_reference`."""

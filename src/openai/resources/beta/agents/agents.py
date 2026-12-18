@@ -123,6 +123,7 @@ class Agents(SyncAPIResource):
         *,
         model: str,
         compaction: Optional[agent_create_params.Compaction] | Omit = omit,
+        default_environment: Optional[agent_create_params.DefaultEnvironment] | Omit = omit,
         experimental: agent_create_params.Experimental | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -148,6 +149,9 @@ class Agents(SyncAPIResource):
           model: The model to use for the agent. The requested model name is preserved.
 
           compaction: Context compaction settings.
+
+          default_environment: The default environment for new sessions. Omit it to choose an environment at
+              session creation.
 
           experimental: Experimental agent settings. All experimental features default to disabled.
 
@@ -195,6 +199,7 @@ class Agents(SyncAPIResource):
                     "model": model,
                     "service_tier": service_tier,
                     "compaction": compaction,
+                    "default_environment": default_environment,
                     "experimental": experimental,
                     "instructions": instructions,
                     "metadata": metadata,
@@ -261,6 +266,7 @@ class Agents(SyncAPIResource):
         agent_id: str,
         *,
         compaction: Optional[agent_update_params.Compaction] | Omit = omit,
+        default_environment: Optional[agent_update_params.DefaultEnvironment] | Omit = omit,
         experimental: agent_update_params.Experimental | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -285,6 +291,12 @@ class Agents(SyncAPIResource):
 
         Args:
           compaction: Context compaction settings.
+
+          default_environment: Change the default environment for future sessions. Omit to keep it or pass null
+              to remove it. With the same environment type, omitted or null fields keep their
+              saved values. Each supplied value replaces the whole field. Supplying `env`
+              replaces even the variables hidden by GET. Changing the type replaces the whole
+              environment.
 
           experimental: Experimental settings to merge by key. Omitted settings keep their current
               values.
@@ -337,6 +349,7 @@ class Agents(SyncAPIResource):
                     "model": model,
                     "service_tier": service_tier,
                     "compaction": compaction,
+                    "default_environment": default_environment,
                     "experimental": experimental,
                     "instructions": instructions,
                     "metadata": metadata,
@@ -506,6 +519,7 @@ class AsyncAgents(AsyncAPIResource):
         *,
         model: str,
         compaction: Optional[agent_create_params.Compaction] | Omit = omit,
+        default_environment: Optional[agent_create_params.DefaultEnvironment] | Omit = omit,
         experimental: agent_create_params.Experimental | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -531,6 +545,9 @@ class AsyncAgents(AsyncAPIResource):
           model: The model to use for the agent. The requested model name is preserved.
 
           compaction: Context compaction settings.
+
+          default_environment: The default environment for new sessions. Omit it to choose an environment at
+              session creation.
 
           experimental: Experimental agent settings. All experimental features default to disabled.
 
@@ -578,6 +595,7 @@ class AsyncAgents(AsyncAPIResource):
                     "model": model,
                     "service_tier": service_tier,
                     "compaction": compaction,
+                    "default_environment": default_environment,
                     "experimental": experimental,
                     "instructions": instructions,
                     "metadata": metadata,
@@ -644,6 +662,7 @@ class AsyncAgents(AsyncAPIResource):
         agent_id: str,
         *,
         compaction: Optional[agent_update_params.Compaction] | Omit = omit,
+        default_environment: Optional[agent_update_params.DefaultEnvironment] | Omit = omit,
         experimental: agent_update_params.Experimental | Omit = omit,
         instructions: Optional[str] | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
@@ -668,6 +687,12 @@ class AsyncAgents(AsyncAPIResource):
 
         Args:
           compaction: Context compaction settings.
+
+          default_environment: Change the default environment for future sessions. Omit to keep it or pass null
+              to remove it. With the same environment type, omitted or null fields keep their
+              saved values. Each supplied value replaces the whole field. Supplying `env`
+              replaces even the variables hidden by GET. Changing the type replaces the whole
+              environment.
 
           experimental: Experimental settings to merge by key. Omitted settings keep their current
               values.
@@ -720,6 +745,7 @@ class AsyncAgents(AsyncAPIResource):
                     "model": model,
                     "service_tier": service_tier,
                     "compaction": compaction,
+                    "default_environment": default_environment,
                     "experimental": experimental,
                     "instructions": instructions,
                     "metadata": metadata,

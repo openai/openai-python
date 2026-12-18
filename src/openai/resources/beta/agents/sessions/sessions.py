@@ -41,7 +41,7 @@ from .artifacts import (
     AsyncArtifactsWithStreamingResponse,
 )
 from ....._types import Body, Omit, Query, Headers, NotGiven, SequenceNotStr, omit, not_given
-from ....._utils import path_template, required_args, maybe_transform, async_maybe_transform
+from ....._utils import path_template, maybe_transform, async_maybe_transform
 from ....._compat import cached_property
 from .turns.turns import (
     Turns,
@@ -171,7 +171,7 @@ class Sessions(SyncAPIResource):
     def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
         access_programs: session_create_params.AccessPrograms | Omit = omit,
@@ -197,7 +197,7 @@ class Sessions(SyncAPIResource):
     def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
         stream: Literal[True],
@@ -223,7 +223,7 @@ class Sessions(SyncAPIResource):
     def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
         stream: bool,
@@ -245,11 +245,10 @@ class Sessions(SyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AgentSession | AgentSessionEventStream[OutputT]: ...
 
-    @required_args(["environment"], ["environment", "stream"])
     def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, ToolHandler] | None = None,
         access_programs: session_create_params.AccessPrograms | Omit = omit,
@@ -275,10 +274,10 @@ class Sessions(SyncAPIResource):
             self,
             {
                 "stream": stream,
-                "environment": environment,
                 "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
+                "environment": environment,
                 "events": events,
                 "expires_after": expires_after,
                 "input": input,
@@ -648,7 +647,7 @@ class AsyncSessions(AsyncAPIResource):
     async def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
         access_programs: session_create_params.AccessPrograms | Omit = omit,
@@ -674,7 +673,7 @@ class AsyncSessions(AsyncAPIResource):
     async def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
         stream: Literal[True],
@@ -700,7 +699,7 @@ class AsyncSessions(AsyncAPIResource):
     async def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
         stream: bool,
@@ -722,11 +721,10 @@ class AsyncSessions(AsyncAPIResource):
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> AgentSession | AsyncAgentSessionEventStream[OutputT]: ...
 
-    @required_args(["environment"], ["environment", "stream"])
     async def create(
         self,
         *,
-        environment: EnvironmentParam,
+        environment: EnvironmentParam | Omit = omit,
         output_type: type[OutputT] | None = None,
         tool_handlers: Mapping[str, AsyncToolHandler] | None = None,
         access_programs: session_create_params.AccessPrograms | Omit = omit,
@@ -752,10 +750,10 @@ class AsyncSessions(AsyncAPIResource):
             self,
             {
                 "stream": stream,
-                "environment": environment,
                 "access_programs": access_programs,
                 "agent": agent,
                 "agent_id": agent_id,
+                "environment": environment,
                 "events": events,
                 "expires_after": expires_after,
                 "input": input,

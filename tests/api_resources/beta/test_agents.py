@@ -33,6 +33,7 @@ class TestAgents:
         agent = client.beta.agents.create(
             model="model",
             compaction={"async_": True},
+            default_environment={"type": "none"},
             experimental={"time_awareness": True},
             instructions="instructions",
             metadata={"foo": "string"},
@@ -137,6 +138,7 @@ class TestAgents:
         agent = client.beta.agents.update(
             agent_id="agent_id",
             compaction={"async_": True},
+            default_environment={"type": "none"},
             experimental={"time_awareness": True},
             instructions="instructions",
             metadata={"foo": "string"},
@@ -289,6 +291,7 @@ class TestAsyncAgents:
         agent = await async_client.beta.agents.create(
             model="model",
             compaction={"async_": True},
+            default_environment={"type": "none"},
             experimental={"time_awareness": True},
             instructions="instructions",
             metadata={"foo": "string"},
@@ -393,6 +396,7 @@ class TestAsyncAgents:
         agent = await async_client.beta.agents.update(
             agent_id="agent_id",
             compaction={"async_": True},
+            default_environment={"type": "none"},
             experimental={"time_awareness": True},
             instructions="instructions",
             metadata={"foo": "string"},
