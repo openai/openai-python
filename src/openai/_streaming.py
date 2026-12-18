@@ -123,6 +123,9 @@ class Stream(Generic[_T]):
                         cast_to=cast_to,
                         response=response,
                     )
+                # Do not retain the previous raw event and its JSON while
+                # waiting for the next one to be read and decoded.
+                del sse, data
         finally:
             # Ensure the response is closed even if the consumer doesn't read all data
             response.close()
@@ -185,6 +188,7 @@ class AsyncStream(Generic[_T]):
                 cleanup.push_async_callback(_close_paused, events)
                 async for sse in events:
                     yield sse
+                    del sse
             except timeout_exceptions() as err:
                 raise APITimeoutError(request=self.response.request) from err
             except request_exceptions() as err:
@@ -250,6 +254,9 @@ class AsyncStream(Generic[_T]):
                         cast_to=cast_to,
                         response=response,
                     )
+                # Do not retain the previous raw event and its JSON while
+                # waiting for the next one to be read and decoded.
+                del sse, data
         except BaseException as exc:
             # Explicit close injects GeneratorExit and must still report transport errors.
             failed = not isinstance(exc, GeneratorExit)
@@ -450,6 +457,7 @@ class SSEDecoder:
             sse = self.decode(line.decode())
             if sse:
                 yield sse
+                del sse
 
     def iter_bytes(self, iterator: Iterator[bytes]) -> Iterator[ServerSentEvent]:
         """Given raw binary data, yield every event encountered."""
@@ -468,6 +476,7 @@ class SSEDecoder:
             async for chunk in iterator:
                 for sse in self._decode_lines(decoder.feed(chunk)):
                     yield sse
+                    del sse
             for sse in self._decode_lines(decoder.finish()):
                 yield sse
         finally:
