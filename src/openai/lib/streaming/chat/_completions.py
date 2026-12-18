@@ -105,7 +105,11 @@ class ChatCompletionStream(Generic[ResponseFormatT]):
 
     def until_done(self) -> Self:
         """Blocks until the stream has been consumed."""
-        consume_sync_iterator(self)
+        self._state._draining = type(self) is ChatCompletionStream
+        try:
+            consume_sync_iterator(self)
+        finally:
+            self._state._draining = False
         return self
 
     @property
@@ -229,7 +233,11 @@ class AsyncChatCompletionStream(Generic[ResponseFormatT]):
 
     async def until_done(self) -> Self:
         """Blocks until the stream has been consumed."""
-        await consume_async_iterator(self)
+        self._state._draining = type(self) is AsyncChatCompletionStream
+        try:
+            await consume_async_iterator(self)
+        finally:
+            self._state._draining = False
         return self
 
     @property
@@ -321,6 +329,7 @@ class ChatCompletionStreamState(Generic[ResponseFormatT]):
     ) -> None:
         self.__current_completion_snapshot: ParsedChatCompletionSnapshot | None = None
         self.__choice_event_states: list[ChoiceEventState] = []
+        self._draining = False
 
         self._input_tools = [tool for tool in input_tools] if is_given(input_tools) else []
         self._response_format = response_format
@@ -499,13 +508,19 @@ class ChatCompletionStreamState(Generic[ResponseFormatT]):
     ) -> list[ChatCompletionStreamEvent[ResponseFormatT]]:
         events_to_fire: list[ChatCompletionStreamEvent[ResponseFormatT]] = []
 
-        events_to_fire.append(
-            build(ChunkEvent, type="chunk", chunk=chunk, snapshot=completion_snapshot),
-        )
+        if not self._draining:
+            events_to_fire.append(
+                build(ChunkEvent, type="chunk", chunk=chunk, snapshot=completion_snapshot),
+            )
 
         for choice in chunk.choices:
             choice_state = self._get_choice_state(choice)
             choice_snapshot = completion_snapshot.choices[choice.index]
+
+            # Only finish reasons and tool calls can trigger additional parsing
+            # or choice-state changes. Other delta events are discarded by until_done().
+            if self._draining and not choice_snapshot.finish_reason and not choice.delta.tool_calls:  # ty: ignore[redundant-condition]
+                continue
 
             if choice.delta.content is not None and choice_snapshot.message.content is not None:
                 events_to_fire.append(
