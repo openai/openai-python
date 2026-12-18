@@ -63,6 +63,13 @@ def test_decode_preserves_response_and_non_string_vectors(encoding_format: Omit 
     assert parsed.model == "text-embedding-3-small"
 
 
+def test_float_vectors_preserve_numeric_coercion() -> None:
+    values = [0.5, 1, 2**53 + 1]
+    vector = make_response(values).data[0].embedding
+    assert vector == values
+    assert [type(value) for value in vector] == [float, float, int]
+
+
 def test_decode_checks_numpy_once_per_response(monkeypatch: pytest.MonkeyPatch) -> None:
     checks = 0
 
