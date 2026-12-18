@@ -309,7 +309,7 @@ async def test_unconfirmed_or_mismatched_denial_cannot_pause(
         assert results["2"].state == "completed"
 
 
-@pytest.mark.parametrize("config", ["other endpoint", "credential alias", "override"])
+@pytest.mark.parametrize("config", ["other endpoint", "credential alias", "override", "hook"])
 async def test_require_trusted_profile_before_any_send(tmp_path: Path, config: str) -> None:
     calls = []
 
@@ -323,6 +323,12 @@ async def test_require_trusted_profile_before_any_send(tmp_path: Path, config: s
             sdk = sdk.with_options(base_url="https://untrusted.test/v1")
         elif config == "override":
             sdk = sdk.with_options(default_headers={"Authorization": "Bearer synthetic-other"})
+        elif config == "hook":
+
+            async def swap_key(request: httpx2.Request) -> None:
+                request.headers["Authorization"] = "Bearer synthetic-other"
+
+            sdk._client.event_hooks["request"].append(swap_key)
         profile = Profile(sdk, "a", "b", "synthetic-key" if config == "credential alias" else "c")
         with pytest.raises(ValueError, match="fixed OpenAI API key"):
             await runner.run([Job("1", [[1]], profile, "one-pool")])

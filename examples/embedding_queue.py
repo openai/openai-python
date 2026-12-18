@@ -100,6 +100,7 @@ class Profile:
             or client._api_key_provider is not None
             or client._client.follow_redirects
             or client._client.auth is not None
+            or any(client._client.event_hooks.values())
             or any(
                 h.lower() in ("authorization", "openai-project", "openai-organization") for h in client._custom_headers
             )
@@ -253,14 +254,16 @@ class _NoSend(Exception):
 class SharedBilling:
     """Share billing pauses across local processes with QueueRunner(..., billing=SharedBilling(path)).
 
-    Use one file in a private directory on one host. Workers must share a
-    monotonic clock. Use stable, nonsecret job names and profile aliases from
-    trusted configuration. Give each credential its own key alias. Disable
-    transport retries and redirects. Keep the file while jobs are outstanding.
+    Use a private file and a shared monotonic clock on one host during one boot.
+    Keep the file, job names and routing fixed. Use nonsecret aliases from
+    trusted configuration and a new key alias for each credential. If aliases
+    differ from account IDs, set organization and project on the client. Use
+    a trusted transport without retries, redirects or HTTP hooks.
 
-    Result.billing.path identifies the account privately. Select that account
-    when you follow the printed link. Read snapshot(profile)[scope] before
-    you independently verify a balance or limit change for that exact scope.
+    For a paused result, select the account in result.billing.path privately.
+    Use show_billing_notice(result.billing.code) to show the fixed link again.
+    Read snapshot(profile)[scope] before you independently verify a balance
+    or limit change for that exact scope.
     Then pass the snapshot to confirm_change(). If it returns False, check
     again. Local generations cannot tell you how current a remote balance is.
 
