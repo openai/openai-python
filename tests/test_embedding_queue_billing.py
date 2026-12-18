@@ -570,7 +570,8 @@ async def test_peers_get_a_full_window_after_cooldown(
         assert sent[3] >= sent[2] + 1
 
 
-async def test_funded_jobs_can_wait_for_another_sqlite_writer(tmp_path: Path) -> None:
+@pytest.mark.parametrize("begin", ["BEGIN IMMEDIATE", "BEGIN EXCLUSIVE"])
+async def test_funded_jobs_can_wait_for_another_sqlite_writer(tmp_path: Path, begin: str) -> None:
     path = tmp_path / "billing.db"
     calls = []
 
@@ -586,13 +587,19 @@ async def test_funded_jobs_can_wait_for_another_sqlite_writer(tmp_path: Path) ->
         assert calls == [1] and paused["2"].billing == paused["1"].billing
         assert paused["1"].billing and billing.confirm_change(paused["1"].billing)
         with closing(sqlite3.connect(path, check_same_thread=False)) as writer:
-            writer.execute("BEGIN IMMEDIATE")
-            release = threading.Timer(0.400, writer.commit)
-            release.start()
+            writer.execute(begin)
+            if begin == "BEGIN EXCLUSIVE":
+                # The deadline read must yield so the event loop can release the lock.
+                release_read = asyncio.get_running_loop().call_later(0.400, writer.commit)
+                cleanup = release_read.cancel
+            else:
+                release = threading.Timer(0.400, writer.commit)
+                release.start()
+                cleanup = release.join
             try:
                 funded = await runner.run(jobs, workers=1)
             finally:
-                release.join()
+                cleanup()
         assert calls == [1, 1, 2]
         assert all(r.output and r.output.data[0].embedding == [0.5] for r in funded.values())
 

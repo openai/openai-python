@@ -326,8 +326,8 @@ class SharedBilling:
         # Allow SQLite's normal busy timeout to record replies even after the job deadline.
         timeout = 5.0
         if end is not None:
-            # Workers resuming together can spend several SQLite backoffs acquiring the writer lock.
-            timeout = max(0.0, min(1.0 if write else 0.25, end - asyncio.get_running_loop().time()))
+            # A busy deadline read yields to other jobs. Writes still acquire the lock atomically.
+            timeout = max(0.0, min(1.0, end - asyncio.get_running_loop().time())) if write else 0.0
         with closing(sqlite3.connect(self.path, timeout=timeout)) as db, db:
             if write:
                 db.execute("BEGIN IMMEDIATE")
@@ -378,6 +378,20 @@ class SharedBilling:
                 db.execute("INSERT OR IGNORE INTO jobs VALUES (?, ?, 0)", (job._id, end))
             row = db.execute("SELECT deadline FROM jobs WHERE id = ?", (job._id,)).fetchone()
             return min(end, row[0]) if row else end
+
+    async def _resume_deadline(self, job: Job, end: float) -> float:
+        loop = asyncio.get_running_loop()
+        until = min(end, loop.time() + 1.0)
+        while True:
+            try:
+                return self._deadline(job, end, start=False)
+            except sqlite3.OperationalError as error:
+                # Python 3.10 exposes only the message. Never retry a write or a different error.
+                if getattr(error, "sqlite_errorname", str(error)) not in ("SQLITE_BUSY", "database is locked"):
+                    raise
+                await asyncio.sleep(max(0.0, min(0.010, until - loop.time())))
+                if loop.time() >= until:
+                    raise
 
     def _rejected(self, job: Job, unsent_probe: BillingState | None = None) -> None:
         with self._transaction() as db:
@@ -637,7 +651,7 @@ class QueueRunner:
         job, tokens = item.job, item.tokens
         if self.billing is not None and item.end is None:
             # Waiting for the runner lock counts against a resumed job's saved deadline.
-            end = self.billing._deadline(job, end, start=False)
+            end = await self.billing._resume_deadline(job, end)
         item.dispatch.clear()
         previous = progress[job.name]
         attempts = previous.attempts
