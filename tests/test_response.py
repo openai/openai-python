@@ -1,5 +1,7 @@
+import sys
 import json
 from typing import Any, List, Union, cast
+from decimal import Decimal
 from typing_extensions import Annotated
 
 import httpx2
@@ -17,6 +19,7 @@ from openai._response import (
 )
 from openai._streaming import Stream
 from openai._base_client import FinalRequestOptions
+from openai._utils._json import parse_response_json
 
 from .utils import rich_print_str
 
@@ -326,3 +329,55 @@ async def test_async_response_parse_expect_model_union_non_json_content(async_cl
     obj = await response.parse(to=cast(Any, Union[CustomModel, OtherModel]))
     assert isinstance(obj, str)
     assert obj == "foo"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+def test_large_json_preserves_transport_decoding(encoding: str) -> None:
+    body = {"image": "A" * (1024 * 1024), "text": "A house 🏠", "values": [1.2345, 2**80, None]}
+    raw = httpx2.Response(200, content=json.dumps(body, ensure_ascii=False).encode(encoding))
+    assert parse_response_json(raw) == body
+
+
+def test_large_json_falls_back_to_transport_semantics(monkeypatch: pytest.MonkeyPatch) -> None:
+    padding = b" " * (1024 * 1024)
+    raw = httpx2.Response(200, content=padding + b'{"a":1, "b":"\\udfff", "a":2}')
+    assert parse_response_json(raw) == raw.json()
+
+    broken = httpx2.Response(200, content=padding + b"[1,")
+    with pytest.raises(json.JSONDecodeError) as error:
+        parse_response_json(broken)
+    assert error.value.pos == len(broken.content)
+
+    monkeypatch.setattr(broken, "json", lambda: {"custom": True})
+    assert parse_response_json(broken) == {"custom": True}
+
+
+@pytest.mark.parametrize("on_class", [False, True])
+def test_large_json_preserves_decoder_proxy(monkeypatch: pytest.MonkeyPatch, on_class: bool) -> None:
+    raw = httpx2.Response(200, content=b" " * (1024 * 1024) + b'{"amount":1.0000000000000000001}')
+    original = raw.json
+
+    class Decoder:
+        __wrapped__ = original
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(original, name)
+
+        def __call__(self) -> Any:
+            return original(parse_float=Decimal)
+
+    monkeypatch.setattr(httpx2.Response if on_class else raw, "json", Decoder())
+    assert parse_response_json(raw) == {"amount": Decimal("1.0000000000000000001")}
+
+
+def test_large_json_respects_custom_integer_limit() -> None:
+    if not hasattr(sys, "set_int_max_str_digits"):
+        pytest.skip("No process-wide integer digit limit")
+    previous = sys.get_int_max_str_digits()
+    try:
+        sys.set_int_max_str_digits(640)
+        raw = httpx2.Response(200, content=b" " * (1024 * 1024) + b"1" * 641)
+        with pytest.raises(ValueError, match="640"):
+            parse_response_json(raw)
+    finally:
+        sys.set_int_max_str_digits(previous)

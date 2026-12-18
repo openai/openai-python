@@ -31,6 +31,7 @@ from ._models import BaseModel, is_basemodel, add_request_id
 from ._constants import RAW_RESPONSE_HEADER
 from ._streaming import Stream, AsyncStream, is_stream_class_type, extract_stream_chunk_type
 from ._exceptions import APIResponseValidationError
+from ._utils._json import parse_response_json
 
 if TYPE_CHECKING:
     from ._models import FinalRequestOptions
@@ -331,7 +332,7 @@ class LegacyAPIResponse(Generic[R]):
             # handle the response however you need to.
             return response.text  # ty: ignore[invalid-explicit-return]
 
-        data = response.json()
+        data = parse_response_json(response)
 
         # cast_to is validated above and preserves the response generic through dynamic parsing.
         return self._client._process_response_data(  # ty: ignore[invalid-explicit-return]
