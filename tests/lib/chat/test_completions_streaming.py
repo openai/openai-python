@@ -85,6 +85,50 @@ async def test_chat_chunks_preserve_loose_fields(
     assert calls[0].function.to_dict() == expected
 
 
+def _message_chunk(delta: dict[str, Any]) -> ChatCompletionChunk:
+    return model_parse(
+        ChatCompletionChunk,
+        {
+            "id": "c",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "m",
+            "choices": [{"index": 0, "delta": delta}],
+        },
+    )
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_tool_snapshots_preserve_nested_field_sets(complete: bool) -> None:
+    state = ChatCompletionStreamState()
+    tool = {"index": 0, "type": "function", "function": {"name": "read", "arguments": "", "future": "ok"}}
+    if complete:
+        tool["id"] = "call"
+    state.handle_chunk(_message_chunk({"role": "assistant", "tool_calls": [tool]}))
+    state.handle_chunk(_message_chunk({"tool_calls": [{"index": 0, "function": {"arguments": "{}"}}]}))
+
+    calls = state.current_completion_snapshot.choices[0].message.tool_calls
+    assert calls and calls[0].function.arguments == "{}"
+    assert calls[0].function.to_dict()["future"] == "ok"
+    # The original optional tool list validates when complete, tracking extras.
+    # Missing required fields trigger loose construction instead.
+    assert ("index" in calls[0].model_fields_set) is (complete or PYDANTIC_V1)
+    assert ("future" in calls[0].function.model_fields_set) is (complete or PYDANTIC_V1)
+
+
+def test_stream_message_updates_keep_previous_values_and_extra_fields() -> None:
+    state = ChatCompletionStreamState()
+    messages = []
+    for delta in ({"role": "assistant", "content": "a"}, {"content": "b"}, {"content": "c", "future": "extra"}):
+        state.handle_chunk(_message_chunk(delta))
+        messages.append(state.current_completion_snapshot.choices[0].message)
+
+    assert [msg.content for msg in messages] == ["a", "ab", "abc"]
+    assert "parsed" not in messages[1].model_fields_set
+    assert messages[2].to_dict()["future"] == "extra"
+    assert ("future" in messages[2].model_fields_set) is PYDANTIC_V1
+
+
 @pytest.mark.respx2(base_url=base_url)
 def test_parse_nothing(client: OpenAI, respx2_mock: MockRouter, monkeypatch: pytest.MonkeyPatch) -> None:
     listener = _make_stream_snapshot_request(
