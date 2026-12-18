@@ -6,6 +6,7 @@ from typing import Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
 from .built_in_voice import BuiltInVoice
+from .speech_eagerness import SpeechEagerness
 from .custom_voice_param import CustomVoiceParam
 from .initial_item_param import InitialItemParam
 from .decision_trigger_param import DecisionTriggerParam
@@ -111,7 +112,7 @@ class Session(TypedDict, total=False):
     Model and startup configuration for the Live session that answers the incoming SIP call.
     """
 
-    model: Required[Union[str, Literal["gpt-live-1", "gpt-live-1.1"]]]
+    model: Required[Union[str, Literal["gpt-live-1", "gpt-live-1.1", "gpt-live-1.2"]]]
     """The Live model to use for the accepted call.
 
     Deprecated values:
@@ -160,6 +161,14 @@ class Session(TypedDict, total=False):
     """
     A stable identifier for your end user, used for safety monitoring and abuse
     detection.
+    """
+
+    speech_eagerness: SpeechEagerness
+    """How readily the model starts speaking during a pause.
+
+    Defaults to `medium`. With `low`, the model gives the caller more time to
+    continue speaking. With `high`, the model may reply sooner or interrupt a caller
+    who pauses to think. Immutable after startup.
     """
 
     store: bool

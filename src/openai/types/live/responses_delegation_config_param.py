@@ -567,6 +567,13 @@ class ResponsesDelegationConfigParam(TypedDict, total=False):
     model: Required[str]
     """The model used for server-owned Responses delegations."""
 
+    include_input_audio: bool
+    """
+    Whether to include audio from the most recent user turn alongside the transcript
+    in each delegated request. Requires a Responses model that supports audio input.
+    Set only at session creation. Defaults to false.
+    """
+
     instructions: Optional[str]
     """Instructions for the delegated Responses model, separate from Live instructions.
 
