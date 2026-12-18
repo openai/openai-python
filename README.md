@@ -447,6 +447,22 @@ Nested request parameters are [TypedDicts](https://docs.python.org/3/library/typ
 
 Typed requests and responses provide autocomplete and documentation within your editor. If you would like to see type errors in VS Code to help catch bugs earlier, set `python.analysis.typeCheckingMode` to `basic`.
 
+### Replay compacted history
+
+Convert the entire compacted output to input dictionaries in order. `to_dict()` keeps API field names, omitted fields and explicit nulls, including those in tool definitions. The cast tells the type checker that this history came from `compact()`. It does not validate arbitrary input.
+
+```python
+from typing import cast
+from openai.types.responses import ResponseInputParam
+
+compacted = client.responses.compact(model="gpt-6.2-sol", previous_response_id=response.id)
+history = cast(ResponseInputParam, [item.to_dict() for item in compacted.output])
+history.append({"role": "user", "content": "Continue."})
+client.responses.create(model="gpt-6.2-sol", input=history)
+```
+
+For `client.beta.responses`, use `BetaResponseInputParam` from `openai.types.beta` in the same conversion.
+
 ## Pagination
 
 List methods return one page at a time. To iterate over all files in your project,

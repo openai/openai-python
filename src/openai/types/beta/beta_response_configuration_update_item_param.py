@@ -5,6 +5,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .beta_tool_update import BetaToolUpdate
 from .beta_response_format_text_json_schema_config import BetaResponseFormatTextJSONSchemaConfig
 
 __all__ = [
@@ -82,8 +83,9 @@ class Text(BaseModel):
 class BetaResponseConfigurationUpdateItemParam(BaseModel):
     """An update to the conversation's response configuration.
 
-    Supply reasoning,
-    text, or both. Each setting stays in effect until a later update replaces it.
+    Supply one or more of
+    `reasoning`, `text`, and `tools`. Each setting stays in effect until a later
+    update changes it.
     """
 
     type: Literal["configuration_update"]
@@ -100,3 +102,13 @@ class BetaResponseConfigurationUpdateItemParam(BaseModel):
 
     text: Optional[Text] = None
     """The text output configuration for subsequent responses."""
+
+    tools: Optional[BetaToolUpdate] = None
+    """
+    On supported models, change which tools are available from this point in the
+    conversation. Use `add` or `remove`, or both for different tools. Use `replace`
+    on its own. For an existing MCP server, use references to enable or disable
+    methods. To change the server configuration, declare a new `server_label`. Keep
+    the top-level `tools` and earlier input items unchanged so the API can reuse the
+    cached prompt prefix.
+    """

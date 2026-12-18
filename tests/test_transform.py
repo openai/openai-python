@@ -7,6 +7,7 @@ from datetime import date, datetime
 from typing_extensions import Required, Annotated, TypedDict, NotRequired
 
 import pytest
+import pydantic
 
 from openai._types import Base64FileInput, omit, not_given
 from openai._utils import (
@@ -275,6 +276,15 @@ class MyModel(BaseModel):
 async def test_pydantic_model_to_dictionary(use_async: bool) -> None:
     assert cast(Any, await transform(MyModel(foo="hi!"), Any, use_async)) == {"foo": "hi!"}
     assert cast(Any, await transform(MyModel.construct(foo="hi!"), Any, use_async)) == {"foo": "hi!"}
+
+
+@parametrize
+async def test_caller_model_keeps_its_default_alias_policy(use_async: bool) -> None:
+    class CallerModel(pydantic.BaseModel):
+        value: str = pydantic.Field(alias="external")
+
+    model = CallerModel(external="fixture")
+    assert cast(Any, await transform(model, Any, use_async)) == {"value": "fixture"}
 
 
 @parametrize

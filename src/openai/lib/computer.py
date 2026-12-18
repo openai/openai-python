@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import json
 from abc import abstractmethod
 from copy import deepcopy
@@ -12,10 +13,13 @@ from inspect import isawaitable, iscoroutine
 from collections.abc import Mapping
 from typing_extensions import TypeAlias
 
+import pydantic
+
 from .. import OpenAI, AsyncOpenAI
 from .._types import Headers
 from .._utils import transform
 from .._compat import PYDANTIC_V1, model_copy, get_model_fields
+from .._models import validate_type
 from .._utils._json import openapi_dumps
 from ._tool_lifecycle import CloseStatus, ToolLifecycle, invoke, callable_flavor, rotated_idempotency_headers
 from ..types.responses import (
@@ -25,6 +29,7 @@ from ..types.responses import (
     ResponseOutputMessage,
     ResponseOutputRefusal,
     ResponseComputerToolCall,
+    ResponseConfigurationUpdateItem,
     computer_action as modern,
     response_computer_tool_call as legacy,
 )
@@ -122,6 +127,55 @@ class ComputerUseError(RuntimeError):
         self.response = response
 
 
+def _is_tool_update(item: Mapping[str, object]) -> bool:
+    kind = item.get("type")
+    return kind == "additional_tools" or (kind == "configuration_update" and "tools" in item)
+
+
+def _same_replay_fields(original: object, parsed: object) -> bool:
+    # Native float scores accept integers. Reject other coercions, including 1 == True.
+    if type(original) is int and type(parsed) is float:
+        return original == parsed
+    if type(original) is not type(parsed):
+        return False
+    if type(original) is dict:
+        left, right = cast(dict[str, object], original), cast(dict[str, object], parsed)
+        return left.keys() == right.keys() and all(
+            _same_replay_fields(value, right[key]) for key, value in left.items()
+        )
+    if type(original) is list:
+        items, values = cast(list[object], original), cast(list[object], parsed)
+        return len(items) == len(values) and all(
+            _same_replay_fields(item, value) for item, value in zip(items, values, strict=True)
+        )
+    return original == parsed
+
+
+def _valid_native_configuration_update(item: Mapping[str, object], *, clock_enabled: bool) -> bool:
+    # Output models allow None for omitted sections, but replay requires each supplied section to be an object.
+    sections = item.keys() & {"reasoning", "text"}
+    if _is_tool_update(item) or not sections or any(not isinstance(item[key], Mapping) for key in sections):
+        return False
+    try:
+        update = validate_type(type_=ResponseConfigurationUpdateItem, value=item)
+    except pydantic.ValidationError:
+        return False
+    # Pydantic v1 reserves "schema" and cannot validate the replay TypedDict directly.
+    # Unlike effort and strict, experimental and description can only be omitted, never null.
+    reasoning = update.reasoning
+    if reasoning is not None and "experimental" in reasoning.model_fields_set:
+        # Persistent reasoning requires the clock tool and omitted or null effort.
+        if reasoning.experimental is None or not clock_enabled or reasoning.effort is not None:
+            return False
+    if update.text is not None and update.text.format.type == "json_schema":
+        output_format = update.text.format
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", output_format.name):
+            return False
+        if "description" in output_format.model_fields_set and output_format.description is None:
+            return False
+    return _same_replay_fields(item, update.to_dict())
+
+
 def _prepare(params: ResponseCreateParamsNonStreaming, max_steps: object) -> ResponseCreateParamsNonStreaming:
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1:
         raise ValueError("max_steps must be a positive integer")
@@ -155,6 +209,8 @@ def _prepare(params: ResponseCreateParamsNonStreaming, max_steps: object) -> Res
     request["input"] = (
         [{"role": "user", "content": original_input}] if isinstance(original_input, str) else list(original_input)
     )
+    if any(_is_tool_update(item) for item in request["input"]):
+        raise ValueError("ComputerToolset does not support tool updates.")
     # Replay full history so the same loop works when response storage is disabled.
     request["include"] = list(dict.fromkeys([*(request.get("include") or []), "reasoning.encrypted_content"]))
     return request
@@ -365,6 +421,11 @@ def _calls(
         elif item.type == "reasoning":
             if not _valid_native_reasoning(item):
                 raise ComputerUseError("Response requires native reasoning content before replay", response)
+        elif item.type == "configuration_update":
+            if not _valid_native_configuration_update(item.to_dict(), clock_enabled=False):
+                raise ComputerUseError(
+                    "Response requires a valid non-tool configuration update before replay", response
+                )
         elif item.type == "compaction":
             if not isinstance(getattr(item, "id", None), str) or not isinstance(
                 getattr(item, "encrypted_content", None), str

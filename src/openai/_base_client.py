@@ -133,6 +133,42 @@ class _ReadErrorWithRetryAfter(Exception):
         )
 
 
+def _invalid_configuration_strict(data: object, cast_to: type) -> bool:
+    # Check the final wire values before Pydantic can coerce 1 or "true" into a boolean.
+    if not is_dict(data) or (
+        "output" not in data and data.get("type") not in ("response.output_item.done", "response.completed")
+    ):
+        return False
+
+    from .types.responses import Response, ResponseStreamEvent
+
+    if cast_to is Response:
+        output = data.get("output")
+    elif cast_to is ResponseStreamEvent and data.get("type") == "response.output_item.done":
+        output = [data.get("item")]
+    elif (
+        cast_to is ResponseStreamEvent
+        and data.get("type") == "response.completed"
+        and is_dict(body := data.get("response"))
+    ):
+        output = body.get("output")
+    else:
+        return False
+
+    if not is_list(output):
+        return False
+    for item in output:
+        if not is_dict(item) or item.get("type") != "configuration_update":
+            continue
+        text = item.get("text")
+        if not is_dict(text) or not is_dict(fmt := text.get("format")) or fmt.get("type") != "json_schema":
+            continue
+        strict = fmt.get("strict")
+        if strict is not None and not isinstance(strict, bool):
+            return True
+    return False
+
+
 def _wants_raw_response(options: FinalRequestOptions) -> bool:
     # Both with_raw_response and with_streaming_response set this header.
     return is_given(options.headers) and bool(options.headers.get(RAW_RESPONSE_HEADER))
@@ -867,6 +903,13 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         try:
             if inspect.isclass(cast_to) and issubclass(cast_to, ModelBuilderProtocol):
                 return cast(ResponseT, cast_to.build(response=response, data=data))
+
+            if _invalid_configuration_strict(data, cast_to):
+                raise APIResponseValidationError(
+                    response=response,
+                    body=data,
+                    message="Expected a boolean or null for configuration_update.text.format.strict.",
+                )
 
             if self._strict_response_validation:
                 # Temporary compatibility for the file-batch discriminator typo. Keep
