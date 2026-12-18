@@ -319,12 +319,22 @@ class SharedBilling:
             db.execute("CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, deadline REAL, claimed INTEGER)")
 
     @contextmanager
-    def _transaction(self, end: float | None = None) -> Generator[sqlite3.Connection, None, None]:
+    def _transaction(
+        self, end: float | None = None, *, write: bool = True
+    ) -> Generator[sqlite3.Connection, None, None]:
         # Keep transactions short. Never hold a database lock while awaiting a request.
         # Allow SQLite's normal busy timeout to record replies even after the job deadline.
-        timeout = 5.0 if end is None else max(0.0, min(0.25, end - asyncio.get_running_loop().time()))
+        timeout = 5.0
+        if end is not None:
+            # Workers resuming together can spend several SQLite backoffs acquiring the writer lock.
+            timeout = max(0.0, min(1.0 if write else 0.25, end - asyncio.get_running_loop().time()))
         with closing(sqlite3.connect(self.path, timeout=timeout)) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            if write:
+                db.execute("BEGIN IMMEDIATE")
+                if end is not None:
+                    # Only extend acquisition. Keep the commit wait short and within the job's deadline.
+                    remaining = max(0.0, min(0.25, end - asyncio.get_running_loop().time()))
+                    db.execute(f"PRAGMA busy_timeout = {int(remaining * 1000)}")
             yield db
 
     @staticmethod
@@ -362,11 +372,12 @@ class SharedBilling:
         """Call only after verifying a balance or cap change for this scope. False means verify again."""
         return self._change(before, None) is not None
 
-    def _deadline(self, job: Job, end: float) -> float:
-        with self._transaction(end) as db:
-            db.execute("INSERT OR IGNORE INTO jobs VALUES (?, ?, 0)", (job._id, end))
-            original = db.execute("SELECT deadline FROM jobs WHERE id = ?", (job._id,)).fetchone()[0]
-            return min(end, original)
+    def _deadline(self, job: Job, end: float, *, start: bool) -> float:
+        with self._transaction(end, write=start) as db:
+            if start:
+                db.execute("INSERT OR IGNORE INTO jobs VALUES (?, ?, 0)", (job._id, end))
+            row = db.execute("SELECT deadline FROM jobs WHERE id = ?", (job._id,)).fetchone()
+            return min(end, row[0]) if row else end
 
     def _rejected(self, job: Job, unsent_probe: BillingState | None = None) -> None:
         with self._transaction() as db:
@@ -560,7 +571,7 @@ class QueueRunner:
                             raise _Requeue
                     if self.billing is not None and item.end is None:
                         # A speculative pickup above must not start a durable deadline.
-                        original = self.billing._deadline(job, end)
+                        original = self.billing._deadline(job, end, start=True)
                         if asyncio.get_running_loop().time() >= original:
                             raise asyncio.TimeoutError("Queue deadline exceeded")
                         if original < end:
@@ -585,7 +596,9 @@ class QueueRunner:
                             wait -= admitted_at - now
                             if wait <= 0:
                                 continue  # Capacity refilled during the lock wait. Claim the send first.
-                        now = admitted_at
+                        else:
+                            # Only a ready send can start a window that elapsed during admission.
+                            now = admitted_at
                 if turn is None:
                     if now >= budget.reset_at:
                         budget.requests, budget.tokens = 0, 0
@@ -600,7 +613,7 @@ class QueueRunner:
                         return None
             if turn is None:
                 wait += random.uniform(0, 0.01)
-            if now + wait >= end:
+            if asyncio.get_running_loop().time() + wait >= end:
                 raise asyncio.TimeoutError("Queue deadline precedes next available capacity")
             if turn is not None:
                 await turn.wait()
@@ -612,6 +625,9 @@ class QueueRunner:
         # Bound each admission check. A speculative pickup alone does not start the job's deadline.
         end = item.end if item.end is not None else loop.time() + self.deadline
         job, tokens = item.job, item.tokens
+        if self.billing is not None and item.end is None:
+            # Waiting for the runner lock counts against a resumed job's saved deadline.
+            end = self.billing._deadline(job, end, start=False)
         item.dispatch.clear()
         previous = progress[job.name]
         attempts = previous.attempts

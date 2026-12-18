@@ -512,9 +512,70 @@ async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypa
         assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
 
 
-@pytest.mark.parametrize("reset_at", [0.0, 0.100, 0.300])
+async def test_funded_jobs_can_wait_for_another_sqlite_writer(tmp_path: Path) -> None:
+    path = tmp_path / "billing.db"
+    calls = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        return denial() if len(calls) == 1 else response()
+
+    async with client(reply) as sdk:
+        billing = SharedBilling(path)
+        runner = QueueRunner("synthetic", billing=billing)
+        jobs = [job(sdk, 1), job(sdk, 2)]
+        paused = await runner.run(jobs, workers=1)
+        assert calls == [1] and paused["2"].billing == paused["1"].billing
+        assert paused["1"].billing and billing.confirm_change(paused["1"].billing)
+        with closing(sqlite3.connect(path, check_same_thread=False)) as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            release = threading.Timer(0.400, writer.commit)
+            release.start()
+            try:
+                funded = await runner.run(jobs, workers=1)
+            finally:
+                release.join()
+        assert calls == [1, 1, 2]
+        assert all(r.output and r.output.data[0].embedding == [0.5] for r in funded.values())
+
+
+async def test_expired_resume_releases_worker_before_the_lock_opens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        return denial() if len(calls) <= 2 else response()
+
+    async with client(reply) as sdk:
+        billing = SharedBilling(tmp_path / "billing.db")
+        jobs = [job(sdk, n, key=str(n)) for n in (1, 2, 3)]
+
+        async def run() -> dict[str, Result]:
+            for item, deadline in ((jobs[0], 0.150), (jobs[1], 0.380)):
+                old = QueueRunner("synthetic", billing=billing, deadline=deadline)
+                pause = (await old.run([item]))[item.name].billing
+                assert pause and billing.confirm_change(pause)
+            fresh = QueueRunner("synthetic", billing=billing, request_limit=1, window=0.200)
+            async with fresh.lock:
+                resumed = asyncio.create_task(fresh.run(jobs[:2], workers=1))
+                await asyncio.sleep(0.200)
+                # The expired job's worker should already be waiting for job 2's turn.
+                other = asyncio.create_task(fresh.run(jobs[2:]))
+                await asyncio.sleep(0.050)
+            first, second = await asyncio.gather(resumed, other)
+            return {**first, **second}
+
+        results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
+        assert calls == [1, 2, 2, 3]
+        assert results["1"].attempts == 0 and isinstance(results["1"].error, asyncio.TimeoutError)
+        assert all(r.output and r.output.data[0].embedding == [0.5] for r in (results["2"], results["3"]))
+
+
+@pytest.mark.parametrize("reset_at,blocked_until", [(0.0, 0.0), (0.100, 0.0), (0.300, 0.0), (0.100, 0.200)])
 async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reset_at: float
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reset_at: float, blocked_until: float
 ) -> None:
     loop = asyncio.get_running_loop()
     calls = []
@@ -534,7 +595,7 @@ async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
 
     async with client(reply) as sdk:
         runner = QueueRunner("synthetic", billing=billing, request_limit=1, window=0.100, deadline=0.400)
-        runner.budgets["one-pool"] = Budget(requests=1, reset_at=reset_at)
+        runner.budgets["one-pool"] = Budget(requests=1, reset_at=reset_at, blocked_until=blocked_until)
         monkeypatch.setattr(billing, "_read", delayed_read)
 
         async def run() -> dict[str, Result]:
@@ -545,7 +606,8 @@ async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
 
         results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
         assert [n for n, _ in calls] == [1, 2]
-        assert max(0.150, reset_at) <= calls[0][1] < max(0.150, reset_at) + 0.020
+        ready = max(0.150, reset_at, blocked_until)
+        assert ready <= calls[0][1] < ready + 0.020
         assert calls[1][1] >= calls[0][1] + 0.100
         assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
 
