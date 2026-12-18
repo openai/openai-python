@@ -627,6 +627,11 @@ def _tagged_variants(union: type, field_name: str) -> dict[str, type]:
     return variants
 
 
+@lru_cache(maxsize=128)
+def _tagged_adapter(union: type, field_name: str) -> pydantic.TypeAdapter[object]:
+    return pydantic.TypeAdapter(Annotated[union, pydantic.Field(discriminator=field_name)])  # ty: ignore[invalid-type-form]
+
+
 def construct_type_unchecked(*, value: object, type_: type[_T]) -> _T:
     """Loose coercion to the expected type with construction of nested values.
 
@@ -676,20 +681,21 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
         validation_type = original_type or type_
         matched_type = None
         tag_field = meta[0].discriminator if meta and isinstance(meta[0], PropertyInfo) else None
-        if tag_field and original_type is None and type(value) is dict:
-            tag = value.get(tag_field)
-            if type(tag) is str:
-                try:
-                    matched_type = _tagged_variants(type_, tag_field).get(tag)
-                except TypeError:
-                    # Unhashable annotations cannot use the cache.
-                    pass
-                # Pydantic v2 shares nested schemas in a union validator.
-                # Keep it for envelopes like response.created and response.in_progress.
-                if matched_type is not None and (PYDANTIC_V1 or not any(type(v) is dict for v in value.values())):
-                    validation_type = matched_type
-
         try:
+            if tag_field and original_type is None and type(value) is dict:
+                tag = value.get(tag_field)
+                if type(tag) is str:
+                    try:
+                        matched_type = _tagged_variants(type_, tag_field).get(tag)
+                    except TypeError:
+                        # Unhashable annotations cannot use the cache.
+                        pass
+                    if matched_type is not None:
+                        if not PYDANTIC_V1 and any(type(v) is dict for v in value.values()):
+                            # Share nested schemas without validating the same
+                            # response against every lifecycle event.
+                            return _tagged_adapter(type_, tag_field).validate_python(value)
+                        validation_type = matched_type
             return validate_type(type_=validation_type, value=value)
         except Exception:
             pass

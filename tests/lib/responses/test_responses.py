@@ -10,10 +10,12 @@ from openai import OpenAI, AsyncOpenAI
 from tests.respx2 import MockRouter
 from openai._types import omit
 from openai._utils import assert_signatures_in_sync
-from openai._models import construct_type_unchecked
+from openai._models import construct_type, construct_type_unchecked
 from openai.types.responses import (
     Response,
+    ResponseStreamEvent,
     ResponseCreatedEvent,
+    ResponseCompletedEvent,
     ResponseTextDeltaEvent,
     ResponseOutputItemAddedEvent,
     response_create_params,
@@ -87,6 +89,38 @@ async def test_output_text_with_nullable_content(
     assert response.to_dict()["output"] == output
     assert response.output_text == expected
     assert response.to_dict()["output"] == output
+
+
+def test_completed_event_validates_the_nested_response_once() -> None:
+    conversions = 0
+
+    class Timestamp:
+        def __float__(self) -> float:
+            nonlocal conversions
+            conversions += 1
+            return 10.0
+
+    event = construct_type(
+        type_=ResponseStreamEvent,
+        value={
+            "type": "response.completed",
+            "sequence_number": "2",
+            "response": {
+                "id": "resp_test",
+                "created_at": Timestamp(),
+                "object": "response",
+                "model": "test",
+                "output": [],
+                "tools": [],
+                "parallel_tool_calls": True,
+                "tool_choice": "auto",
+            },
+        },
+    )
+    assert conversions == 1
+    assert isinstance(event, ResponseCompletedEvent)
+    assert event.sequence_number == 2
+    assert event.response.created_at == 10.0
 
 
 @pytest.mark.respx2(base_url=base_url)
