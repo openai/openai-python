@@ -631,9 +631,24 @@ async def test_expired_resume_releases_worker_before_the_lock_opens(
         assert all(r.output and r.output.data[0].embedding == [0.5] for r in (results["2"], results["3"]))
 
 
+def delay_deadline_write(monkeypatch: pytest.MonkeyPatch, billing: SharedBilling, name: str, delay: float) -> None:
+    deadline = billing._deadline
+
+    def delayed_deadline(job: Job, end: float, *, start: bool) -> float:
+        if job.name == name and start:
+            loop = asyncio.get_running_loop()
+            clock = loop.time
+            monkeypatch.setattr(loop, "time", lambda: clock() + delay)
+            monkeypatch.setattr(billing, "_deadline", deadline)
+        return deadline(job, end, start=start)
+
+    monkeypatch.setattr(billing, "_deadline", delayed_deadline)
+
+
+@pytest.mark.parametrize("delayed_write", ["deadline", "admission"])
 @pytest.mark.parametrize("reset_at,blocked_until", [(0.0, 0.0), (0.100, 0.0), (0.300, 0.0), (0.100, 0.200)])
 async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reset_at: float, blocked_until: float
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reset_at: float, blocked_until: float, delayed_write: str
 ) -> None:
     loop = asyncio.get_running_loop()
     calls = []
@@ -654,7 +669,10 @@ async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
     async with client(reply) as sdk:
         runner = QueueRunner("synthetic", billing=billing, request_limit=1, window=0.100, deadline=0.400)
         runner.budgets["one-pool"] = Budget(requests=1, reset_at=reset_at, blocked_until=blocked_until)
-        monkeypatch.setattr(billing, "_read", delayed_read)
+        if delayed_write == "deadline":
+            delay_deadline_write(monkeypatch, billing, "1", 0.150)
+        else:
+            monkeypatch.setattr(billing, "_read", delayed_read)
 
         async def run() -> dict[str, Result]:
             first = job(sdk, 1)
@@ -668,6 +686,26 @@ async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
         assert ready <= calls[0][1] < ready + 0.020
         assert calls[1][1] >= calls[0][1] + 0.100
         assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
+
+
+@pytest.mark.parametrize("delay,order", [(0.020, [1, 3, 2]), (0.120, [1, 2, 3])])
+async def test_refill_while_saving_deadline_preserves_older_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, delay: float, order: list[int]
+) -> None:
+    calls = []
+    billing = SharedBilling(tmp_path / "billing.db")
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        return response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, token_limit=2, window=0.100, deadline=0.190)
+        jobs = [job(sdk, 1), replace(job(sdk, 2), inputs=[[2, 2]]), job(sdk, 3, key="other")]
+        delay_deadline_write(monkeypatch, billing, "2", delay)
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=2), jitter=(0.0,))
+        assert calls == order
+        assert all(r.attempts == 1 and r.output and r.output.data[0].embedding == [0.5] for r in results.values())
 
 
 async def test_requeued_job_keeps_its_original_deadline(tmp_path: Path) -> None:

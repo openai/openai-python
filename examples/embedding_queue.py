@@ -572,11 +572,16 @@ class QueueRunner:
                     if self.billing is not None and item.end is None:
                         # A speculative pickup above must not start a durable deadline.
                         original = self.billing._deadline(job, end, start=True)
-                        if asyncio.get_running_loop().time() >= original:
+                        saved_at = asyncio.get_running_loop().time()
+                        if saved_at >= original:
                             raise asyncio.TimeoutError("Queue deadline exceeded")
                         if original < end:
                             end = original
                             shorten_deadline(end)
+                        # Keep our turn if capacity refilled. Otherwise count the write against the wait below.
+                        if wait and not self._capacity_wait(job, tokens, saved_at):
+                            wait = 0.0
+                            now = saved_at
                     if wait:
                         item.end = end
                         if first and self._ready_peer(pool, job, now):
