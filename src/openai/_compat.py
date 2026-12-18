@@ -88,6 +88,9 @@ def field_is_required(field: FieldInfo) -> bool:
 
 
 def field_get_default(field: FieldInfo) -> Any:
+    if field.default is None and field.default_factory is None:
+        return None
+
     value = field.get_default()
     if PYDANTIC_V1:
         return value

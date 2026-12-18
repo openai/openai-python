@@ -569,6 +569,15 @@ def test_deprecated_alias() -> None:
     assert m.resource_id is m.model_id
 
 
+def test_construct_keeps_mutable_defaults_independent() -> None:
+    class Model(BaseModel):
+        items: List[int] = Field(default=[1])
+
+    first = Model.construct()
+    first.items.append(2)
+    assert Model.construct().items == [1]
+
+
 def test_omitted_fields() -> None:
     class Model(BaseModel):
         resource_id: Optional[str] = None
