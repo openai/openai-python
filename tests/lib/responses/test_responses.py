@@ -11,7 +11,13 @@ from tests.respx2 import MockRouter
 from openai._types import omit
 from openai._utils import assert_signatures_in_sync
 from openai._models import construct_type_unchecked
-from openai.types.responses import Response, ResponseCreatedEvent, ResponseOutputItemAddedEvent, response_create_params
+from openai.types.responses import (
+    Response,
+    ResponseCreatedEvent,
+    ResponseTextDeltaEvent,
+    ResponseOutputItemAddedEvent,
+    response_create_params,
+)
 from openai.lib._parsing._responses import parse_response
 from openai.lib.streaming.responses._responses import ResponseStreamState
 
@@ -81,6 +87,54 @@ async def test_output_text_with_nullable_content(
     assert response.to_dict()["output"] == output
     assert response.output_text == expected
     assert response.to_dict()["output"] == output
+
+
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("client,async_client", [(False, False)], indirect=True)
+@pytest.mark.parametrize("sync", [True, False])
+async def test_stream_validates_known_tags_and_preserves_incomplete_events(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
+) -> None:
+    delta = {
+        "type": "response.output_text.delta",
+        "delta": "hi",
+        "content_index": 0,
+        "output_index": 0,
+        "item_id": "msg_test",
+        "sequence_number": "1",
+        "future_field": True,
+    }
+    created = {
+        "type": "response.created",
+        "sequence_number": "0",
+        "response": {
+            "id": "resp_test",
+            "object": "response",
+            "created_at": 0,
+            "model": "test",
+            "output": [],
+            "tools": [],
+            "parallel_tool_calls": True,
+            "tool_choice": "auto",
+        },
+    }
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in [created, {**delta, "logprobs": []}, delta])
+    respx2_mock.post("/responses").respond(content=wire, headers={"content-type": "text/event-stream"})
+    if sync:
+        events = list(client.responses.create(model="test", input="hi", stream=True))
+    else:
+        events = [event async for event in await async_client.responses.create(model="test", input="hi", stream=True)]
+
+    initial, valid, incomplete = events
+    assert isinstance(initial, ResponseCreatedEvent)
+    assert initial.sequence_number == 0
+    assert initial.response.id == "resp_test"
+    assert isinstance(valid, ResponseTextDeltaEvent)
+    assert valid.sequence_number == 1
+    assert valid.to_dict()["future_field"] is True
+    assert isinstance(incomplete, ResponseTextDeltaEvent)
+    assert incomplete.sequence_number == delta["sequence_number"]
+    assert "logprobs" not in incomplete.model_fields_set
 
 
 @pytest.mark.parametrize(
