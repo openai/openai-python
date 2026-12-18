@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 from typing import Any, Generic, Callable, Iterator, cast, overload
 from typing_extensions import Literal, TypeVar
 
@@ -19,7 +20,7 @@ import openai
 from openai import OpenAI, AsyncOpenAI
 from tests.respx2 import MockRouter
 from openai._utils import consume_sync_iterator, assert_signatures_in_sync
-from openai._compat import model_copy, model_parse
+from openai._compat import PYDANTIC_V1, model_copy, model_parse
 from openai.types.chat import ChatCompletionChunk
 from openai.lib.streaming.chat import (
     ContentDoneEvent,
@@ -41,6 +42,47 @@ _T = TypeVar("_T")
 # you can update them with
 
 # `OPENAI_LIVE=1 pytest --inline-snapshot=fix -p no:xdist -o addopts=""`
+
+
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("client,async_client", [(False, False)], indirect=True)
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+async def test_chat_chunks_preserve_loose_fields(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
+) -> None:
+    payload = {
+        "id": "chat_test",
+        "object": "chat.completion.chunk",
+        "created": 1,
+        "model": "test-model",
+        "extra_chunk": "one",
+        "choices": [{"index": 0, "extra_choice": 2, "delta": {"content": "Hi", "extra_delta": True}}],
+    }
+    function = {"name": "lookup", "arguments": "{}", "extra_function": 1, "_fields_set": None}
+    delta = {"tool_calls": [{"index": 0, "type": "function", "function": function}]}
+    nested = {**payload, "choices": [{"index": 0, "delta": delta}]}
+    events = [payload, {**payload, "created": "2"}, {**payload, "_fields_set": None}, nested]
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+    respx2_mock.post("/chat/completions").respond(content=wire, headers={"content-type": "text/event-stream"})
+    if sync:
+        with client.chat.completions.create(model="test-model", messages=[], stream=True) as stream:
+            chunk, malformed, reserved, tool_chunk = list(stream)
+    else:
+        async with await async_client.chat.completions.create(model="test-model", messages=[], stream=True) as stream:
+            chunk, malformed, reserved, tool_chunk = [event async for event in stream]
+
+    assert chunk.to_dict() == reserved.to_dict() == payload
+    assert ("extra_chunk" in chunk.model_fields_set) is PYDANTIC_V1
+    assert ("extra_choice" in chunk.choices[0].model_fields_set) is PYDANTIC_V1
+    assert ("extra_delta" in chunk.choices[0].delta.model_fields_set) is PYDANTIC_V1
+    assert cast(object, malformed.created) == "2"
+
+    # The optional tool list is already validated as a unit on Pydantic v2.
+    calls = tool_chunk.choices[0].delta.tool_calls
+    assert calls and calls[0].function is not None
+    expected = {k: v for k, v in function.items() if not PYDANTIC_V1 or k != "_fields_set"}
+    assert calls[0].function.model_fields_set == set(expected)
+    assert calls[0].function.to_dict() == expected
 
 
 @pytest.mark.respx2(base_url=base_url)
