@@ -8,6 +8,7 @@ import threading
 import multiprocessing
 from pathlib import Path
 from contextlib import closing, contextmanager, asynccontextmanager
+from dataclasses import replace
 from unittest.mock import patch
 from collections.abc import Callable, Coroutine, Generator, AsyncGenerator
 from multiprocessing.connection import Connection
@@ -16,8 +17,8 @@ import httpx2
 import pytest
 
 from openai import AsyncOpenAI, RateLimitError, CallFinishedEvent
-from examples.embedding_queue import Job, Scope, Result, Profile, QueueRunner, BillingState, SharedBilling
-from tests.test_embedding_queue import response
+from examples.embedding_queue import Job, Scope, Budget, Result, Profile, QueueRunner, BillingState, SharedBilling
+from tests.test_embedding_queue import response, run_with_jitter
 
 
 @asynccontextmanager
@@ -130,6 +131,46 @@ async def test_old_reply_after_funding_cannot_pause_new_work(
         assert results["3"].state == results["4"].state == "paused"
         assert calls == ([1, 2, 3] if already_paused else [2, 3])
         assert not billing.confirm_change(before)
+
+
+@pytest.mark.parametrize("renewed", [False, True])
+async def test_overlapping_credit_denials_resume_only_the_matching_pause(tmp_path: Path, renewed: bool) -> None:
+    calls = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append(number)
+        if number == 2:
+            return response(504)
+        if number in (1, 3) and calls.count(number) == 1:
+            return denial("payer")
+        return response()
+
+    async with client(reply) as sdk:
+        billing = SharedBilling(tmp_path / "billing.db")
+        runner = QueueRunner("synthetic", billing=billing, deadline=30)
+        sibling = job(sdk, 1, project="another")
+        with peer(billing.path) as old:
+            pause = (await runner.run([sibling]))["1"].billing
+            assert pause
+            if renewed:
+                assert billing.confirm_change(pause)
+                pause = (await runner.run([job(sdk, 3)]))["3"].billing
+                assert pause
+            uncertain = (await runner.run([job(sdk, 2)], probe=pause))["2"]
+            assert uncertain.state == "unknown"
+            old.send("payer")
+            assert receive(old) == ("failed" if renewed else "paused", 1, None)
+        checked = (await runner.run([job(sdk, 4)]))["4"]
+        assert checked.billing and (await runner.run([job(sdk, 4)], probe=checked.billing))["4"].attempts == 0
+        assert billing.confirm_change(pause)
+        resumed = [sibling, job(sdk, 3 if renewed else 100)]
+        results = await runner.run([job(sdk, 2), *resumed], workers=1)
+        assert results["2"].attempts == 0
+        for item in resumed:
+            output = results[item.name].output
+            assert output and output.data[0].embedding == [0.5]
+        assert calls == ([1, 3, 2, 1, 3] if renewed else [1, 2, 1, 100])
 
 
 @pytest.mark.parametrize("outcome", ["funded", "lost", "newer denial", "overlap"])
@@ -370,6 +411,143 @@ async def test_funding_pause_follows_only_verified_payer_within_api_org(
         assert billing.confirm_change(cap)
         assert (await first.run([sibling], probe=payer))["2"].state == "completed"
         assert calls == [1, 3, 4, 5, 6, 2]
+
+
+async def test_speculative_pickup_preserves_time_for_the_second_refill(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = []
+
+    async def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append(number)
+        await asyncio.sleep(0.075 if number == 2 else 0.001)
+        return response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner(
+            "synthetic",
+            request_limit=2,
+            token_limit=4,
+            window=0.100,
+            deadline=0.175,
+            billing=SharedBilling(tmp_path / "billing.db"),
+        )
+        runner.budgets["one-pool"] = Budget(requests=1, tokens=1, reset_at=0.100)
+        jobs = [
+            replace(job(sdk, 1, key="other"), inputs=[[1] * 4]),
+            replace(job(sdk, 2), inputs=[[2] * 3]),
+            job(sdk, 3),
+        ]
+        results = await run_with_jitter(monkeypatch, runner.run(jobs, workers=2), jitter=(0.0,))
+        assert calls == [2, 1, 3]
+        assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
+
+
+@pytest.mark.parametrize("workers,slow", [(1, False), (2, False), (2, True)])
+async def test_resumed_job_keeps_its_place_and_original_timer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int, slow: bool
+) -> None:
+    calls = []
+
+    async def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append(number)
+        if len(calls) == 1:
+            return denial()
+        if number == 1 and slow:
+            await asyncio.sleep(0.200)
+        return response()
+
+    async with client(reply) as sdk:
+        billing = SharedBilling(tmp_path / "billing.db")
+        first = job(sdk, 1)
+
+        async def run() -> dict[str, Result]:
+            runner = QueueRunner("synthetic", billing=billing, deadline=0.150)
+            pause = (await runner.run([first]))["1"].billing
+            assert pause and billing.confirm_change(pause)
+            fresh = QueueRunner("synthetic", billing=billing, request_limit=1, window=0.200)
+            results = await fresh.run([first, job(sdk, 2, key="other")], workers=workers)
+            assert (await fresh.run([first]))["1"].attempts == 0
+            return results
+
+        results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
+        assert calls == [1, 1, 2]
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+        if slow:
+            assert results["1"].state == "unknown" and isinstance(results["1"].error, asyncio.TimeoutError)
+        else:
+            assert results["1"].output and results["1"].output.data[0].embedding == [0.5]
+
+
+async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+    loop = asyncio.get_running_loop()
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append((number, loop.time()))
+        if number == 1:
+            return denial()
+        if number == 2 or (number == 3 and loop.time() < calls[1][1] + 1):
+            return response(429, "rate_limit_exceeded", **{"retry-after": "1"})
+        return response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", billing=SharedBilling(tmp_path / "billing.db"))
+
+        async def run() -> dict[str, Result]:
+            pause = (await runner.run([job(sdk, 1)]))["1"].billing
+            assert pause
+            probe = (await runner.run([job(sdk, 2)], probe=pause))["2"]
+            assert probe.state == "failed" and probe.attempts == 1 and isinstance(probe.error, RateLimitError)
+            spent = (await runner.run([job(sdk, 5)]))["5"].billing
+            assert spent and (await runner.run([job(sdk, 5)], probe=spent))["5"].attempts == 0
+            return await runner.run([job(sdk, 3, key="other"), replace(job(sdk, 4, key="third"), rate_scope="other")])
+
+        results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
+        assert [n for n, _ in calls] == [1, 2, 4, 3]
+        assert calls[2][1] < calls[1][1] + 1 <= calls[3][1]
+        assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
+
+
+@pytest.mark.parametrize("reset_at", [0.0, 0.100, 0.300])
+async def test_admission_delay_counts_toward_wait_but_not_a_new_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reset_at: float
+) -> None:
+    loop = asyncio.get_running_loop()
+    calls = []
+    billing = SharedBilling(tmp_path / "billing.db")
+    read = billing._read
+
+    def delayed_read(db: sqlite3.Connection, profile: Profile) -> dict[Scope, BillingState]:
+        # Simulate a 150 ms lock wait during the first admission on the same clock as the refills.
+        clock = loop.time
+        monkeypatch.setattr(loop, "time", lambda: clock() + 0.150)
+        monkeypatch.setattr(billing, "_read", read)
+        return read(db, profile)
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append((json.loads(req.content)["input"][0][0], loop.time()))
+        return response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, request_limit=1, window=0.100, deadline=0.400)
+        runner.budgets["one-pool"] = Budget(requests=1, reset_at=reset_at)
+        monkeypatch.setattr(billing, "_read", delayed_read)
+
+        async def run() -> dict[str, Result]:
+            first = job(sdk, 1)
+            results = await runner.run([first, job(sdk, 2, key="other")], workers=1)
+            assert (await runner.run([first]))["1"].attempts == 0
+            return results
+
+        results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
+        assert [n for n, _ in calls] == [1, 2]
+        assert max(0.150, reset_at) <= calls[0][1] < max(0.150, reset_at) + 0.020
+        assert calls[1][1] >= calls[0][1] + 0.100
+        assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
 
 
 async def test_requeued_job_keeps_its_original_deadline(tmp_path: Path) -> None:
