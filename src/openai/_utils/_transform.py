@@ -148,6 +148,12 @@ def _maybe_transform_key(key: str, type_: type) -> str:
     return key
 
 
+def _is_json_scalar(data: object) -> bool:
+    # Subclasses can implement additional behavior, such as reading a file.
+    typ = type(data)
+    return typ is str or typ is int or typ is float or typ is bool or data is None
+
+
 def _no_transform_needed(annotation: type) -> bool:
     return annotation == float or annotation == int
 
@@ -183,6 +189,9 @@ def _transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
+    if _is_json_scalar(data):
+        return data
+
     if inner_type is None:
         inner_type = annotation
 
@@ -350,6 +359,9 @@ async def _async_transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
+    if _is_json_scalar(data):
+        return data
+
     if inner_type is None:
         inner_type = annotation
 
