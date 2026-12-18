@@ -647,6 +647,9 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
     if type_ is str or type_ is int or type_ is bool or type_ is object or (type_ is float and type(value) is float):
         return value
 
+    if type(value) is dict and isinstance(type_, type) and issubclass(type_, BaseModel):
+        return type_.construct(**value)  # ty: ignore[invalid-argument-type]
+
     # store a reference to the original type we were given before we extract any inner
     # types so that we can properly resolve forward references in `TypeAliasType` annotations
     original_type = None

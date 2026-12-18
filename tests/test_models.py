@@ -24,6 +24,19 @@ def test_basic(value: object) -> None:
     assert m.foo == value
 
 
+def test_construct_concrete_model_keeps_loose_fields() -> None:
+    class Response(BaseModel):
+        token_count: int = Field(alias="count")
+        missing: Optional[str] = None
+
+    result = construct_type(type_=Response, value={"count": "3", "extra": True})
+    assert isinstance(result, Response)
+    assert cast(object, result.token_count) == "3"
+    assert result.missing is None
+    assert "missing" not in result.model_fields_set
+    assert cast(Any, result).extra is True
+
+
 def test_directly_nested_model() -> None:
     class NestedModel(BaseModel):
         nested: BasicModel
