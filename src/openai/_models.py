@@ -80,6 +80,7 @@ from ._compat import (
     get_model_config,
     get_model_fields,
     field_get_default,
+    field_is_required,
 )
 from ._constants import RAW_RESPONSE_HEADER
 
@@ -606,13 +607,20 @@ def _tagged_variants(union: type, field_name: str) -> dict[str, type]:
         if not is_basemodel_type(model) or not (model.__module__ or "").startswith("openai.types."):
             return {}
         field = get_model_fields(model).get(field_name)
-        if field is None or field.alias not in (None, field_name) or getattr(field, "validation_alias", None):
+        if (
+            field is None
+            or not field_is_required(field)
+            or field.alias not in (None, field_name)
+            or getattr(field, "validation_alias", None)
+            or getattr(field, "serialization_alias", None)
+            or getattr(field, "metadata", None)
+        ):
             return {}
         annotation = cast(type, field.annotation)
         if not is_literal_type(annotation):
             return {}
         for tag in get_args(annotation):
-            if not isinstance(tag, str) or tag in variants:
+            if not isinstance(tag, str) or not tag or tag in variants:
                 return {}
             variants[tag] = model
     return variants
@@ -679,6 +687,11 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
             return validate_type(type_=validation_type, value=value)
         except Exception:
             pass
+
+        # A required literal tag selects the same loose fallback without
+        # building core schemas for every unrelated variant.
+        if matched_type is not None:
+            return construct_type(type_=matched_type, value=value)
 
         # if the type is a discriminated union then we want to construct the right variant
         # in the union, even if the data doesn't match exactly, otherwise we'd break code

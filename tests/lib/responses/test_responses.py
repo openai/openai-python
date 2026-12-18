@@ -93,8 +93,12 @@ async def test_output_text_with_nullable_content(
 @pytest.mark.parametrize("client,async_client", [(False, False)], indirect=True)
 @pytest.mark.parametrize("sync", [True, False])
 async def test_stream_validates_known_tags_and_preserves_incomplete_events(
-    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    def unexpected_schema_scan(**_kwargs: object) -> None:
+        pytest.fail("Known tags should not need schemas for unrelated event types")
+
+    monkeypatch.setattr("openai._models._build_discriminated_union_meta", unexpected_schema_scan)
     delta = {
         "type": "response.output_text.delta",
         "delta": "hi",
@@ -118,14 +122,15 @@ async def test_stream_validates_known_tags_and_preserves_incomplete_events(
             "tool_choice": "auto",
         },
     }
-    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in [created, {**delta, "logprobs": []}, delta])
+    payloads = [created, {**delta, "logprobs": []}, delta, {**created, "response": {"id": "resp_test"}}]
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in payloads)
     respx2_mock.post("/responses").respond(content=wire, headers={"content-type": "text/event-stream"})
     if sync:
         events = list(client.responses.create(model="test", input="hi", stream=True))
     else:
         events = [event async for event in await async_client.responses.create(model="test", input="hi", stream=True)]
 
-    initial, valid, incomplete = events
+    initial, valid, incomplete, partial = events
     assert isinstance(initial, ResponseCreatedEvent)
     assert initial.sequence_number == 0
     assert initial.response.id == "resp_test"
@@ -135,6 +140,9 @@ async def test_stream_validates_known_tags_and_preserves_incomplete_events(
     assert isinstance(incomplete, ResponseTextDeltaEvent)
     assert incomplete.sequence_number == delta["sequence_number"]
     assert "logprobs" not in incomplete.model_fields_set
+    assert isinstance(partial, ResponseCreatedEvent)
+    assert partial.response.id == "resp_test"
+    assert partial.response.model_fields_set == {"id"}
 
 
 @pytest.mark.parametrize(
