@@ -597,6 +597,27 @@ def build(
     return cast(_BaseModelT, construct_type(type_=base_model_cls, value=kwargs))
 
 
+@lru_cache(maxsize=128)
+def _tagged_variants(union: type, field_name: str) -> dict[str, type]:
+    """Index SDK unions where exactly one model can validate a given tag."""
+    variants: dict[str, type] = {}
+    for model in get_args(union):
+        # User-defined validators could rewrite a tag before validation.
+        if not is_basemodel_type(model) or not (model.__module__ or "").startswith("openai.types."):
+            return {}
+        field = get_model_fields(model).get(field_name)
+        if field is None or field.alias not in (None, field_name) or getattr(field, "validation_alias", None):
+            return {}
+        annotation = cast(type, field.annotation)
+        if not is_literal_type(annotation):
+            return {}
+        for tag in get_args(annotation):
+            if not isinstance(tag, str) or tag in variants:
+                return {}
+            variants[tag] = model
+    return variants
+
+
 def construct_type_unchecked(*, value: object, type_: type[_T]) -> _T:
     """Loose coercion to the expected type with construction of nested values.
 
@@ -638,8 +659,24 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
     args = get_args(type_)
 
     if is_union(origin):
+        validation_type = original_type or type_
+        matched_type = None
+        tag_field = meta[0].discriminator if meta and isinstance(meta[0], PropertyInfo) else None
+        if tag_field and original_type is None and type(value) is dict:
+            tag = value.get(tag_field)
+            if type(tag) is str:
+                try:
+                    matched_type = _tagged_variants(type_, tag_field).get(tag)
+                except TypeError:
+                    # Unhashable annotations cannot use the cache.
+                    pass
+                # Pydantic v2 shares nested schemas in a union validator.
+                # Keep it for envelopes like response.created and response.in_progress.
+                if matched_type is not None and (PYDANTIC_V1 or not any(type(v) is dict for v in value.values())):
+                    validation_type = matched_type
+
         try:
-            return validate_type(type_=original_type or type_, value=value)
+            return validate_type(type_=validation_type, value=value)
         except Exception:
             pass
 
