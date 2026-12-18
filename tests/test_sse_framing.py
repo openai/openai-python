@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import gc
 import asyncio
+import weakref
 from array import array
 from typing import Iterable, Iterator, AsyncIterator, cast
 from typing_extensions import override
@@ -256,3 +258,37 @@ async def test_context_exit_after_event(sync: bool, client: OpenAI, async_client
         async with AsyncStream(cast_to=object, client=async_client, response=response) as astream:
             assert await astream.__anext__() == {}
     assert response.is_closed
+
+
+@pytest.mark.parametrize("sync", [True, False])
+async def test_raw_event_released_before_reading_next_chunk(
+    sync: bool, client: OpenAI, async_client: AsyncOpenAI
+) -> None:
+    class TrackingDecoder(SSEDecoder):
+        last: weakref.ReferenceType[ServerSentEvent] | None = None
+
+        @override
+        def decode(self, line: str) -> ServerSentEvent | None:
+            event = super().decode(line)
+            if event is not None:
+                self.last = weakref.ref(event)
+            return event
+
+    decoder = TrackingDecoder()
+
+    def chunks() -> Iterator[bytes]:
+        yield b'data:{"image":"first"}\n\n'
+        gc.collect()
+        assert decoder.last is not None and decoder.last() is None
+        yield b'data:{"image":"second"}\n\n'
+
+    if sync:
+        with Stream(cast_to=object, client=client, response=httpx2.Response(200, content=chunks())) as stream:
+            stream._decoder = decoder
+            items = list(stream)
+    else:
+        response = httpx2.Response(200, content=_aiter(chunks()))
+        async with AsyncStream(cast_to=object, client=async_client, response=response) as astream:
+            astream._decoder = decoder
+            items = [item async for item in astream]
+    assert items == [{"image": "first"}, {"image": "second"}]
