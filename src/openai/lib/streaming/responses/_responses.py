@@ -96,7 +96,11 @@ class ResponseStream(Generic[TextFormatT]):
 
     def until_done(self) -> Self:
         """Blocks until the stream has been consumed."""
-        consume_sync_iterator(self)
+        self._state._draining = type(self) is ResponseStream and self._starting_after is None
+        try:
+            consume_sync_iterator(self)
+        finally:
+            self._state._draining = False
         return self
 
 
@@ -199,7 +203,11 @@ class AsyncResponseStream(Generic[TextFormatT]):
 
     async def until_done(self) -> Self:
         """Blocks until the stream has been consumed."""
-        await consume_async_iterator(self)
+        self._state._draining = type(self) is AsyncResponseStream and self._starting_after is None
+        try:
+            await consume_async_iterator(self)
+        finally:
+            self._state._draining = False
         return self
 
 
@@ -271,6 +279,9 @@ class ResponseStreamState(Generic[TextFormatT]):
         self._completed_positions: dict[tuple[str, str | None, str | None], int] = {}
         self._output_items: dict[int, ParsedResponseOutputItem[object]] = {}
         self._input_tools = [tool for tool in input_tools] if is_given(input_tools) else []
+        # During until_done(), accumulate and check deltas but avoid building
+        # snapshot events that no caller or sequence filter will inspect.
+        self._draining = False
         self._text_format = text_format
         self._rich_text_format: type | Omit = text_format if inspect.isclass(text_format) else omit
 
@@ -308,6 +319,8 @@ class ResponseStreamState(Generic[TextFormatT]):
             content = output.content[event.content_index]
             assert content.type == "output_text"
 
+            if self._draining:
+                return events
             events.append(
                 build(
                     ResponseTextDeltaEvent,
@@ -345,6 +358,8 @@ class ResponseStreamState(Generic[TextFormatT]):
             output = self._get_output_item(event.output_index)
             assert output.type == "function_call"
 
+            if self._draining:
+                return events
             events.append(
                 build(
                     ResponseFunctionCallArgumentsDeltaEvent,
