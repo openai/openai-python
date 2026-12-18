@@ -306,3 +306,23 @@ for index, (module, name) in enumerate(exports):
     assert values[index] is getattr(module, name)
 """
     )
+
+
+def test_large_json_preserves_wrappers_installed_before_import() -> None:
+    _run_python(
+        """
+from functools import wraps
+import httpx2
+
+@wraps(httpx2.Response.json)
+def custom_json(self, **kwargs):
+    return {"custom": True}
+
+httpx2.Response.json = custom_json
+from openai._utils._json import parse_response_json
+
+for size in (1, 1024 * 1024):
+    response = httpx2.Response(200, content=b" " * size + b"{}")
+    assert parse_response_json(response) == {"custom": True}
+"""
+    )

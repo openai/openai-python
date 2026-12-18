@@ -1,8 +1,10 @@
+import sys
 import json
 from typing import Any, Literal
 from datetime import datetime
 from typing_extensions import override
 
+import httpx2
 import pydantic
 
 from .._compat import PYDANTIC_V1, model_dump
@@ -83,3 +85,34 @@ class _CustomEncoder(json.JSONEncoder):
         if isinstance(o, pydantic.BaseModel):
             return model_dump(o, exclude_unset=True, mode="json", by_alias=True)
         return super().default(o)
+
+
+_HTTPX2_JSON = httpx2.Response.json
+
+
+def parse_response_json(response: httpx2.Response) -> Any:
+    if (
+        type(response) is httpx2.Response
+        # A decoder on the instance or class can proxy the original method, including __func__.
+        and "json" not in vars(response)
+        and vars(httpx2.Response).get("json") is _HTTPX2_JSON
+        and getattr(response.json, "__func__", None) is _HTTPX2_JSON
+        and not hasattr(_HTTPX2_JSON, "__wrapped__")
+        and len(response.content) >= 1024 * 1024
+        # A wrapper installed before import can copy __module__ via functools.wraps.
+        and getattr(_HTTPX2_JSON, "__globals__", {}).get("__name__") == "httpx2._models"
+        # Jiter uses the default integer digit limit regardless of process overrides.
+        and (
+            not hasattr(sys, "get_int_max_str_digits")
+            or sys.get_int_max_str_digits() == sys.int_info.default_max_str_digits
+        )
+    ):
+        from jiter import from_json
+
+        try:
+            # Parse bytes without a temporary Unicode copy of the entire body.
+            return from_json(response.content, cache_mode="keys", allow_inf_nan=False)
+        except ValueError:
+            # Preserve HTTPX's supported encodings, nesting depth and JSON errors.
+            pass
+    return response.json()
