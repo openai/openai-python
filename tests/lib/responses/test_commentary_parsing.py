@@ -263,6 +263,30 @@ async def test_drain_after_first_delta_keeps_final_parsing(sync: bool) -> None:
 
 
 @pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+async def test_drain_recovers_final_arguments_and_checks_malformed_deltas(sync: bool) -> None:
+    events = _events("Preparing.", '{"answer":"final"}', "missing")
+    index = next(
+        i for i, e in enumerate(events) if e["type"] == "response.output_item.added" and e["output_index"] == 1
+    )
+    tool = events[index]["item"]
+    events[index]["item"] = {**tool, "arguments": ""}
+    events[index + 1 : index + 1] = [
+        {"type": "response.function_call_arguments.delta", "item_id": tool["id"], "output_index": 1, "delta": part}
+        for part in ("{", "}")
+    ]
+    emitted, final = await _stream(sync, events, take=index + 2)
+    assert emitted[-1].type == "response.function_call_arguments.delta"
+    assert emitted[-1].snapshot == "{"
+    assert final.output[1].type == "function_call"
+    assert final.output[1].arguments == "{}"
+    assert final.output_parsed == Result(answer="final")
+
+    events[index + 2]["delta"] = None
+    with pytest.raises(TypeError):
+        await _stream(sync, events, take=0)
+
+
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
 async def test_stream_parses_completion_without_text_done_events(sync: bool) -> None:
     events = _events("Preparing.", '{"answer":"final"}')
     _, response = await _stream(sync, [events[0], events[-1]])
