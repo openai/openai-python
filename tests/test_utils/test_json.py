@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import Union
 
+import pytest
 import pydantic
 
 from openai import _compat
@@ -10,6 +11,11 @@ from openai._utils._json import openapi_dumps
 
 
 class TestOpenapiDumps:
+    def test_mixed_media_preserves_json_errors_before_utf8_encoding(self) -> None:
+        data = {"text": "\ud800", "image": "a" * (1024 * 1024), "score": float("nan")}
+        with pytest.raises(ValueError, match="Out of range float values"):
+            openapi_dumps(data)
+
     def test_basic(self) -> None:
         data = {"key": "value", "number": 42}
         json_bytes = openapi_dumps(data)
