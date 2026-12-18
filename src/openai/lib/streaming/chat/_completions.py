@@ -3,9 +3,11 @@ from __future__ import annotations
 import inspect
 from types import TracebackType
 from typing import TYPE_CHECKING, Generic, Callable, Iterable, Awaitable, AsyncIterator, cast
+from contextlib import suppress
 from typing_extensions import Self, Iterator, assert_never
 
 from jiter import from_json
+from pydantic import ValidationError
 
 from ._types import ParsedChoiceSnapshot, ParsedChatCompletionSnapshot, ParsedChatCompletionMessageSnapshot
 from ._events import (
@@ -25,8 +27,8 @@ from ._events import (
 from .._deltas import accumulate_delta
 from ...._types import Omit, omit
 from ...._utils import is_given, consume_sync_iterator, consume_async_iterator
-from ...._compat import model_dump
-from ...._models import build, construct_type
+from ...._compat import PYDANTIC_V1, model_dump
+from ...._models import build, construct_type, construct_type_unchecked
 from ..._parsing import (
     ResponseFormatT,
     has_parseable_input,
@@ -371,30 +373,26 @@ class ChatCompletionStreamState(Generic[ResponseFormatT]):
                 choice_snapshot = completion_snapshot.choices[choice.index]
                 previous_tool_calls = choice_snapshot.message.tool_calls or []
 
-                choice_snapshot.message = cast(
-                    ParsedChatCompletionMessageSnapshot,
-                    construct_type(
-                        type_=ParsedChatCompletionMessageSnapshot,
-                        value=accumulate_delta(
-                            cast(
-                                "dict[object, object]",
-                                model_dump(
-                                    choice_snapshot.message,
-                                    # we don't want to serialise / deserialise our custom properties
-                                    # as they won't appear in the delta and we don't want to have to
-                                    # continuously reparse the content
-                                    exclude={
-                                        "parsed": True,
-                                        "tool_calls": {
-                                            idx: {"function": {"parsed_arguments": True}}
-                                            for idx, _ in enumerate(choice_snapshot.message.tool_calls or [])
-                                        },
+                choice_snapshot.message = _message_snapshot(
+                    accumulate_delta(
+                        cast(
+                            "dict[object, object]",
+                            model_dump(
+                                choice_snapshot.message,
+                                # we don't want to serialise / deserialise our custom properties
+                                # as they won't appear in the delta and we don't want to have to
+                                # continuously reparse the content
+                                exclude={
+                                    "parsed": True,
+                                    "tool_calls": {
+                                        idx: {"function": {"parsed_arguments": True}}
+                                        for idx, _ in enumerate(choice_snapshot.message.tool_calls or [])
                                     },
-                                ),
+                                },
                             ),
-                            cast("dict[object, object]", choice.delta.to_dict()),
                         ),
-                    ),
+                        cast("dict[object, object]", choice.delta.to_dict()),
+                    )
                 )
 
                 # ensure tools that have already been parsed are added back into the newly
@@ -735,6 +733,20 @@ class ChoiceEventState:
             )
         elif TYPE_CHECKING:
             assert_never(tool_call_snapshot)
+
+
+def _message_snapshot(data: dict[object, object]) -> ParsedChatCompletionMessageSnapshot:
+    # Complete messages can use one compiled validator. Unchecked construction
+    # preserves partial fields and tracks extras differently, so keep that fallback.
+    if (
+        not PYDANTIC_V1
+        and data.get("role") == "assistant"
+        and data.keys() <= ParsedChatCompletionMessageSnapshot.model_fields.keys()
+    ):
+        with suppress(ValidationError):
+            return ParsedChatCompletionMessageSnapshot.model_validate(data, strict=True)
+
+    return construct_type_unchecked(type_=ParsedChatCompletionMessageSnapshot, value=data)
 
 
 def _convert_initial_chunk_into_snapshot(chunk: ChatCompletionChunk) -> ParsedChatCompletionSnapshot:
