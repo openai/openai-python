@@ -20,25 +20,28 @@ class TestSessions:
 
     @parametrize
     def test_method_create_overload_1(self, client: OpenAI) -> None:
-        session = client.beta.agents.sessions.create(
-            environment={"type": "none"},
-        )
+        session = client.beta.agents.sessions.create()
         assert_matches_type(AgentSession, session, path=["response"])
 
     @parametrize
     def test_method_create_with_all_params_overload_1(self, client: OpenAI) -> None:
         session = client.beta.agents.sessions.create(
-            environment={"type": "none"},
             access_programs={"cyber": "standard"},
             agent={
+                "id": "id",
                 "compaction": {"async_": True},
+                "created_at": 0,
+                "default_environment": {"type": "none"},
                 "experimental": {"time_awareness": True},
                 "instructions": "instructions",
+                "metadata": {"foo": "string"},
                 "model": "model",
                 "multi_agent": {
                     "enabled": True,
                     "max_concurrent_subagents": 1,
                 },
+                "name": "name",
+                "object": "agent",
                 "reasoning": {
                     "effort": "none",
                     "summary": "concise",
@@ -58,8 +61,10 @@ class TestSessions:
                         "defer_loading": True,
                     }
                 ],
+                "updated_at": 0,
             },
-            agent_id="agent_id",
+            agent_id="agent_123",
+            environment={"type": "none"},
             events=[
                 {
                     "outcome": {
@@ -74,7 +79,7 @@ class TestSessions:
                 "anchor": "last_active_at",
                 "minutes": 1,
             },
-            input="x",
+            input="Hello",
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
             review="none",
@@ -87,9 +92,7 @@ class TestSessions:
 
     @parametrize
     def test_raw_response_create_overload_1(self, client: OpenAI) -> None:
-        response = client.beta.agents.sessions.with_raw_response.create(
-            environment={"type": "none"},
-        )
+        response = client.beta.agents.sessions.with_raw_response.create()
 
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -98,9 +101,7 @@ class TestSessions:
 
     @parametrize
     def test_streaming_response_create_overload_1(self, client: OpenAI) -> None:
-        with client.beta.agents.sessions.with_streaming_response.create(
-            environment={"type": "none"},
-        ) as response:
+        with client.beta.agents.sessions.with_streaming_response.create() as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
@@ -112,7 +113,6 @@ class TestSessions:
     @parametrize
     def test_method_create_overload_2(self, client: OpenAI) -> None:
         session_stream = client.beta.agents.sessions.create(
-            environment={"type": "none"},
             stream=True,
         )
         session_stream.response.close()
@@ -120,18 +120,23 @@ class TestSessions:
     @parametrize
     def test_method_create_with_all_params_overload_2(self, client: OpenAI) -> None:
         session_stream = client.beta.agents.sessions.create(
-            environment={"type": "none"},
             stream=True,
             access_programs={"cyber": "standard"},
             agent={
+                "id": "id",
                 "compaction": {"async_": True},
+                "created_at": 0,
+                "default_environment": {"type": "none"},
                 "experimental": {"time_awareness": True},
                 "instructions": "instructions",
+                "metadata": {"foo": "string"},
                 "model": "model",
                 "multi_agent": {
                     "enabled": True,
                     "max_concurrent_subagents": 1,
                 },
+                "name": "name",
+                "object": "agent",
                 "reasoning": {
                     "effort": "none",
                     "summary": "concise",
@@ -151,8 +156,10 @@ class TestSessions:
                         "defer_loading": True,
                     }
                 ],
+                "updated_at": 0,
             },
             agent_id="agent_id",
+            environment={"type": "none"},
             events=[
                 {
                     "outcome": {
@@ -180,7 +187,6 @@ class TestSessions:
     @parametrize
     def test_raw_response_create_overload_2(self, client: OpenAI) -> None:
         response = client.beta.agents.sessions.with_raw_response.create(
-            environment={"type": "none"},
             stream=True,
         )
 
@@ -192,7 +198,6 @@ class TestSessions:
     @parametrize
     def test_streaming_response_create_overload_2(self, client: OpenAI) -> None:
         with client.beta.agents.sessions.with_streaming_response.create(
-            environment={"type": "none"},
             stream=True,
         ) as response:
             assert not response.is_closed
@@ -395,25 +400,28 @@ class TestAsyncSessions:
 
     @parametrize
     async def test_method_create_overload_1(self, async_client: AsyncOpenAI) -> None:
-        session = await async_client.beta.agents.sessions.create(
-            environment={"type": "none"},
-        )
+        session = await async_client.beta.agents.sessions.create()
         assert_matches_type(AgentSession, session, path=["response"])
 
     @parametrize
     async def test_method_create_with_all_params_overload_1(self, async_client: AsyncOpenAI) -> None:
         session = await async_client.beta.agents.sessions.create(
-            environment={"type": "none"},
             access_programs={"cyber": "standard"},
             agent={
+                "id": "id",
                 "compaction": {"async_": True},
+                "created_at": 0,
+                "default_environment": {"type": "none"},
                 "experimental": {"time_awareness": True},
                 "instructions": "instructions",
+                "metadata": {"foo": "string"},
                 "model": "model",
                 "multi_agent": {
                     "enabled": True,
                     "max_concurrent_subagents": 1,
                 },
+                "name": "name",
+                "object": "agent",
                 "reasoning": {
                     "effort": "none",
                     "summary": "concise",
@@ -433,8 +441,10 @@ class TestAsyncSessions:
                         "defer_loading": True,
                     }
                 ],
+                "updated_at": 0,
             },
-            agent_id="agent_id",
+            agent_id="agent_123",
+            environment={"type": "none"},
             events=[
                 {
                     "outcome": {
@@ -449,7 +459,7 @@ class TestAsyncSessions:
                 "anchor": "last_active_at",
                 "minutes": 1,
             },
-            input="x",
+            input="Hello",
             metadata={"foo": "string"},
             prompt_cache_options={"ttl": "30m"},
             review="none",
@@ -462,9 +472,7 @@ class TestAsyncSessions:
 
     @parametrize
     async def test_raw_response_create_overload_1(self, async_client: AsyncOpenAI) -> None:
-        response = await async_client.beta.agents.sessions.with_raw_response.create(
-            environment={"type": "none"},
-        )
+        response = await async_client.beta.agents.sessions.with_raw_response.create()
 
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -473,9 +481,7 @@ class TestAsyncSessions:
 
     @parametrize
     async def test_streaming_response_create_overload_1(self, async_client: AsyncOpenAI) -> None:
-        async with async_client.beta.agents.sessions.with_streaming_response.create(
-            environment={"type": "none"},
-        ) as response:
+        async with async_client.beta.agents.sessions.with_streaming_response.create() as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
@@ -487,7 +493,6 @@ class TestAsyncSessions:
     @parametrize
     async def test_method_create_overload_2(self, async_client: AsyncOpenAI) -> None:
         session_stream = await async_client.beta.agents.sessions.create(
-            environment={"type": "none"},
             stream=True,
         )
         await session_stream.response.aclose()
@@ -495,18 +500,23 @@ class TestAsyncSessions:
     @parametrize
     async def test_method_create_with_all_params_overload_2(self, async_client: AsyncOpenAI) -> None:
         session_stream = await async_client.beta.agents.sessions.create(
-            environment={"type": "none"},
             stream=True,
             access_programs={"cyber": "standard"},
             agent={
+                "id": "id",
                 "compaction": {"async_": True},
+                "created_at": 0,
+                "default_environment": {"type": "none"},
                 "experimental": {"time_awareness": True},
                 "instructions": "instructions",
+                "metadata": {"foo": "string"},
                 "model": "model",
                 "multi_agent": {
                     "enabled": True,
                     "max_concurrent_subagents": 1,
                 },
+                "name": "name",
+                "object": "agent",
                 "reasoning": {
                     "effort": "none",
                     "summary": "concise",
@@ -526,8 +536,10 @@ class TestAsyncSessions:
                         "defer_loading": True,
                     }
                 ],
+                "updated_at": 0,
             },
             agent_id="agent_id",
+            environment={"type": "none"},
             events=[
                 {
                     "outcome": {
@@ -555,7 +567,6 @@ class TestAsyncSessions:
     @parametrize
     async def test_raw_response_create_overload_2(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.beta.agents.sessions.with_raw_response.create(
-            environment={"type": "none"},
             stream=True,
         )
 
@@ -567,7 +578,6 @@ class TestAsyncSessions:
     @parametrize
     async def test_streaming_response_create_overload_2(self, async_client: AsyncOpenAI) -> None:
         async with async_client.beta.agents.sessions.with_streaming_response.create(
-            environment={"type": "none"},
             stream=True,
         ) as response:
             assert not response.is_closed

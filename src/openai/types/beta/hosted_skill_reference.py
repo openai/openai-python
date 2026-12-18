@@ -8,7 +8,7 @@ __all__ = ["HostedSkillReference"]
 
 
 class HostedSkillReference(BaseModel):
-    """A skill installed from the Skills API."""
+    """A skill installed by reference."""
 
     description: str
     """The installed skill description."""
