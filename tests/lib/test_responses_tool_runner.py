@@ -2269,6 +2269,9 @@ async def test_replay_preserves_configuration_updates(lane: str, mode: str) -> N
             "type": "configuration_update",
             "text": {"format": {"type": "json_schema", "name": "answer", "schema": {"type": "object"}}},
         },
+        # Both simple and full message schemas accept this. Replay must keep
+        # the original fields even if the first match treats status as extra.
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Hi"}], "status": "completed"},
         {"role": "user", "content": "Continue"},
         {"type": "configuration_update", "reasoning": {"effort": "high"}},
         {"type": "configuration_update", "text": {"format": {"type": "text"}}},

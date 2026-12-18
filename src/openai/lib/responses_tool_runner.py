@@ -9,14 +9,14 @@ import asyncio
 import hashlib
 from copy import copy, deepcopy
 from time import monotonic
-from typing import TypeVar, Callable, Awaitable, cast
+from typing import List, TypeVar, Callable, Awaitable, cast
 from inspect import isawaitable, iscoroutine
 from datetime import date
 from functools import partial
 from contextvars import copy_context
 from dataclasses import field, dataclass
 from collections.abc import Mapping, Generator, AsyncGenerator
-from typing_extensions import Literal, Required, TypeAlias, TypedDict
+from typing_extensions import Literal, Required, Annotated, TypeAlias, TypedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 
 import pydantic
@@ -26,7 +26,7 @@ from ._tools import ResponsesPydanticFunctionTool
 from .._types import Headers, omit
 from .._utils import is_given, transform
 from .browser import BrowserToolset, AsyncBrowserToolset, _legacy_state_url
-from .._compat import model_copy
+from .._compat import PYDANTIC_V1, model_copy
 from .._models import validate_type, construct_type_unchecked
 from .computer import (
     ComputerToolset,
@@ -46,6 +46,7 @@ from .computer import (
 from ._tool_lifecycle import CloseStatus, ToolLifecycle, invoke, rotated_idempotency_headers
 from ..types.responses import (
     Response,
+    ResponseInputItem,
     ResponseComputerToolCall,
     ResponseFunctionToolCall,
 )
@@ -556,13 +557,21 @@ def _history_native_ids(history: ResponseInputParam) -> set[str]:
     return reserved
 
 
+# Replay sends the original items. Schema validation only needs a match,
+# so avoid ranking every union member for every item at each boundary.
+# Like ResponseInput, use typing.List so Python 3.10 won't treat the alias as a class.
+_ReplayInput = (
+    ResponseInput if PYDANTIC_V1 else List[Annotated[ResponseInputItem, pydantic.Field(union_mode="left_to_right")]]
+)
+
+
 def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budget_only: bool = False) -> set[str]:
     # Modern computer calls can omit the legacy checklist; validate these with
     # the same action parser as dispatch, without changing the saved input.
     try:
         # The input models alias wire fields such as "schema" that are reserved by Pydantic v1.
         validate_type(
-            type_=ResponseInput,
+            type_=_ReplayInput,
             value=[item for item in history if item.get("type") not in ("computer_call", "computer_call_output")],
         )
     except pydantic.ValidationError:
