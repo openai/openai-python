@@ -19,6 +19,7 @@ from typing import (
     cast,
 )
 from datetime import date, datetime
+from collections.abc import Mapping
 from typing_extensions import (
     List,
     Unpack,
@@ -757,6 +758,14 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
             return value
 
         inner_type = args[0] if args else object  # List[inner_type]
+        # Streaming snapshots and embedding vectors often already contain
+        # exactly the expected values. Keep the new list and coerce mixed entries.
+        if inner_type is float or (
+            isinstance(inner_type, type) and issubclass(inner_type, BaseModel) and not issubclass(inner_type, Mapping)
+        ):
+            return [
+                entry if type(entry) is inner_type else construct_type(value=entry, type_=inner_type) for entry in value
+            ]
         return [construct_type(value=entry, type_=inner_type) for entry in value]
 
     if origin == float:

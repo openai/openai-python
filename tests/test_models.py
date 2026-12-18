@@ -550,6 +550,27 @@ def test_int_to_float_safe_conversion() -> None:
     assert isinstance(m.float_field, int)
 
 
+def test_construct_copies_lists_of_models_and_coerces_unparsed_entries() -> None:
+    class Item(BaseModel):
+        token: str
+
+    class Model(BaseModel):
+        items: List[Item]
+        vector: List[float]
+
+    item = Item(token="a")
+    items = [item, {"token": "b"}]
+    vector = [0.5, 1, 2**53 + 1]
+    model = Model.construct(items=items, vector=vector)
+    items.clear()
+    vector.clear()
+    assert model.items[0] is item
+    assert model.items[1].token == "b"
+    assert model.vector == [0.5, 1.0, 2**53 + 1]
+    assert isinstance(model.vector[1], float)
+    assert isinstance(model.vector[2], int)
+
+
 def test_deprecated_alias() -> None:
     class Model(BaseModel):
         resource_id: str = Field(alias="model_id")
