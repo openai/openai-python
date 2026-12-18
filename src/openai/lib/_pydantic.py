@@ -13,42 +13,40 @@ from .._compat import PYDANTIC_V1, model_json_schema
 _T = TypeVar("_T")
 
 
-def to_strict_json_schema(model: type[pydantic.BaseModel] | pydantic.TypeAdapter[Any]) -> dict[str, Any]:
+def to_strict_json_schema(
+    model: type[pydantic.BaseModel] | pydantic.TypeAdapter[Any], *, isolate_schema: bool = False
+) -> dict[str, Any]:
     if inspect.isclass(model) and is_basemodel_type(model):
         schema = model_json_schema(model)
-        if PYDANTIC_V1:
-            # v1 caches schema dictionaries. Both strict conversion and edits to a returned tool
-            # must leave the model and future requests alone.
-            schema = _copy_json_containers(schema, {})
     elif (not PYDANTIC_V1) and isinstance(model, pydantic.TypeAdapter):
         schema = model.json_schema()
     else:
         raise TypeError(f"Non BaseModel types are only supported with Pydantic v2 - {model}")
 
+    if isolate_schema:
+        schema = _copy_json_containers(schema, {})
     return _ensure_strict_json_schema(schema, path=(), root=schema)
 
 
-def _copy_json_containers(value: object, memo: dict[int, Any]) -> Any:
-    # Metadata can contain scalar subclasses with custom constructors that deepcopy cannot call.
+def _copy_json_containers(value: object, memo: dict[int, tuple[object, Any]]) -> Any:
+    # Scalar subclasses can have constructors that deepcopy cannot call.
     if not isinstance(value, (dict, list, tuple)):
         return value
 
-    # Keep shared containers shared within this tool.
     identity = id(value)
     if identity in memo:
-        return memo[identity]
+        return memo[identity][1]
 
     if isinstance(value, dict):
-        result: dict[str, Any] = {}
-        for key, item in value.items():
-            result[key] = _copy_json_containers(item, memo)
-        memo[identity] = result
+        result: Any = {key: _copy_json_containers(item, memo) for key, item in value.items()}
     else:
-        items: list[Any] = []
-        for item in value:
-            items.append(_copy_json_containers(item, memo))
-        memo[identity] = tuple(items) if isinstance(value, tuple) else items
-    return memo[identity]
+        items = [_copy_json_containers(item, memo) for item in value]
+        result = tuple(items) if isinstance(value, tuple) else items
+
+    # A schema hook can yield temporary fields from items(). Keep each source
+    # alive so Python cannot reuse its ID for a different field.
+    memo[identity] = (value, result)
+    return result
 
 
 def _ensure_strict_json_schema(
