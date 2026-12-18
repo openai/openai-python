@@ -1,7 +1,6 @@
 # Note: initially copied from https://github.com/florimondmanca/httpx-sse/blob/master/src/httpx_sse/_decoders.py
 from __future__ import annotations
 
-import re
 import json
 import inspect
 from types import TracebackType
@@ -358,9 +357,6 @@ class ServerSentEvent:
         return f"ServerSentEvent(event={self.event}, data={self.data}, id={self.id}, retry={self.retry})"
 
 
-_SSE_LINE_END = re.compile(b"[\\r\\n]")
-
-
 class _SSELineDecoder:
     """Incrementally split CR, LF, and CRLF without copying growing prefixes."""
 
@@ -373,8 +369,18 @@ class _SSELineDecoder:
 
     def feed(self, chunk: bytes) -> Iterator[bytes]:
         start = 0
-        for match in _SSE_LINE_END.finditer(chunk):
-            end = match.start()
+        if type(chunk) is not bytes and type(chunk) is not bytearray:
+            chunk = memoryview(chunk).tobytes()
+        # Bound each LF search by the next CR so neither scan revisits bytes.
+        cr = chunk.find(b"\r")
+        while start < len(chunk):
+            end = chunk.find(b"\n", start, cr if cr >= 0 else len(chunk))
+            if end < 0:
+                if cr < 0:
+                    break
+                end = cr
+                cr = chunk.find(b"\r", end + 1)
+
             if self._skip_lf and end == start and chunk[end] == 10:
                 self._skip_lf = False
                 start = end + 1

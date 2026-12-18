@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Iterable, Iterator, AsyncIterator
+from array import array
+from typing import Iterable, Iterator, AsyncIterator, cast
 from typing_extensions import override
 
 import httpx2
@@ -46,6 +47,14 @@ async def test_every_chunk_boundary(sync: bool, ending: bytes) -> None:
 
 
 @pytest.mark.parametrize("sync", [True, False])
+async def test_buffer_chunks(sync: bool) -> None:
+    # Custom transports can yield other byte buffers despite the bytes annotation.
+    chunks = [memoryview(b"data:he"), array("B", b"llo\r"), memoryview(b"\n\r\n")]
+    events = await _decode(SSEDecoder(), cast(Iterable[bytes], chunks), sync)
+    assert [event.data for event in events] == ["hello"]
+
+
+@pytest.mark.parametrize("sync", [True, False])
 async def test_many_complete_events(sync: bool) -> None:
     events = await _decode(SSEDecoder(), [b"data:ok\n\n" * 2000], sync)
     assert [event.data for event in events] == ["ok"] * 2000
@@ -79,9 +88,10 @@ async def test_large_legitimate_events(sync: bool) -> None:
 
 
 @pytest.mark.parametrize("sync", [True, False])
-async def test_mixed_endings_utf8_and_eof(sync: bool) -> None:
+@pytest.mark.parametrize("fragment_size", [1, 100])
+async def test_mixed_endings_utf8_and_eof(sync: bool, fragment_size: int) -> None:
     frame = "id:one\r\ndata:известни\r\n\ndata:two\n\rdata:unfinished".encode()
-    events = await _decode(SSEDecoder(), _fragment(frame, 1), sync)
+    events = await _decode(SSEDecoder(), _fragment(frame, fragment_size), sync)
     assert [(event.data, event.id) for event in events] == [("известни", "one"), ("two", "one")]
 
 
