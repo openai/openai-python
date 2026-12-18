@@ -612,6 +612,11 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
     If the given value does not match the expected type then it is returned as-is.
     """
 
+    # These concrete annotations never require coercion. Integer inputs for
+    # float fields still go through the precision check below.
+    if type_ is str or type_ is int or type_ is bool or type_ is object or (type_ is float and type(value) is float):
+        return value
+
     # store a reference to the original type we were given before we extract any inner
     # types so that we can properly resolve forward references in `TypeAliasType` annotations
     original_type = None
