@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import os
 import ssl
+import sys
 import time
 import socket
 import asyncio
+import weakref
 import importlib
 import threading
 from typing import Any, Iterator, AsyncIterator
@@ -41,6 +43,27 @@ from openai._streaming import Stream, SSEDecoder, AsyncStream, ServerSentEvent
 )
 def http_module(request: pytest.FixtureRequest) -> Any:
     return importlib.import_module(request.param)
+
+
+@pytest.mark.parametrize("read", [False, True])
+def test_dropped_sync_stream_releases_its_payloads(read: bool) -> None:
+    frame = b'data: {"type":"response.output_text.delta","delta":"hello"}\n\n'
+
+    def respond(_request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=iter([frame + frame]))
+
+    with OpenAI(api_key="test-key", http_client=httpx2.Client(transport=httpx2.MockTransport(respond))) as client:
+        with client.responses.create(model="test", input="test", stream=True) as stream:
+            ref = weakref.ref(stream)
+            if read:
+                assert next(stream).type == "response.output_text.delta"
+        assert stream.response.is_closed
+        if read:
+            # Closing the transport must still leave buffered events available.
+            assert next(stream).type == "response.output_text.delta"
+        del stream
+        if sys.implementation.name == "cpython":
+            assert ref() is None
 
 
 @pytest.mark.parametrize("mode", ["async", "aiohttp"])
