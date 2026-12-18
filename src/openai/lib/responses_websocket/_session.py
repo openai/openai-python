@@ -197,8 +197,15 @@ class _Accumulator:
                 self.final = None
                 raise ResponsesWebSocketBufferError("Response accumulation exceeded max_response_bytes")
         if self.state is not None and compatible:
-            # Accumulation must not mutate the raw event visible to callers.
-            self.state.handle_event(cast(ResponseStreamEvent, model_copy(event, deep=True)))
+            initial = _field(event, "response") if kind == "response.created" else None
+            if type(initial) is Response and type(initial.id) is str and initial.output == []:
+                # The private snapshot retains only the immutable ID from this event.
+                self.state._output_only = True
+                owned = event
+            else:
+                # Finalized items must stay independent of the raw event visible to callers.
+                owned = model_copy(event, deep=True)
+            self.state.handle_event(cast(ResponseStreamEvent, owned))
         if terminal:
             self.final = cast(Response, _field(event, "response"))
             if kind == "response.completed" and self.state is not None:
