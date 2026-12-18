@@ -475,6 +475,12 @@ async def test_base64_file_input(use_async: bool) -> None:
     # strings are left as-is
     assert await transform({"foo": "bar"}, TypedDictBase64Input, use_async) == {"foo": "bar"}
 
+    class ReadableString(str):
+        def read(self) -> bytes:
+            return b"bar"
+
+    assert await transform({"foo": ReadableString("name")}, TypedDictBase64Input, use_async) == {"foo": "YmFy"}
+
     # Both concrete and pure paths implement os.PathLike.
     for path in (SAMPLE_FILE_PATH, pathlib.PurePath(SAMPLE_FILE_PATH)):
         assert await transform({"foo": path}, TypedDictBase64Input, use_async) == {"foo": "SGVsbG8sIHdvcmxkIQo="}
