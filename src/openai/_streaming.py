@@ -5,6 +5,7 @@ import json
 import inspect
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, Callable, Iterator, Optional, Awaitable, AsyncIterator, cast
+from functools import cached_property
 from contextlib import AsyncExitStack, suppress
 from typing_extensions import Self, Protocol, TypeGuard, override, get_origin, runtime_checkable
 
@@ -52,7 +53,10 @@ class Stream(Generic[_T]):
         self._client = client
         self._options = _stream_options(options) if type(self) is Stream else options
         self._decoder = client._make_sse_decoder()
-        self._iterator = self.__stream__()
+
+    @cached_property
+    def _iterator(self) -> Iterator[_T]:
+        return self.__stream__()
 
     def __next__(self) -> _T:
         return self._iterator.__next__()
@@ -62,19 +66,32 @@ class Stream(Generic[_T]):
             yield item
 
     def _iter_events(self) -> Iterator[ServerSentEvent]:
+        return self._read_events(self.response, self._decoder)
+
+    @staticmethod
+    def _read_events(response: httpx2.Response, decoder: SSEBytesDecoder) -> Iterator[ServerSentEvent]:
         try:
-            yield from self._decoder.iter_bytes(self.response.iter_bytes())
+            yield from decoder.iter_bytes(response.iter_bytes())
         except timeout_exceptions() as err:
-            raise APITimeoutError(request=self.response.request) from err
+            raise APITimeoutError(request=response.request) from err
         except request_exceptions() as err:
-            raise APIConnectionError(request=self.response.request) from err
+            raise APIConnectionError(request=response.request) from err
 
     def __stream__(self) -> Iterator[_T]:
-        cast_to = cast(Any, self._cast_to)
-        response = self.response
-        process_data = self._client._process_response_data
-        iterator = self._iter_events()
-        legacy = self._options is None or self._options.stream_mode == "legacy"
+        # A paused generator must not own the Stream that owns it. Otherwise
+        # large requests and decoded events survive until cyclic GC runs.
+        return self._stream_events(self._iter_events(), self.response, self._client, self._cast_to, self._options)
+
+    @staticmethod
+    def _stream_events(
+        iterator: Iterator[ServerSentEvent],
+        response: httpx2.Response,
+        client: OpenAI,
+        cast_to: type[_T],
+        options: FinalRequestOptions | None,
+    ) -> Iterator[_T]:
+        process_data = client._process_response_data
+        legacy = options is None or options.stream_mode == "legacy"
 
         try:
             for sse in iterator:
@@ -95,7 +112,7 @@ class Stream(Generic[_T]):
 
                         raise APIError(
                             message=message,
-                            request=self.response.request,
+                            request=response.request,
                             body=data["error"],
                         )
 
@@ -112,13 +129,13 @@ class Stream(Generic[_T]):
 
                         raise APIError(
                             message=message,
-                            request=self.response.request,
+                            request=response.request,
                             body=data["error"],
                         )
 
                     yield process_data(
                         data={"data": data, "event": sse.event}
-                        if self._options is not None and self._options.synthesize_event_and_data
+                        if options is not None and options.synthesize_event_and_data
                         else data,
                         cast_to=cast_to,
                         response=response,
