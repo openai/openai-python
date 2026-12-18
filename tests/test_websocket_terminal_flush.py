@@ -5,7 +5,7 @@ import asyncio
 import threading
 from typing import Any
 from unittest.mock import Mock, AsyncMock
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import pytest
 from websockets.frames import Close
@@ -523,7 +523,7 @@ def test_recovery_takes_frame_from_ordinary_flusher_with_stale_socket(
 
     def observed_begin(queue: SendQueue) -> Any:
         batch = original_begin(queue)
-        if threading.get_ident() == first_ident and isinstance(batch, threading.Event):
+        if threading.get_ident() == first_ident and isinstance(batch, Future):
             first_waiting.set()
         return batch
 

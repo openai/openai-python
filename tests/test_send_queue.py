@@ -5,6 +5,7 @@ import threading
 from typing import Callable
 
 import pytest
+import anyio.to_thread
 
 from openai._exceptions import WebSocketQueueFullError
 from openai._send_queue import SendQueue
@@ -313,6 +314,31 @@ async def test_cancelled_flush_restores_unsent_messages() -> None:
     q.flush_sync(sent.append)
     assert sent == ["b", "cc"]
     assert q._bytes == 0
+
+
+@pytest.mark.asyncio
+async def test_async_flush_waiter_needs_no_worker_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    queue = SendQueue()
+    entered, release = asyncio.Event(), asyncio.Event()
+    sent: list[str | bytes] = []
+
+    async def send(frame: str | bytes) -> None:
+        entered.set()
+        await release.wait()
+        sent.append(frame)
+
+    limiter = anyio.to_thread.current_default_thread_limiter()
+    monkeypatch.setattr(limiter, "total_tokens", 1)
+    async with limiter:
+        queue.enqueue("first")
+        first = asyncio.create_task(queue.flush_async(send))
+        await asyncio.wait_for(entered.wait(), 5)
+        queue.enqueue("second")
+        second = asyncio.create_task(queue.flush_async(send))
+        await asyncio.sleep(0)
+        release.set()
+        await asyncio.wait_for(asyncio.gather(first, second), 5)
+    assert sent == ["first", "second"]
 
 
 @pytest.mark.asyncio
