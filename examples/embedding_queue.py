@@ -14,6 +14,7 @@ See SharedBilling for the limits of this local demonstration.
 from __future__ import annotations
 
 import re
+import sys
 import json
 import math
 import time
@@ -735,7 +736,8 @@ class QueueRunner:
                     if self.billing is not None and item.probe:
                         self.billing._change(item.probe, None)
             finally:
-                if events and observer is not None:
+                # Do not let a telemetry timeout mask a failed billing write.
+                if events and observer is not None and not isinstance(sys.exc_info()[1], sqlite3.Error):
                     # During cancellation cleanup the timer can no longer interrupt a slow observer.
                     with anyio.move_on_after(0 if waiter.done() else None):
                         await _retry.notify_async(observer, events[0])
@@ -760,7 +762,10 @@ class QueueRunner:
             finally:
                 timer.cancel()
                 request.cancel()
-                await asyncio.gather(request, return_exceptions=True)
+                (settled,) = await asyncio.gather(request, return_exceptions=True)
+                # A transport can return a denial during deadline cleanup.
+                if isinstance(settled, sqlite3.Error):
+                    raise settled
         except (OpenAIError, asyncio.TimeoutError, _NoSend) as error:
             if progress[job.name] is not pending:
                 # A transport can still return a response during timeout cleanup.

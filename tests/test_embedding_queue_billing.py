@@ -15,7 +15,7 @@ from multiprocessing.connection import Connection
 import httpx2
 import pytest
 
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, RateLimitError, CallFinishedEvent
 from examples.embedding_queue import Job, Scope, Result, Profile, QueueRunner, BillingState, SharedBilling
 from tests.test_embedding_queue import response
 
@@ -275,6 +275,30 @@ async def test_ambiguous_gateway_reply_stays_claimed_after_restart(tmp_path: Pat
         assert calls == [1, 2]
         assert results["1"].attempts == 0 and results["2"].state == "completed"
         assert first.state == "unknown" and first.error is not None
+
+
+@pytest.mark.parametrize("late", [False, True])
+async def test_deadline_or_observer_cannot_hide_failed_pause_write(tmp_path: Path, late: bool) -> None:
+    async def reply(_req: httpx2.Request) -> httpx2.Response:
+        if late:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                return denial()
+        return denial()
+
+    async def observe(_event: CallFinishedEvent) -> None:
+        await asyncio.Event().wait()
+
+    async with client(reply) as sdk:
+        sdk = sdk.with_options(on_call_finished=observe)
+        billing = SharedBilling(tmp_path / "billing.db")
+        runner = QueueRunner("synthetic", billing=billing, deadline=0.5)
+        progress: dict[str, Result] = {}
+        with patch.object(billing, "_change", side_effect=sqlite3.OperationalError), pytest.raises(sqlite3.Error):
+            await runner.run([job(sdk, 1), job(sdk, 2)], workers=1, progress=progress)
+        assert isinstance(progress["1"].error, RateLimitError) and progress["2"].state == "unsent"
+        assert (await runner.run([job(sdk, 1)]))["1"].attempts == 0
 
 
 async def test_configured_query_preserves_probe_vectors(tmp_path: Path) -> None:
