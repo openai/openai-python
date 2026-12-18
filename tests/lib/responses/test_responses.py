@@ -293,6 +293,56 @@ def test_parse_response_with_null_output() -> None:
     assert parsed.output == []
 
 
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("client,async_client", [(False, False)], indirect=True)
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+async def test_empty_initial_output_keeps_lifecycle_metadata(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = {"id": "resp_test", "output": [], "metadata": {"stage": "start"}}
+    events = [
+        {"type": "response.created", "sequence_number": 0, "response": response},
+        {"type": "response.completed", "sequence_number": 1, "response": {**response, "metadata": {"stage": "end"}}},
+    ]
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+    respx2_mock.post("/responses").respond(content=wire, headers={"content-type": "text/event-stream"})
+
+    def unexpected_dump(_self: Response) -> None:
+        pytest.fail("The helper serialized the initial response metadata")
+
+    if sync:
+        with client.responses.stream(model="test-model", input="test") as stream:
+            with monkeypatch.context() as patch:
+                patch.setattr(Response, "to_dict", unexpected_dump)
+                created = next(stream)
+            final = stream.get_final_response()
+    else:
+        async with async_client.responses.stream(model="test-model", input="test") as async_stream:
+            with monkeypatch.context() as patch:
+                patch.setattr(Response, "to_dict", unexpected_dump)
+                created = await anext(async_stream)
+            final = await async_stream.get_final_response()
+
+    assert isinstance(created, ResponseCreatedEvent)
+    assert created.response.metadata == {"stage": "start"}
+    assert final.metadata == {"stage": "end"}
+    state: ResponseStreamState[object] = ResponseStreamState(text_format=omit, input_tools=[])
+    assert state.accumulate_event(created).metadata == {"stage": "start"}
+
+
+@pytest.mark.filterwarnings("ignore:Pydantic serializer warnings:UserWarning")
+def test_initial_snapshot_does_not_share_a_mutable_response_id() -> None:
+    state: ResponseStreamState[object] = ResponseStreamState(text_format=omit, input_tools=[])
+    state._output_only = True
+    created = construct_type_unchecked(
+        type_=ResponseCreatedEvent,
+        value={"type": "response.created", "sequence_number": 0, "response": {"id": ["test"], "output": []}},
+    )
+    initial = state.accumulate_event(created)
+    assert initial.id == created.response.id
+    assert initial.id is not created.response.id
+
+
 def test_stream_state_ignores_output_item_added_with_null_item() -> None:
     state: ResponseStreamState[object] = ResponseStreamState(text_format=omit, input_tools=[])
 

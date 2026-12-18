@@ -19,6 +19,7 @@ from ...._compat import PYDANTIC_V1, model_copy
 from ...._models import build, construct_type_unchecked
 from ...._streaming import Stream, AsyncStream, _close_raw_stream, _finish_async_stream
 from ....types.responses import (
+    Response,
     ParsedResponse,
     ResponseStreamEvent as RawResponseStreamEvent,
     ResponseOutputItemDoneEvent,
@@ -48,6 +49,7 @@ class ResponseStream(Generic[TextFormatT]):
         self._response = raw_stream.response
         self._iterator = self.__stream__()
         self._state = ResponseStreamState(text_format=text_format, input_tools=input_tools)
+        self._state._output_only = type(self) is ResponseStream
         self._starting_after = starting_after
 
     def __next__(self) -> ResponseStreamEvent[TextFormatT]:
@@ -155,6 +157,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
         self._response = raw_stream.response
         self._iterator = self.__stream__()
         self._state = ResponseStreamState(text_format=text_format, input_tools=input_tools)
+        self._state._output_only = type(self) is AsyncResponseStream
         self._starting_after = starting_after
 
     async def __anext__(self) -> ResponseStreamEvent[TextFormatT]:
@@ -273,6 +276,7 @@ class ResponseStreamState(Generic[TextFormatT]):
         input_tools: Iterable[ToolParam] | Omit,
         text_format: type[TextFormatT] | Omit,
     ) -> None:
+        self._output_only = False
         self.__current_snapshot: ParsedResponseSnapshot | None = None
         self._completed_response: ParsedResponse[TextFormatT] | None = None
         self._completed_output: dict[int, ResponseOutputItem] = {}
@@ -531,6 +535,16 @@ class ResponseStreamState(Generic[TextFormatT]):
     def _create_initial_response(self, event: RawResponseStreamEvent) -> ParsedResponseSnapshot:
         if event.type != "response.created":
             raise RuntimeError(f"Expected to have received `response.created` before `{event.type}`")
+
+        # SSE helpers return the original lifecycle events and only need the ID
+        # and output here. Direct users of accumulate_event get the full snapshot.
+        if (
+            self._output_only
+            and type(event.response) is Response
+            and type(event.response.id) is str
+            and event.response.output == []
+        ):
+            return ParsedResponseSnapshot.construct(id=event.response.id, output=[])
 
         snapshot = construct_type_unchecked(type_=ParsedResponseSnapshot, value=event.response.to_dict())
         # Stream indexes can have gaps when a provider emits an empty added event.
