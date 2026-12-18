@@ -195,6 +195,35 @@ def test_aliases() -> None:
     assert cast(Any, m.my_field) == {"hello": False}
 
 
+def test_construct_populates_by_name_when_configured() -> None:
+    class Model(BaseModel):
+        my_field: int = Field(alias="myField")
+
+        if PYDANTIC_V1:
+
+            class Config:
+                allow_population_by_field_name = True
+
+        else:
+            model_config = pydantic.ConfigDict(populate_by_name=True)
+
+    assert Model.construct(my_field=1).my_field == 1
+    assert Model.construct(my_field=1, myField=2).my_field == 2
+
+
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 accepts dictionary configurations")
+def test_construct_preserves_custom_config_attribute(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Model(BaseModel):
+        quantity: int = Field(alias="itemCount")
+
+    class CustomConfig(dict[str, object]):
+        allow_population_by_field_name = True
+
+    monkeypatch.setattr(Model, "model_config", CustomConfig(populate_by_name=False))
+    assert Model.construct(quantity=7).quantity == 7
+    assert Model.construct(quantity=7, itemCount=8).quantity == 8
+
+
 def test_validated_alias_keeps_wire_field_and_leaves_input_unchanged() -> None:
     class Model(BaseModel):
         enabled_: bool = Field(alias="enabled")
