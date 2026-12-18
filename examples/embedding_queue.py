@@ -682,18 +682,24 @@ class QueueRunner:
             if milliseconds is not None and (not math.isfinite(milliseconds) or milliseconds < 0):
                 milliseconds = None
             delay = milliseconds / 1000 if milliseconds is not None else duration(headers.get("retry-after", ""))
+            hinted = delay is not None
             if delay is None:
                 # A retry can fit before the entire pool refills. Use reset times only as a fallback.
                 delay = 0.05 * 2 ** (attempts - 1)
                 for limit in ("requests", "tokens", "project-requests", "project-tokens"):
                     reset = duration(headers.get(f"x-ratelimit-reset-{limit}", ""))
                     if reset is not None:
+                        hinted = True
                         delay = max(delay, reset)
             delay += random.uniform(0, 0.01)
             now = loop.time()
             # Share the cooldown, even when another worker owns the next job.
             budget = self.budgets[job.rate_scope]
             budget.blocked_until = max(budget.blocked_until, now + delay)
+            # Don't open a new window during a server cooldown. For a local
+            # backoff, keep a refill that was already due when the reply arrived.
+            if hinted or now < budget.reset_at:
+                budget.reset_at = max(budget.reset_at, budget.blocked_until)
             if item.probe or now + delay >= end or attempts == self.max_attempts:
                 return Result("failed", attempts, error)
             return Result("deferred", attempts, error)

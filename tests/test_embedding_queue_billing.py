@@ -512,6 +512,48 @@ async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypa
         assert all(r.output and r.output.data[0].embedding == [0.5] for r in results.values())
 
 
+@pytest.mark.parametrize(
+    "shared,status,requests,tokens", [(False, 429, 1, 10), (False, 503, 1, 10), (True, 429, 1, 10), (True, 429, 10, 1)]
+)
+async def test_peers_get_a_full_window_after_cooldown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shared: bool, status: int, requests: int, tokens: int
+) -> None:
+    loop = asyncio.get_running_loop()
+    sent: dict[int, float] = {}
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        n = json.loads(req.content)["input"][0][0]
+        sent[n] = loop.time()
+        if n == 0:
+            return denial()
+        if n == 1:
+            return response(status, "server_error" if status == 503 else "rate_limit_exceeded", **{"retry-after": "2"})
+        if n == 3 and sent[3] < sent[2] + 1:
+            return response(429, **{"retry-after": "2"})
+        return response()
+
+    async with client(reply) as sdk:
+        billing = SharedBilling(tmp_path / "billing.db") if shared else None
+        runner = QueueRunner("synthetic", billing=billing, request_limit=requests, token_limit=tokens)
+
+        async def run() -> dict[str, Result]:
+            pause = None
+            if shared:
+                pause = (await runner.run([replace(job(sdk, 0), rate_scope="setup")]))["0"].billing
+                assert pause
+            else:
+                runner.max_attempts = 1
+            assert (await runner.run([job(sdk, 1)], probe=pause))["1"].state == "failed"
+            await asyncio.sleep(sent[1] + 1.200 - loop.time())
+            peers = [job(sdk, i, key="other") for i in (2, 3)]
+            return await runner.run([*peers, replace(job(sdk, 4, key="third"), rate_scope="healthy")])
+
+        results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
+        assert all(r.attempts == 1 and r.output and r.output.data[0].embedding == [0.5] for r in results.values())
+        assert sent[4] < sent[1] + 2 <= sent[2]
+        assert sent[3] >= sent[2] + 1
+
+
 async def test_funded_jobs_can_wait_for_another_sqlite_writer(tmp_path: Path) -> None:
     path = tmp_path / "billing.db"
     calls = []
