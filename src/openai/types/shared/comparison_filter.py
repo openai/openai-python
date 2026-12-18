@@ -3,6 +3,8 @@
 from typing import List, Union
 from typing_extensions import Literal
 
+from pydantic import StrictInt, StrictStr, StrictBool, StrictFloat
+
 from ..._models import BaseModel
 
 __all__ = ["ComparisonFilter"]
@@ -31,7 +33,7 @@ class ComparisonFilter(BaseModel):
     - `nin`: not in
     """
 
-    value: Union[str, float, bool, List[Union[str, float]]]
+    value: Union[StrictStr, StrictInt, StrictFloat, StrictBool, List[Union[StrictStr, StrictInt, StrictFloat]]]
     """
     The value to compare against the attribute key; supports string, number, or
     boolean types.

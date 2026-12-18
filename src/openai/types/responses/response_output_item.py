@@ -26,6 +26,7 @@ from .response_file_search_tool_call import ResponseFileSearchToolCall
 from .response_video_read_call_output import ResponseVideoReadCallOutput
 from .response_tool_search_output_item import ResponseToolSearchOutputItem
 from .response_function_shell_tool_call import ResponseFunctionShellToolCall
+from .response_configuration_update_item import ResponseConfigurationUpdateItem
 from .response_code_interpreter_tool_call import ResponseCodeInterpreterToolCall
 from .response_video_metadata_call_output import ResponseVideoMetadataCallOutput
 from .response_apply_patch_tool_call_output import ResponseApplyPatchToolCallOutput
@@ -391,6 +392,7 @@ ResponseOutputItem: TypeAlias = Annotated[
         ResponseVideoMetadataCallOutput,
         ResponseVideoReadCall,
         ResponseVideoReadCallOutput,
+        ResponseConfigurationUpdateItem,
     ],
     PropertyInfo(discriminator="type"),
 ]
@@ -430,4 +432,5 @@ _ResponseOutputItemPassthrough: TypeAlias = Union[
     ResponseVideoMetadataCallOutput,
     ResponseVideoReadCall,
     ResponseVideoReadCallOutput,
+    ResponseConfigurationUpdateItem,
 ]

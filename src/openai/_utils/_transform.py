@@ -152,6 +152,19 @@ def _no_transform_needed(annotation: type) -> bool:
     return annotation == float or annotation == int
 
 
+def _dump_request_model(data: pydantic.BaseModel) -> dict[str, Any]:
+    from .._compat import model_dump
+    from .._models import BaseModel
+
+    return model_dump(
+        data,
+        by_alias=True if isinstance(data, BaseModel) else None,
+        exclude_unset=True,
+        mode="json",
+        exclude=getattr(data, "__api_exclude__", None),
+    )
+
+
 def _transform_recursive(
     data: object,
     *,
@@ -170,8 +183,6 @@ def _transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
-    from .._compat import model_dump
-
     if inner_type is None:
         inner_type = annotation
 
@@ -184,6 +195,10 @@ def _transform_recursive(
         args = get_args(stripped_type)
         items_type = args[1] if len(args) > 1 else object
         return {key: _transform_recursive(value, annotation=items_type) for key, value in data.items()}
+
+    # Pydantic models iterate over field pairs, even when the request expects an object.
+    if isinstance(data, pydantic.BaseModel):
+        return _dump_request_model(data)
 
     if (
         # List[T]
@@ -219,9 +234,6 @@ def _transform_recursive(
         for subtype in get_args(stripped_type):
             data = _transform_recursive(data, annotation=annotation, inner_type=subtype)
         return data
-
-    if isinstance(data, pydantic.BaseModel):
-        return model_dump(data, exclude_unset=True, mode="json", exclude=getattr(data, "__api_exclude__", None))
 
     annotated_type = _get_annotated_type(annotation)
     if annotated_type is None:
@@ -338,8 +350,6 @@ async def _async_transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
-    from .._compat import model_dump
-
     if inner_type is None:
         inner_type = annotation
 
@@ -352,6 +362,10 @@ async def _async_transform_recursive(
         args = get_args(stripped_type)
         items_type = args[1] if len(args) > 1 else object
         return {key: _transform_recursive(value, annotation=items_type) for key, value in data.items()}
+
+    # Pydantic models iterate over field pairs, even when the request expects an object.
+    if isinstance(data, pydantic.BaseModel):
+        return _dump_request_model(data)
 
     if (
         # List[T]
@@ -387,9 +401,6 @@ async def _async_transform_recursive(
         for subtype in get_args(stripped_type):
             data = await _async_transform_recursive(data, annotation=annotation, inner_type=subtype)
         return data
-
-    if isinstance(data, pydantic.BaseModel):
-        return model_dump(data, exclude_unset=True, mode="json", exclude=getattr(data, "__api_exclude__", None))
 
     annotated_type = _get_annotated_type(annotation)
     if annotated_type is None:

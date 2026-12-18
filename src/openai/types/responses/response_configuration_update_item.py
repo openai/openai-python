@@ -5,6 +5,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .tool_update import ToolUpdate
 from ..shared.reasoning_effort import ReasoningEffort
 from ..shared.response_format_text import ResponseFormatText
 from .response_format_text_json_schema_config import ResponseFormatTextJSONSchemaConfig
@@ -65,7 +66,7 @@ class ResponseConfigurationUpdateItem(BaseModel):
     """A configuration update for subsequent responses.
 
     Each setting stays in effect
-    until a later update replaces that setting.
+    until a later update changes it.
     """
 
     id: str
@@ -79,3 +80,6 @@ class ResponseConfigurationUpdateItem(BaseModel):
 
     text: Optional[Text] = None
     """The text output configuration for subsequent responses."""
+
+    tools: Optional[ToolUpdate] = None
+    """The tool changes made by this update."""
