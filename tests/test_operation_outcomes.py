@@ -37,6 +37,10 @@ def rejected(status: int) -> httpx2.Response:
     return httpx2.Response(status, headers={"retry-after-ms": "1"}, extensions={"mock_rejected_before_execution": True})
 
 
+def lost(request: httpx2.Request) -> httpx2.Response:
+    raise httpx2.ReadError("synthetic private failure", request=request)
+
+
 async def create(client: AsyncOpenAI) -> Response:
     return await client.responses.create(model="synthetic", input="synthetic private input")
 
@@ -88,9 +92,6 @@ async def test_recovery_and_effects_stay_with_the_same_start() -> None:
 async def test_pre_dispatch_failure_and_lost_reply_are_different() -> None:
     async def unavailable() -> str:
         raise ValueError("unavailable")
-
-    def lost(request: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ReadError("synthetic private failure", request=request)
 
     local, remote = Operation(), Operation()
     with pytest.raises(ValueError, match="unavailable"):
@@ -179,13 +180,61 @@ async def test_background_follow_up(tmp_path: Path, terminal: str) -> None:
     assert [c.statuses for c in job.calls if c.action == "create"] == [[200]]
 
 
-async def test_receipt_for_acceptance_is_not_delivery_of_the_result() -> None:
-    job = Operation()
+@pytest.mark.parametrize("before_poll", [True, False])
+async def test_receipt_order_within_one_clock_tick(monkeypatch: pytest.MonkeyPatch, before_poll: bool) -> None:
+    job = Operation(started=0)
+    monkeypatch.setattr("examples.operation_outcomes.monotonic", lambda: 1)
     await job.invoke("create", lambda _: reply("queued"), create)
-    job.inbox.append(Receipt(job.key))
+    job.inbox.append(Receipt(uuid4(), written_at=1))  # Another job shares the inbox.
+    if before_poll:
+        job.inbox.append(Receipt(job.key, written_at=1))
     await job.invoke("retrieve", lambda _: reply(), lambda sdk: sdk.responses.retrieve("resp_private"))
+    if not before_poll:
+        job.inbox.append(Receipt(job.key, written_at=1))
     assert job.linked and job.outcome == "completed"
-    assert not job.clean_completion
+    assert job.clean_completion is not before_poll
+    assert job.first_delivery == (None if before_poll else 1)
+
+
+async def test_failed_recheck_preserves_delivery(tmp_path: Path) -> None:
+    job = Operation()
+    checkpoint = tmp_path / job.key.hex
+    await job.invoke(
+        "create",
+        lambda _: reply("queued"),
+        lambda sdk: background_discounted.submit(
+            sdk, checkpoint, model="synthetic", text="example", window="2h", consent=True
+        ),
+    )
+    await job.invoke("retrieve", lambda _: reply(), lambda sdk: background_discounted.resume(sdk, checkpoint))
+    job.inbox.append(Receipt(job.key))
+    first = job.first_delivery
+    assert job.clean_completion
+
+    with pytest.raises(APIConnectionError):
+        await job.invoke("retrieve", lost, lambda sdk: background_discounted.resume(sdk, checkpoint))
+    assert job.linked and job.calls[-1].statuses == [None]
+    assert job.calls[-1].sdk_outcome == "error" and job.calls[-1].result == "unknown"
+    assert job.outcome == "completed" and job.clean_completion and job.first_delivery == first
+    job.inbox.append(Receipt(job.key))
+    assert len(job.deliveries) == 2 and not job.clean_completion
+
+
+@pytest.mark.parametrize("new_create", [True, False])
+async def test_lost_create_or_wrong_target_revokes_clean_credit(new_create: bool) -> None:
+    job = Operation()
+    await job.invoke("create", lambda _: reply(), create)
+    job.inbox.append(Receipt(job.key))
+    assert job.clean_completion
+
+    async def work(sdk: AsyncOpenAI) -> Response:
+        sdk = sdk.with_options(max_retries=0)
+        return await create(sdk) if new_create else await sdk.responses.retrieve("resp_other")
+
+    with pytest.raises(APIConnectionError):
+        await job.invoke("create" if new_create else "retrieve", lost, work)
+    assert job.calls[-1].statuses == [None]
+    assert job.outcome == "unknown" and not job.clean_completion
 
 
 async def test_unrelated_stream_success_does_not_resolve_another_job() -> None:

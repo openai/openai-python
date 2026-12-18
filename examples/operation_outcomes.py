@@ -114,6 +114,7 @@ class Operation:
         """Run one SDK call at a time per job. Use the same checkpoint for follow-ups."""
         call = Invocation(action)
         self.calls.append(call)
+        was_completed = self.outcome == "completed"
         self.outcome = "unknown"
 
         def send(request: httpx2.Request) -> httpx2.Response:
@@ -166,21 +167,34 @@ class Operation:
                 if self.outcome == "cancelled" and self.stop_requested:
                     self.outcome = "user_stop"
             call.result = self.outcome
-            if self.outcome == "completed" and self._completed_at is None:
+            # A pre-existing receipt can't acknowledge this result, even if
+            # both events have the same timestamp. The inbox is append-only.
+            if (
+                self.outcome == "completed"
+                and self._completed_at is None
+                and call.linked
+                and call.sdk_outcome == "success"
+                and not self.deliveries
+            ):
                 self._completed_at = monotonic()
         finally:
-            # If work raised or was cancelled, the application outcome is unknown.
+            # A failed GET of the same job leaves its verified result intact.
+            # Keep the failed call and let its exception propagate.
+            if was_completed and action == "retrieve" and call.statuses and call.linked and call.sdk_outcome == "error":
+                self.outcome = "completed"
             self.elapsed = monotonic() - self.started
 
     @property
     def deliveries(self) -> list[Receipt]:
-        """Each entry in the application's append-only inbox is one delivery."""
+        """All inbox writes for this job, including premature or duplicate receipts."""
         return [receipt for receipt in self.inbox if receipt.job == self.key]
 
     @property
     def first_delivery(self) -> float | None:
         receipts = self.deliveries
-        return receipts[0].written_at - self.started if receipts else None
+        if receipts and self._completed_at is not None and receipts[0].written_at >= self._completed_at:
+            return receipts[0].written_at - self.started
+        return None
 
     @property
     def linked(self) -> bool:
@@ -196,19 +210,16 @@ class Operation:
     def clean_completion(self) -> bool:
         # Require evidence that every earlier create was rejected before execution.
         statuses = self.create_statuses
-        receipts = self.deliveries
         rejected = sum(c.confirmed_rejections for c in self.calls if c.action == "create")
         return (
             self.outcome == "completed"
-            and len(receipts) == 1
-            and self._completed_at is not None
-            and receipts[0].written_at >= self._completed_at
+            and len(self.deliveries) == 1
+            and self.first_delivery is not None
             and self.linked
             and bool(statuses)
             and statuses[-1] is not None
             and 200 <= statuses[-1] < 300
             and rejected == len(statuses) - 1
-            and self.calls[-1].sdk_outcome == "success"
         )
 
 
