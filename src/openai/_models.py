@@ -545,6 +545,17 @@ def _get_extra_fields_type(cls: type[pydantic.BaseModel]) -> type | None:
         # TODO
         return None
 
+    # Generated models with untyped extras keep new fields verbatim.
+    # Reading the deferred core schema here would build every nested model.
+    if (
+        not cls.__pydantic_complete__
+        and cls.__bases__ == (BaseModel,)
+        and (cls.__module__ or "").startswith("openai.types.")
+        and "__get_pydantic_core_schema__" not in vars(cls)
+        and "__pydantic_extra__" not in cls.__annotations__
+    ):
+        return None
+
     schema = cls.__pydantic_core_schema__
     if schema["type"] == "model":
         fields = schema["schema"]

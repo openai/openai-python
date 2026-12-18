@@ -1090,6 +1090,22 @@ def test_nested_discriminated_union() -> None:
     assert isinstance(model.value, InnerType2)
 
 
+@pytest.mark.skipif(PYDANTIC_V1, reason="schema builds are deferred in Pydantic v2")
+def test_untyped_extra_keeps_sdk_schema_deferred() -> None:
+    from openai.types.responses import Response
+
+    # A fresh model keeps the test independent of earlier schema builds.
+    class Model(BaseModel, defer_build=True):
+        __module__ = Response.__module__
+        id: str
+
+    extra = {"nested": [1, None]}
+    model = Model.construct(id="resp_test", future=extra)
+    assert model.model_extra == {"future": extra}
+    assert not Model.__pydantic_complete__
+    assert model.to_dict() == {"id": "resp_test", "future": extra}
+
+
 @pytest.mark.skipif(PYDANTIC_V1, reason="this is only supported in pydantic v2 for now")
 def test_extra_properties() -> None:
     class Item(BaseModel):
