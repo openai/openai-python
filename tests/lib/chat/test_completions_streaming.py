@@ -536,6 +536,36 @@ RefusalDoneEvent(refusal="I'm sorry, I can't assist with that request.", type='r
 
 
 @pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("sync", [True, False])
+async def test_drain_after_first_chunk_keeps_logprobs(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
+) -> None:
+    token = {"token": "x", "logprob": -0.5, "top_logprobs": []}
+    delta = {"index": 0, "delta": {"content": "x"}, "logprobs": {"content": [token]}}
+    choices = [
+        {"index": 0, "delta": {"role": "assistant"}},
+        delta,
+        delta,
+        {"index": 0, "delta": {}, "finish_reason": "stop"},
+    ]
+    chunk = {"id": "test", "created": 0, "model": "test", "object": "chat.completion.chunk"}
+    wire = "".join(f"data: {json.dumps({**chunk, 'choices': [choice]})}\n\n" for choice in choices)
+    respx2_mock.post("/chat/completions").respond(content=wire, headers={"content-type": "text/event-stream"})
+    if sync:
+        with client.chat.completions.stream(model="test", messages=[], logprobs=True) as stream:
+            assert next(stream).type == "chunk"
+            choice = stream.get_final_completion().choices[0]
+    else:
+        async with async_client.chat.completions.stream(model="test", messages=[], logprobs=True) as async_stream:
+            assert (await anext(async_stream)).type == "chunk"
+            choice = (await async_stream.get_final_completion()).choices[0]
+    assert choice.finish_reason == "stop"
+    assert choice.message.content == "xx"
+    assert choice.logprobs and choice.logprobs.content
+    assert [entry.token for entry in choice.logprobs.content] == ["x", "x"]
+
+
+@pytest.mark.respx2(base_url=base_url)
 def test_content_logprobs_events(client: OpenAI, respx2_mock: MockRouter, monkeypatch: pytest.MonkeyPatch) -> None:
     listener = _make_stream_snapshot_request(
         lambda c: c.chat.completions.stream(
