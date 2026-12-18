@@ -10,18 +10,19 @@ from .._compat import model_dump
 
 def _should_encode_chunks(obj: Any) -> bool:
     # The incremental encoder pays per field. Only use it on small trees
-    # of plain JSON values dominated by a large string, such as inline media.
+    # of plain JSON values with substantial ASCII content, such as inline media.
     pending = [obj]
-    budget = 256
-    large = wide = False
+    budget = 512
+    ascii_size = 0
+    wide = False
     while pending:
         value = pending.pop()
         typ = type(value)
         if typ is str:
             if not value.isascii():
                 wide = True
-            elif len(value) >= 1024 * 1024:
-                large = True
+            else:
+                ascii_size += len(value)
         elif typ is list or typ is dict:
             budget -= len(value)
             if budget < 0:
@@ -31,7 +32,7 @@ def _should_encode_chunks(obj: Any) -> bool:
                 pending.extend(value.values())
         elif value is not None and typ is not int and typ is not bool and typ is not float:
             return False
-    return large and wide
+    return wide and ascii_size >= 1024 * 1024
 
 
 def openapi_dumps(obj: Any) -> bytes:
