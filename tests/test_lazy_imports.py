@@ -53,6 +53,24 @@ def _run_python(source: str) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_aiohttp_is_only_loaded_when_requested() -> None:
+    _run_python(
+        """
+import sys
+from openai import DefaultAioHttpClient
+
+assert "aiohttp" not in sys.modules
+sys.modules["aiohttp"] = None
+try:
+    DefaultAioHttpClient()
+except RuntimeError as exc:
+    assert "`aiohttp` extra" in str(exc)
+else:
+    raise AssertionError("Missing aiohttp should still fail at client construction")
+"""
+    )
+
+
 @pytest.mark.parametrize(
     "statement",
     [

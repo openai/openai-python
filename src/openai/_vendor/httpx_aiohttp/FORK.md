@@ -12,8 +12,10 @@ The upstream distribution always installs and imports legacy HTTPX even when onl
 
 Local changes:
 
+- Load `AiohttpTransport` lazily. Importing `Httpx2AiohttpClient` only needs
+  HTTPX2 until the SDK constructs an aiohttp client.
 - Import `SocketTimeoutError` explicitly. aiohttp before 3.10 does not export
-  this exception, so importing the adapter raises `ImportError` and the SDK
+  this exception, so importing the transport raises `ImportError` and the SDK
   keeps its default HTTPX2 clients available. This does not enable the aiohttp
   adapter on older versions or lower the `openai[aiohttp]` dependency minimum.
 

@@ -112,6 +112,7 @@ from ._exceptions import (
 from ._utils._json import openapi_dumps
 from ._utils._logs import get_http_method_for_logging
 from ._legacy_response import LegacyAPIResponse
+from ._vendor.httpx_aiohttp import Httpx2AiohttpClient
 
 log: logging.Logger = logging.getLogger(__name__)
 log.addFilter(SensitiveHeadersFilter())
@@ -1968,27 +1969,20 @@ class _DefaultAsyncHttpxClient(httpx2.AsyncClient):
         super().__init__(**kwargs)
 
 
-_DefaultAioHttpClient: type[httpx2.AsyncClient]
+class _InstalledAioHttpClient(Httpx2AiohttpClient):
+    def __init__(self, **kwargs: Any) -> None:
+        # Load the optional transport only when constructing this client.
+        try:
+            from ._vendor.httpx_aiohttp import AiohttpTransport  # noqa: F401
+        except ImportError:
+            raise RuntimeError(
+                "To use the aiohttp client you must have installed the package with the `aiohttp` extra"
+            ) from None
 
-try:
-    from ._vendor.httpx_aiohttp import Httpx2AiohttpClient
-except ImportError:
-
-    class _MissingAioHttpClient(httpx2.AsyncClient):
-        def __init__(self, **_kwargs: Any) -> None:
-            raise RuntimeError("To use the aiohttp client you must have installed the package with the `aiohttp` extra")
-
-    _DefaultAioHttpClient = _MissingAioHttpClient
-else:
-
-    class _InstalledAioHttpClient(Httpx2AiohttpClient):
-        def __init__(self, **kwargs: Any) -> None:
-            kwargs.setdefault("timeout", DEFAULT_TIMEOUT)
-            kwargs.setdefault("limits", DEFAULT_CONNECTION_LIMITS)
-            kwargs.setdefault("follow_redirects", True)
-            super().__init__(**kwargs)
-
-    _DefaultAioHttpClient = _InstalledAioHttpClient
+        kwargs.setdefault("timeout", DEFAULT_TIMEOUT)
+        kwargs.setdefault("limits", DEFAULT_CONNECTION_LIMITS)
+        kwargs.setdefault("follow_redirects", True)
+        super().__init__(**kwargs)
 
 
 if TYPE_CHECKING:
@@ -2004,7 +1998,7 @@ if TYPE_CHECKING:
     """An alias to `httpx2.AsyncClient` that changes the default HTTP transport to `aiohttp`."""
 else:
     DefaultAsyncHttpxClient = _DefaultAsyncHttpxClient
-    DefaultAioHttpClient = _DefaultAioHttpClient
+    DefaultAioHttpClient = _InstalledAioHttpClient
 
 
 class AsyncHttpxClientWrapper(DefaultAsyncHttpxClient):
