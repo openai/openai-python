@@ -928,6 +928,30 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                         return cast(ResponseT, validated)
                 return validate_type(type_=cast_to, value=data)
 
+            if (
+                not PYDANTIC_V1
+                and type(data) is dict
+                and data.get("object") == "chat.completion.chunk"
+                and {"id", "model", "created"} <= data.keys()
+                and type(choices := data.get("choices")) is list
+                and all(type(c) is dict and type(c.get("delta")) is dict for c in choices)
+            ):
+                from .types.chat import ChatCompletionChunk
+
+                if cast_to is ChatCompletionChunk:
+                    # Parse the whole chunk in one pass, without coercing malformed fields.
+                    with suppress(pydantic.ValidationError):
+                        chunk = ChatCompletionChunk.model_validate(data, strict=True)
+                        # Unchecked construction keeps extras on these models but only
+                        # marks declared fields as set. Leave control keys to it.
+                        for part in (chunk, *chunk.choices, *(c.delta for c in chunk.choices)):
+                            if extra := part.model_extra:
+                                if any(key.startswith("_") for key in extra):
+                                    break
+                                part.model_fields_set.difference_update(extra)
+                        else:
+                            return cast(ResponseT, chunk)
+
             return cast(ResponseT, construct_type(type_=cast_to, value=data))
         except pydantic.ValidationError as err:
             raise APIResponseValidationError(response=response, body=data) from err
