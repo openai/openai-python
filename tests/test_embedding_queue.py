@@ -20,11 +20,12 @@ from openai._exceptions import SubjectTokenProviderError
 from examples.embedding_queue import Job, Scope, Budget, Result, Profile, QueueRunner, batches, duration
 
 ORG = Scope("organization", "org-a")
+PAYER = Scope("payer", "payer-a", ORG.name)
 PROJECT = Scope("project", "project-a")
 
 
 def job(sdk: AsyncOpenAI, name: str, *, org: Scope = ORG, project: Scope = PROJECT, rate: str = "pool-a") -> Job:
-    return Job(name, [[int(name)]], Profile(sdk, org.name, project.name, "key-a"), rate)
+    return Job(name, [[int(name)]], Profile(sdk, org.name, project.name, "key-a", payer=PAYER.name), rate)
 
 
 def embedding(index: int) -> dict[str, object]:
@@ -142,7 +143,7 @@ async def test_subject_token_failure_does_not_strand_a_billing_pause() -> None:
             assert "IMDS" not in repr(results["1"])
             assert results["2"].state == "completed"
             assert (await runner.run([job(sdk, "3")]))["3"].state == "paused"
-            runner.resume_after_billing_change(ORG)
+            runner.resume_after_billing_change(PAYER)
             assert (await runner.run([job(sdk, "4")]))["4"].state == "completed"
             assert sends == [2, 3, 4]
 
@@ -206,12 +207,12 @@ async def test_embedding_job_settles_on_exchange_error(respx2_mock: respx2.MockR
         assert (await runner.run([job(sdk, "3")]))["3"].state == "paused"
         if failure == "exchange":
             assert first.state == "failed"
-            runner.resume_after_billing_change(ORG)
+            runner.resume_after_billing_change(PAYER)
         else:
             assert first.state == "unknown"
             with pytest.raises(RuntimeError):
-                runner.resume_after_billing_change(ORG)
-            runner.resume_after_billing_change(ORG, reconciled=[first])
+                runner.resume_after_billing_change(PAYER)
+            runner.resume_after_billing_change(PAYER, reconciled=[first])
         assert (await runner.run([job(sdk, "4")]))["4"].state == "completed"
         assert sorted(sends) == ([2, 3, 4] if failure == "exchange" else [1, 2, 3, 4])
 
@@ -247,10 +248,10 @@ async def test_record_billing_stop_before_observer(observer: str) -> None:
             assert progress["2"].state == "paused"
         assert progress["1"].state == "paused"
         assert isinstance(progress["1"].error, APIStatusError)
-        assert runner.paused[ORG] == "billing_not_active"
+        assert runner.paused[PAYER] == "billing_not_active"
         assert observed == [1]
         assert sends == [1]
-        runner.resume_after_billing_change(ORG)
+        runner.resume_after_billing_change(PAYER)
 
 
 @pytest.mark.parametrize("stage", ["supplier", "deadline", "transport"])
@@ -284,14 +285,14 @@ async def test_timeout_claim_depends_on_embedding_send(stage: str) -> None:
             assert observed == [1]
             assert results["1"].state == "unknown"
             with pytest.raises(RuntimeError):
-                runner.resume_after_billing_change(ORG)
-            runner.resume_after_billing_change(ORG, reconciled=[results["1"]])
+                runner.resume_after_billing_change(PAYER)
+            runner.resume_after_billing_change(PAYER, reconciled=[results["1"]])
         else:
             assert sends == [2]
             assert observed == [0]
             assert results["1"].state == "failed"
             assert isinstance(results["1"].error, asyncio.TimeoutError)
-            runner.resume_after_billing_change(ORG)
+            runner.resume_after_billing_change(PAYER)
 
 
 @pytest.mark.parametrize("failure", ["connect", "status", "transport"])
@@ -330,14 +331,14 @@ async def test_key_lookup_failure_does_not_cancel_other_pools(failure: str) -> N
             assert observed == [1]
             assert results["1"].state == "unknown"
             with pytest.raises(RuntimeError):
-                runner.resume_after_billing_change(ORG)
-            runner.resume_after_billing_change(ORG, reconciled=[results["1"]])
+                runner.resume_after_billing_change(PAYER)
+            runner.resume_after_billing_change(PAYER, reconciled=[results["1"]])
         else:
             assert observed == [0]
             assert results["1"].state == "failed"
             assert results["1"].error is (unavailable if failure == "connect" else rejected)
             assert "synthetic secret" not in repr(results["1"])
-            runner.resume_after_billing_change(ORG)
+            runner.resume_after_billing_change(PAYER)
         assert (await runner.run([job(sdk, "4")]))["4"].state == "completed"
         assert sorted(sends) == ([1, 2, 3, 4] if failure == "transport" else [2, 3, 4])
 
@@ -405,10 +406,10 @@ async def test_billing_pause_crosses_workers_and_projects_then_funded_resume() -
         assert sends == {"1": 1, "3": 1}
         assert isinstance(results["1"].error, APIStatusError)
         assert results["1"].error.status_code == 429
-        assert results["1"].scope == ORG  # Select this account privately in the UI.
-        assert ORG.name not in repr(results["1"])
+        assert results["1"].scope == PAYER  # Select this account privately in the UI.
+        assert PAYER.name not in repr(results["1"])
         funded = True
-        runner.resume_after_billing_change(ORG)
+        runner.resume_after_billing_change(PAYER)
         restarted = await runner.run([j for j in pending if results[j.name].state == "paused"])
         assert all(r.state == "completed" for r in restarted.values())
         assert sends == {"1": 2, "2": 1, "3": 1}
@@ -582,7 +583,7 @@ async def test_cancel_after_response_before_worker_resumes(status: int, expected
             assert next_result.state == ("paused" if status == 429 else "failed")
             assert sends == 1
         # A known outcome does not require manual reconciliation.
-        runner.resume_after_billing_change(ORG)
+        runner.resume_after_billing_change(PAYER)
 
 
 @pytest.mark.parametrize("status", [200, 429])
@@ -605,8 +606,8 @@ async def test_response_during_deadline_cleanup_is_still_known(status: int) -> N
         result = (await asyncio.wait_for(run, 2))["1"]
         assert observed == [1]
         assert (result.state, result.attempts) == ("completed" if status == 200 else "paused", 1)
-        assert (ORG in runner.paused) == (status == 429)
-        runner.resume_after_billing_change(ORG)
+        assert (PAYER in runner.paused) == (status == 429)
+        runner.resume_after_billing_change(PAYER)
 
 
 @pytest.mark.parametrize(
@@ -763,7 +764,10 @@ async def test_malformed_millisecond_hint_does_not_override_seconds(malformed: s
 @pytest.mark.parametrize(
     "code,path",
     [
-        ("billing_not_active", "/billing/overview"),
+        (
+            "billing_not_active",
+            "https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries",
+        ),
         ("organization_usage_limit_exceeded", "/organization/limits"),
         ("project_spend_limit_exceeded", "https://platform.openai.com/settings/"),
         ("api_key_spend_limit_exceeded", "/api-keys"),
@@ -794,7 +798,10 @@ async def test_concurrent_billing_denials_emit_one_actionable_notice(
         assert code not in notice
         for result in results.values():
             assert result.scope is not None
-            assert f"Paused {result.scope.kind}" in notice
+            if result.scope.kind == "payer":
+                assert "Confirm which organization pays for this project before selecting it" in notice
+            else:
+                assert f"Paused {result.scope.kind}" in notice
             assert result.scope.name not in notice
             assert result.scope.name not in repr(result.scope)
             assert result.scope.name not in repr(job(sdk, "1").profile)
@@ -916,23 +923,25 @@ async def test_resume_waits_for_matching_sends_and_fresh_denials_still_pause(
         slow = asyncio.create_task(runner.run([job(sdk, "1")], progress=progress))
         try:
             await asyncio.wait_for(entered.wait(), 1)
-            other_org = Scope("organization", "other")
-            other_job = Job("3", [[3]], Profile(other, other_org.name, "other-project", "other-key"), "other")
+            other_payer = Scope("payer", PAYER.name, "other")
+            other_job = Job(
+                "3", [[3]], Profile(other, "other", "other-project", "other-key", payer=PAYER.name), "other"
+            )
             denial = await runner.run([job(sdk, "2"), other_job])
-            assert denial["2"].scope == ORG
-            assert denial["3"].scope == other_org
-            runner.resume_after_billing_change(other_org)
+            assert denial["2"].scope == PAYER
+            assert denial["3"].scope == other_payer
+            runner.resume_after_billing_change(other_payer)
             with pytest.raises(RuntimeError):
-                runner.resume_after_billing_change(ORG)
+                runner.resume_after_billing_change(PAYER)
             with pytest.raises(RuntimeError):
-                runner.resume_after_billing_change(ORG, reconciled=[progress["1"]])
+                runner.resume_after_billing_change(PAYER, reconciled=[progress["1"]])
             assert (await runner.run([job(sdk, "4")]))["4"].attempts == 0
         finally:
             release.set()
             await slow
         assert progress["1"].state == "paused"
         assert capsys.readouterr().out.count("Paused ") == 2
-        runner.resume_after_billing_change(ORG)
+        runner.resume_after_billing_change(PAYER)
         assert (await runner.run([job(sdk, "4")]))["4"].state == "completed"
         assert (await runner.run([job(sdk, "5")]))["5"].scope == ORG
         assert (await runner.run([job(sdk, "6")]))["6"].attempts == 0
@@ -969,14 +978,14 @@ async def test_resume_requires_reconciliation_of_the_exact_unknown_send(cancel: 
         else:
             await task
         assert progress["1"].state == "unknown"
-        assert (await runner.run([job(sdk, "2")]))["2"].scope == ORG
+        assert (await runner.run([job(sdk, "2")]))["2"].scope == PAYER
         with pytest.raises(RuntimeError):
-            runner.resume_after_billing_change(ORG)
+            runner.resume_after_billing_change(PAYER)
         with pytest.raises(RuntimeError):
-            runner.resume_after_billing_change(ORG, reconciled=[Result("unknown", 1)])
+            runner.resume_after_billing_change(PAYER, reconciled=[Result("unknown", 1)])
         assert (await runner.run([job(sdk, "3")]))["3"].attempts == 0
         # The operator has independently verified the first send. Never replay it.
-        runner.resume_after_billing_change(ORG, reconciled=[progress["1"]])
+        runner.resume_after_billing_change(PAYER, reconciled=[progress["1"]])
         assert (await runner.run([job(sdk, "3")]))["3"].state == "completed"
         assert sends == [1, 2, 3]
 
@@ -1140,8 +1149,8 @@ async def test_requeued_job_obeys_billing_pause_from_another_pool() -> None:
         runner = QueueRunner("synthetic")
         results = await runner.run([job(sdk, "1"), job(sdk, "2", rate="other")], workers=1)
         assert sends == [1, 2]
-        assert all(r.state == "paused" and r.scope == ORG and r.attempts == 1 for r in results.values())
-        runner.resume_after_billing_change(ORG)
+        assert all(r.state == "paused" and r.scope == PAYER and r.attempts == 1 for r in results.values())
+        runner.resume_after_billing_change(PAYER)
 
 
 @pytest.mark.usefixtures("advance_time")
@@ -1752,7 +1761,7 @@ async def test_admission_when_send_task_starts(monkeypatch: pytest.MonkeyPatch, 
             if interruption == "deadline":
                 now += 1
             elif interruption == "pause":
-                runner.paused[ORG] = "billing_not_active"
+                runner.paused[PAYER] = "billing_not_active"
             else:
                 task.cancel()
         return task
@@ -1780,7 +1789,7 @@ async def test_admission_when_send_task_starts(monkeypatch: pytest.MonkeyPatch, 
         result = progress["1"]
         assert result.state == expected
         if interruption == "pause":
-            assert result.scope == ORG
+            assert result.scope == PAYER
         budget = runner.budgets.get("pool-a", Budget())
         assert (sends, result.attempts, budget.requests, budget.tokens) == (int(retry),) * 4
         if retry:
