@@ -153,17 +153,18 @@ def _events(
 
 
 async def _stream(
-    sync: bool, events: list[dict[str, Any]]
+    sync: bool, events: list[dict[str, Any]], *, take: int | None = None
 ) -> tuple[list[ResponseStreamEvent[Result]], ParsedResponse[Result]]:
     body = "".join(f"data: {json.dumps({**event, 'sequence_number': i})}\n\n" for i, event in enumerate(events))
     transport = _transport(httpx2.Response(200, content=body, headers={"content-type": "text/event-stream"}))
     if sync:
         with OpenAI(api_key="fake-test-key", http_client=httpx2.Client(transport=transport)) as client:
             with client.responses.stream(model="test-model", input="test", text_format=Result) as stream:
-                return list(stream), stream.get_final_response()
+                emitted = list(stream) if take is None else [next(stream) for _ in range(take)]
+                return emitted, stream.get_final_response()
     async with AsyncOpenAI(api_key="fake-test-key", http_client=httpx2.AsyncClient(transport=transport)) as client:
         async with client.responses.stream(model="test-model", input="test", text_format=Result) as stream:
-            emitted = [event async for event in stream]
+            emitted = [event async for event in stream] if take is None else [await anext(stream) for _ in range(take)]
             return emitted, await stream.get_final_response()
 
 
@@ -247,6 +248,18 @@ async def test_stream_skips_commentary_without_losing_events(
         assert final.output[0].content[0].parsed is None
         assert final.output[1].type == "function_call"
         assert final.output[1].arguments == "{}"
+
+
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+async def test_drain_after_first_delta_keeps_final_parsing(sync: bool) -> None:
+    events = _events("Preparing.", '{"answer":"final"}', "missing")
+    first = next(i for i, event in enumerate(events) if event["type"] == "response.output_text.delta")
+    emitted, final = await _stream(sync, events, take=first + 1)
+    assert emitted[-1].type == "response.output_text.delta"
+    assert emitted[-1].snapshot == "Preparing."
+    assert final.output_parsed == Result(answer="final")
+    with pytest.raises(ValidationError):
+        await _stream(sync, _events("Preparing.", "invalid JSON", "missing"), take=0)
 
 
 @pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
