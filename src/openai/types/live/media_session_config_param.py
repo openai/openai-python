@@ -6,6 +6,7 @@ from typing import Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypeAlias, TypedDict
 
 from .built_in_voice import BuiltInVoice
+from .speech_eagerness import SpeechEagerness
 from .custom_voice_param import CustomVoiceParam
 from .initial_item_param import InitialItemParam
 from .client_config_param import ClientConfigParam
@@ -118,7 +119,7 @@ class MediaSessionConfigParam(TypedDict, total=False):
     Follow the [Live prompting guide](https://developers.openai.com/api/docs/guides/live-prompting) when writing frontend instructions and the backend prompt under delegation.responses.instructions.
     """
 
-    model: Required[Union[str, Literal["gpt-live-1", "gpt-live-1.1"]]]
+    model: Required[Union[str, Literal["gpt-live-1", "gpt-live-1.1", "gpt-live-1.2"]]]
     """The Live model.
 
     Required in the session configuration for every transport; do not pass it as a
@@ -180,6 +181,14 @@ class MediaSessionConfigParam(TypedDict, total=False):
     """
     A stable identifier for your end user, used for safety monitoring and abuse
     detection.
+    """
+
+    speech_eagerness: SpeechEagerness
+    """How readily the model starts speaking during a pause.
+
+    Defaults to `medium`. With `low`, the model gives the caller more time to
+    continue speaking. With `high`, the model may reply sooner or interrupt a caller
+    who pauses to think. Immutable after startup.
     """
 
     store: bool
