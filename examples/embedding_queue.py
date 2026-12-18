@@ -675,6 +675,13 @@ class QueueRunner:
                 return Result("paused", attempts, error, scope)
             if stop or error.status_code not in (429, 503):
                 return Result("failed", attempts, error)
+            retry_at = pace_pool(error)
+            if item.probe or retry_at >= end or attempts == self.max_attempts:
+                return Result("failed", attempts, error)
+            return Result("deferred", attempts, error)
+
+        def pace_pool(error: APIStatusError, *, require_retry_after: bool = False) -> float:
+            headers = error.response.headers
             try:
                 milliseconds = float(headers.get("retry-after-ms", ""))
             except ValueError:
@@ -682,6 +689,8 @@ class QueueRunner:
             if milliseconds is not None and (not math.isfinite(milliseconds) or milliseconds < 0):
                 milliseconds = None
             delay = milliseconds / 1000 if milliseconds is not None else duration(headers.get("retry-after", ""))
+            if require_retry_after and (delay is None or delay <= 0):
+                return loop.time()
             hinted = delay is not None
             if delay is None:
                 # A retry can fit before the entire pool refills. Use reset times only as a fallback.
@@ -700,9 +709,7 @@ class QueueRunner:
             # backoff, keep a refill that was already due when the reply arrived.
             if hinted or now < budget.reset_at:
                 budget.reset_at = max(budget.reset_at, budget.blocked_until)
-            if item.probe or now + delay >= end or attempts == self.max_attempts:
-                return Result("failed", attempts, error)
-            return Result("deferred", attempts, error)
+            return now + delay
 
         async def send(claim: object, pending: Result, waiter: asyncio.Future[None]) -> Result:
             nonlocal attempts, last_error
@@ -766,6 +773,9 @@ class QueueRunner:
                     last_error = error
                     if self.billing is not None and (error.status_code == 408 or 500 <= error.status_code < 600):
                         pending.error = error
+                        # Keep this send claimed. A matching 503 can still ask other jobs to wait.
+                        if error.status_code == 503 and job.profile._matches(error.response):
+                            pace_pool(error, require_retry_after=True)
                     else:
                         progress[job.name] = rejection(error)
                 else:

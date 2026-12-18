@@ -16,7 +16,7 @@ from multiprocessing.connection import Connection
 import httpx2
 import pytest
 
-from openai import AsyncOpenAI, RateLimitError, CallFinishedEvent
+from openai import AsyncOpenAI, RateLimitError, CallFinishedEvent, InternalServerError
 from examples.embedding_queue import Job, Scope, Budget, Result, Profile, QueueRunner, BillingState, SharedBilling
 from tests.test_embedding_queue import response, run_with_jitter
 
@@ -481,7 +481,10 @@ async def test_resumed_job_keeps_its_place_and_original_timer(
             assert results["1"].output and results["1"].output.data[0].embedding == [0.5]
 
 
-async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("status", [429, 503])
+async def test_transient_probe_paces_only_its_rate_pool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
     calls = []
     loop = asyncio.get_running_loop()
 
@@ -491,7 +494,8 @@ async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypa
         if number == 1:
             return denial()
         if number == 2 or (number == 3 and loop.time() < calls[1][1] + 1):
-            return response(429, "rate_limit_exceeded", **{"retry-after": "1"})
+            code = "server_is_overloaded" if status == 503 else "rate_limit_exceeded"
+            return response(status, code, **{"retry-after": "1"})
         return response()
 
     async with client(reply) as sdk:
@@ -501,10 +505,20 @@ async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypa
             pause = (await runner.run([job(sdk, 1)]))["1"].billing
             assert pause
             probe = (await runner.run([job(sdk, 2)], probe=pause))["2"]
-            assert probe.state == "failed" and probe.attempts == 1 and isinstance(probe.error, RateLimitError)
+            assert probe.attempts == 1
+            if status == 503:
+                assert probe.state == "unknown" and isinstance(probe.error, InternalServerError)
+            else:
+                assert probe.state == "failed" and isinstance(probe.error, RateLimitError)
             spent = (await runner.run([job(sdk, 5)]))["5"].billing
             assert spent and (await runner.run([job(sdk, 5)], probe=spent))["5"].attempts == 0
-            return await runner.run([job(sdk, 3, key="other"), replace(job(sdk, 4, key="third"), rate_scope="other")])
+            results = await runner.run(
+                [job(sdk, 3, key="other"), replace(job(sdk, 4, key="third"), rate_scope="other")]
+            )
+            if status == 503:
+                assert runner.billing and runner.billing.confirm_change(spent)
+                assert (await runner.run([job(sdk, 2)]))["2"].attempts == 0
+            return results
 
         results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
         assert [n for n, _ in calls] == [1, 2, 4, 3]
@@ -513,7 +527,8 @@ async def test_transient_probe_paces_only_its_rate_pool(tmp_path: Path, monkeypa
 
 
 @pytest.mark.parametrize(
-    "shared,status,requests,tokens", [(False, 429, 1, 10), (False, 503, 1, 10), (True, 429, 1, 10), (True, 429, 10, 1)]
+    "shared,status,requests,tokens",
+    [(False, 429, 1, 10), (False, 503, 1, 10), (True, 429, 1, 10), (True, 429, 10, 1), (True, 503, 1, 10)],
 )
 async def test_peers_get_a_full_window_after_cooldown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shared: bool, status: int, requests: int, tokens: int
@@ -543,7 +558,8 @@ async def test_peers_get_a_full_window_after_cooldown(
                 assert pause
             else:
                 runner.max_attempts = 1
-            assert (await runner.run([job(sdk, 1)], probe=pause))["1"].state == "failed"
+            limited = (await runner.run([job(sdk, 1)], probe=pause))["1"]
+            assert limited.state == ("unknown" if shared and status == 503 else "failed")
             await asyncio.sleep(sent[1] + 1.200 - loop.time())
             peers = [job(sdk, i, key="other") for i in (2, 3)]
             return await runner.run([*peers, replace(job(sdk, 4, key="third"), rate_scope="healthy")])
