@@ -156,17 +156,20 @@ async def test_async_parse_helpers_prioritize_routing_fields_on_the_wire() -> No
 
 
 @pytest.mark.asyncio
-async def test_mixed_unicode_and_inline_media_preserve_request_bytes() -> None:
+@pytest.mark.parametrize("images", [1, 32])
+async def test_mixed_unicode_and_inline_media_preserve_request_bytes(images: int) -> None:
     from openai.types.responses import ResponseInputParam
 
+    image = LARGE_PAYLOAD[: len(LARGE_PAYLOAD) // images]
     payload: ResponseInputParam = [
         {
             "role": "user",
             "content": [
                 {"type": "input_text", "text": '🔍\n"写真"'},
-                {"type": "input_image", "detail": "auto", "image_url": "data:image/png;base64," + LARGE_PAYLOAD},
+                {"type": "input_image", "detail": "auto", "image_url": "data:image/png;base64," + image},
             ],
         }
+        for _ in range(images)
     ]
     extra = {"日本語": [None, True, 1e-6, -0.0]}
     expected = json.dumps(
