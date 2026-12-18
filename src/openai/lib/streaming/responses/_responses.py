@@ -283,8 +283,8 @@ class ResponseStreamState(Generic[TextFormatT]):
         self._completed_positions: dict[tuple[str, str | None, str | None], int] = {}
         self._output_items: dict[int, ParsedResponseOutputItem[object]] = {}
         self._input_tools = [tool for tool in input_tools] if is_given(input_tools) else []
-        # During until_done(), accumulate and check deltas but avoid building
-        # snapshot events that no caller or sequence filter will inspect.
+        # During until_done(), check deltas but skip unobserved snapshots.
+        # Final text and arguments always come from completed items.
         self._draining = False
         self._text_format = text_format
         self._rich_text_format: type | Omit = text_format if inspect.isclass(text_format) else omit
@@ -478,11 +478,14 @@ class ResponseStreamState(Generic[TextFormatT]):
             if output.type == "message":
                 content = output.content[event.content_index]
                 assert content.type == "output_text"
-                content.text += event.delta
+                # Keep the original addition for malformed or custom values.
+                if not self._draining or type(content.text) is not str or type(event.delta) is not str:
+                    content.text += event.delta
         elif event.type == "response.function_call_arguments.delta":
             output = self._get_output_item(event.output_index)
             if output.type == "function_call":
-                output.arguments += event.delta
+                if not self._draining or type(output.arguments) is not str or type(event.delta) is not str:
+                    output.arguments += event.delta
         elif event.type == "response.output_item.done":
             added = self._output_items.get(event.output_index)
             if added is not None and (
