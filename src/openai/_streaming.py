@@ -376,7 +376,7 @@ class _SSELineDecoder:
     def _append(self, chunk: bytes, start: int, end: int) -> None:
         self._buffer.extend(memoryview(chunk)[start:end])
 
-    def feed(self, chunk: bytes) -> Iterator[bytes]:
+    def feed(self, chunk: bytes) -> Iterator[bytearray]:
         start = 0
         if type(chunk) is not bytes and type(chunk) is not bytearray:
             chunk = memoryview(chunk).tobytes()
@@ -396,8 +396,8 @@ class _SSELineDecoder:
                 continue
             self._skip_lf = False
             self._append(chunk, start, end)
-            line = bytes(self._buffer)
-            self._buffer.clear()
+            line = self._buffer
+            self._buffer = bytearray()
             self._skip_lf = chunk[end] == 13
             start = end + 1
             yield line
@@ -405,10 +405,10 @@ class _SSELineDecoder:
             self._skip_lf = False
             self._append(chunk, start, len(chunk))
 
-    def finish(self) -> Iterator[bytes]:
+    def finish(self) -> Iterator[bytearray]:
         if self._buffer:
-            line = bytes(self._buffer)
-            self._buffer.clear()
+            line = self._buffer
+            self._buffer = bytearray()
             yield line
 
 
@@ -429,9 +429,25 @@ class SSEDecoder:
         self._last_event_id = None
         self._retry = None
 
-    def _decode_lines(self, lines: Iterator[bytes]) -> Iterator[ServerSentEvent]:
-        for raw_line in lines:
-            sse = self.decode(raw_line.decode("utf-8"))
+    def _decode_lines(self, lines: Iterator[bytearray]) -> Iterator[ServerSentEvent]:
+        for line in lines:
+            if (
+                len(line) >= 64 * 1024
+                and line.startswith(b"data:")
+                and type(self) is SSEDecoder
+                and "decode" not in vars(self)
+                and SSEDecoder.decode is _DEFAULT_DECODE
+            ):
+                # Strip the SSE prefix before decoding. A single emoji can make
+                # slicing the decoded value cost four bytes per base64 character.
+                start = 6 if line.startswith(b"data: ") else 5
+                try:
+                    self._data.append(str(memoryview(line)[start:], "utf-8"))
+                except UnicodeDecodeError:
+                    pass  # Decode the full line below to preserve error offsets.
+                else:
+                    continue
+            sse = self.decode(line.decode())
             if sse:
                 yield sse
 
@@ -504,6 +520,9 @@ class SSEDecoder:
             pass  # Field is ignored.
 
         return None
+
+
+_DEFAULT_DECODE = SSEDecoder.decode
 
 
 @runtime_checkable

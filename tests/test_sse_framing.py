@@ -116,6 +116,43 @@ async def test_ignored_lines_are_discarded_incrementally(sync: bool, line: bytes
     assert [event.data for event in events] == ["ok"]
 
 
+@pytest.mark.parametrize("sync", [True, False])
+async def test_large_data_fields_preserve_framing_and_error_positions(
+    sync: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    value = "a" * 65536 + "🌊"
+    wire = f"data:  {value}\r\ndata:{value}\n\n".encode()
+    events = await _decode(SSEDecoder(), _fragment(wire, 4096), sync)
+    assert [event.data for event in events] == [f" {value}\n{value}"]
+
+    class CustomDecoder(SSEDecoder):
+        @override
+        def decode(self, line: str) -> ServerSentEvent | None:
+            return super().decode("data: custom" if line.startswith("data:") else line)
+
+    custom = await _decode(CustomDecoder(), [wire], sync)
+    assert [event.data for event in custom] == ["custom\ncustom"]
+
+    decoder = SSEDecoder()
+    original = decoder.decode
+
+    class DecoderProxy:
+        def __getattr__(self, name: str) -> object:
+            return getattr(original, name)
+
+        def __call__(self, line: str) -> ServerSentEvent | None:
+            return original("data: wrapped" if line.startswith("data:") else line)
+
+    monkeypatch.setattr(decoder, "decode", DecoderProxy())
+    wrapped = await _decode(decoder, [wire], sync)
+    assert [event.data for event in wrapped] == ["wrapped\nwrapped"]
+
+    raw = b"data: " + value.encode() + b"\xff"
+    with pytest.raises(UnicodeDecodeError) as error:
+        await _decode(SSEDecoder(), [raw + b"\n\n"], sync)
+    assert error.value.object == raw and error.value.start == len(raw) - 1
+
+
 def test_partial_line_uses_mutable_buffer() -> None:
     decoder = _SSELineDecoder()
     for _ in range(4096):
@@ -124,6 +161,14 @@ def test_partial_line_uses_mutable_buffer() -> None:
     assert len(decoder._buffer) == 4096
     assert list(decoder.feed(b"\n")) == [b"x" * 4096]
     assert not decoder._buffer
+
+
+@pytest.mark.parametrize("sync", [True, False])
+async def test_incomplete_utf8_at_eof(sync: bool) -> None:
+    decoder = SSEDecoder()
+    with pytest.raises(UnicodeDecodeError):
+        await _decode(decoder, [b"data:ok\ndata:", b"\xe2"], sync)
+    assert decoder._data == []
 
 
 class _SyncBody(httpx2.SyncByteStream):
