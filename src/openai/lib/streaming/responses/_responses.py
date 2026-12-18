@@ -66,6 +66,7 @@ class ResponseStream(Generic[TextFormatT]):
             for event in events_to_fire:
                 if self._starting_after is None or event.sequence_number > self._starting_after:
                     yield event
+        self._state._release_snapshot()
 
     def __exit__(
         self,
@@ -170,6 +171,7 @@ class AsyncResponseStream(Generic[TextFormatT]):
             for event in events_to_fire:
                 if self._starting_after is None or event.sequence_number > self._starting_after:
                     yield event
+        self._state._release_snapshot()
 
     async def __aenter__(self) -> Self:
         return self
@@ -284,6 +286,13 @@ class ResponseStreamState(Generic[TextFormatT]):
         self._draining = False
         self._text_format = text_format
         self._rich_text_format: type | Omit = text_format if inspect.isclass(text_format) else omit
+
+    def _release_snapshot(self) -> None:
+        # After SSE exhaustion only the parsed final response is needed.
+        self.__current_snapshot = None
+        self._output_items.clear()
+        self._completed_output.clear()
+        self._completed_positions.clear()
 
     def handle_event(self, event: RawResponseStreamEvent) -> List[ResponseStreamEvent[TextFormatT]]:
         if event.type == "response.output_item.added":
