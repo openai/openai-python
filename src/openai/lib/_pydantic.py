@@ -16,12 +16,39 @@ _T = TypeVar("_T")
 def to_strict_json_schema(model: type[pydantic.BaseModel] | pydantic.TypeAdapter[Any]) -> dict[str, Any]:
     if inspect.isclass(model) and is_basemodel_type(model):
         schema = model_json_schema(model)
+        if PYDANTIC_V1:
+            # v1 caches schema dictionaries. Both strict conversion and edits to a returned tool
+            # must leave the model and future requests alone.
+            schema = _copy_json_containers(schema, {})
     elif (not PYDANTIC_V1) and isinstance(model, pydantic.TypeAdapter):
         schema = model.json_schema()
     else:
         raise TypeError(f"Non BaseModel types are only supported with Pydantic v2 - {model}")
 
     return _ensure_strict_json_schema(schema, path=(), root=schema)
+
+
+def _copy_json_containers(value: object, memo: dict[int, Any]) -> Any:
+    # Metadata can contain scalar subclasses with custom constructors that deepcopy cannot call.
+    if not isinstance(value, (dict, list, tuple)):
+        return value
+
+    # Keep shared containers shared within this tool.
+    identity = id(value)
+    if identity in memo:
+        return memo[identity]
+
+    if isinstance(value, dict):
+        result: dict[str, Any] = {}
+        for key, item in value.items():
+            result[key] = _copy_json_containers(item, memo)
+        memo[identity] = result
+    else:
+        items: list[Any] = []
+        for item in value:
+            items.append(_copy_json_containers(item, memo))
+        memo[identity] = tuple(items) if isinstance(value, tuple) else items
+    return memo[identity]
 
 
 def _ensure_strict_json_schema(

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 
 from pydantic import Field, BaseModel
 from inline_snapshot import snapshot
 
 import openai
-from openai._compat import PYDANTIC_V1
+from openai._compat import PYDANTIC_V1, model_json_schema
 from openai.lib._pydantic import to_strict_json_schema
 
 from .schema_types.query import Query
@@ -250,6 +251,69 @@ class Galaxy(BaseModel):
 class Universe(BaseModel):
     name: str = Field(description="The name of the universe.")
     galaxy: Galaxy = Field(description="A galaxy in the universe.")
+
+
+def test_customizing_one_tool_does_not_change_the_next_strict_schema() -> None:
+    class Search(BaseModel):
+        term: str
+        sort: Literal["date", "score"] = "score"
+
+    function = openai.pydantic_function_tool(Search)["function"]
+    function["strict"] = False
+    function["parameters"]["additionalProperties"] = True
+    properties = function["parameters"]["properties"]
+    assert isinstance(properties, dict)
+    properties["sort"]["enum"].append('date "descending"')
+
+    assert model_json_schema(Search)["required"] == ["term"]
+    strict = to_strict_json_schema(Search)
+    assert strict["additionalProperties"] is False
+    assert strict["required"] == ["term", "sort"]
+    assert strict["properties"]["sort"]["enum"] == ["date", "score"]
+
+
+def test_tools_do_not_share_nested_fields_or_examples() -> None:
+    class Label(str):
+        def __new__(cls, name: str, unit: str) -> Label:
+            return super().__new__(cls, f"{name} ({unit})")
+
+    class Measurements(BaseModel):
+        values: dict[str, int] = Field(description=Label("Distance", "km"), examples=[{"x": 1}])
+
+    first = openai.pydantic_function_tool(Measurements)["function"]
+    first["strict"] = False
+    properties = first["parameters"]["properties"]
+    assert isinstance(properties, dict)
+    field = properties["values"]
+    field["additionalProperties"]["type"] = "string"
+    field["examples"][0]["x"] = 2
+
+    second = to_strict_json_schema(Measurements)["properties"]["values"]
+    assert second["additionalProperties"]["type"] == "integer"
+    assert second["examples"] == [{"x": 1}]
+    assert second["description"] == "Distance (km)"
+
+
+def test_v1_preserves_shared_choices_within_one_tool() -> None:
+    if not PYDANTIC_V1:
+        return
+
+    choices = ["red", "green"]
+
+    class Palette(BaseModel):
+        primary: str
+        secondary: str
+
+        class Config:
+            schema_extra = {
+                "properties": {key: {"type": "string", "enum": choices} for key in ("primary", "secondary")}
+            }
+
+    fields = openai.pydantic_function_tool(Palette)["function"]["parameters"]["properties"]
+    assert isinstance(fields, dict)
+    fields["primary"]["enum"].append("blue")
+    assert fields["secondary"]["enum"] == ["red", "green", "blue"]
+    assert to_strict_json_schema(Palette)["properties"]["secondary"]["enum"] == ["red", "green"]
 
 
 def test_nested_inline_ref_expansion() -> None:
