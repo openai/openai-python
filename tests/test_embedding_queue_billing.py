@@ -251,10 +251,13 @@ async def test_denial_survives_a_busy_writer(tmp_path: Path) -> None:
     async with client(reply) as sdk:
         runner = QueueRunner("synthetic", billing=SharedBilling(path), deadline=0.5)
         try:
-            results = await runner.run([job(sdk, 1), job(sdk, 2, key="other")], workers=1)
-            assert results["1"].state == "paused" and results["2"].state == "completed"
+            # Only the denied job needs a deadline shorter than the database lock.
+            denied = (await runner.run([job(sdk, 1)]))["1"]
+            assert denied.state == "paused" and denied.billing
             fresh = QueueRunner("synthetic", billing=SharedBilling(path))
-            assert (await fresh.run([job(sdk, 3)]))["3"].attempts == 0
+            results = await fresh.run([job(sdk, 2, key="other"), job(sdk, 3)], workers=1)
+            assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+            assert (results["3"].state, results["3"].attempts, results["3"].billing) == ("paused", 0, denied.billing)
         finally:
             writer.join(5)
 
