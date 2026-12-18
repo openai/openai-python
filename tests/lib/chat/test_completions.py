@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextvars
 from enum import Enum
 from typing import List, Optional
 from typing_extensions import Literal, TypeVar
@@ -20,6 +22,39 @@ from ..snapshots import make_snapshot_request, make_async_snapshot_request
 from ..schema_types.query import Query
 
 _T = TypeVar("_T")
+
+
+@pytest.mark.respx2(base_url=base_url)
+async def test_parse_reuses_models_across_contexts(async_client: AsyncOpenAI, respx2_mock: MockRouter) -> None:
+    class Answer(BaseModel):
+        text: str
+
+    class OtherAnswer(Answer):
+        pass
+
+    respx2_mock.post("/chat/completions").respond(
+        json={
+            "id": "chatcmpl-test",
+            "created": 0,
+            "model": "test",
+            "object": "chat.completion",
+            "choices": [
+                {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": '{"text":"ok"}'}}
+            ],
+        }
+    )
+    types = set()
+    for format_ in (Answer, OtherAnswer):
+        request = async_client.chat.completions.parse(
+            model="test", messages=[{"role": "user", "content": "test"}], response_format=format_
+        )
+        result = await contextvars.Context().run(asyncio.create_task, request)
+        choice = result.choices[0]
+        assert type(choice.message.parsed) is format_
+        assert choice.message.parsed == format_(text="ok")
+        types.add((type(result), type(choice), type(choice.message)))
+    assert len(types) == 1
+
 
 # all the snapshots in this file are auto-generated from the live API
 #

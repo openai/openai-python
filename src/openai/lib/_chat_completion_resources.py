@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import inspect
-from typing import TYPE_CHECKING, Dict, List, Type, Union, Callable, Iterable, Optional, cast
+from typing import TYPE_CHECKING, Dict, List, Union, Callable, Iterable, Optional, cast
 from functools import partial
 from typing_extensions import Literal
 
@@ -152,7 +152,7 @@ def parse(
         ),
         # we turn the `ChatCompletion` instance into a `ParsedChatCompletion`
         # in the `parser` function above
-        cast_to=cast(Type[ParsedChatCompletion[ResponseFormatT]], ChatCompletion),
+        cast_to=cast("type[ParsedChatCompletion[ResponseFormatT]]", ChatCompletion),
         stream=False,
     )
 
@@ -271,7 +271,7 @@ async def async_parse(
         ),
         # we turn the `ChatCompletion` instance into a `ParsedChatCompletion`
         # in the `parser` function above
-        cast_to=cast(Type[ParsedChatCompletion[ResponseFormatT]], ChatCompletion),
+        cast_to=cast("type[ParsedChatCompletion[ResponseFormatT]]", ChatCompletion),
         stream=False,
     )
 
