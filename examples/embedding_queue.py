@@ -569,6 +569,7 @@ class QueueRunner:
                         # Another worker may have spent the spare tokens. Put this job back behind older work.
                         if first and first < item:
                             raise _Requeue
+                    saved_at = now
                     if self.billing is not None and item.end is None:
                         # A speculative pickup above must not start a durable deadline.
                         original = self.billing._deadline(job, end, start=True)
@@ -584,8 +585,12 @@ class QueueRunner:
                             now = saved_at
                     if wait:
                         item.end = end
-                        if first and self._ready_peer(pool, job, now):
-                            raise _Requeue
+                        # A funded peer may fit when the cooldown ends, before our refill.
+                        peer_at = max(saved_at, budget.blocked_until) if self.billing is not None else now
+                        if first and self._ready_peer(pool, job, peer_at):
+                            if peer_at <= saved_at:
+                                raise _Requeue
+                            wait = peer_at - now
                     if pool.sleepers:
                         used = budget.tokens if now < budget.reset_at else 0
                         turn = self._turn(pool, item, 0 if wait else self.token_limit - used)

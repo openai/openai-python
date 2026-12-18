@@ -708,6 +708,43 @@ async def test_refill_while_saving_deadline_preserves_older_job(
         assert all(r.attempts == 1 and r.output and r.output.data[0].embedding == [0.5] for r in results.values())
 
 
+@pytest.mark.parametrize("delay", [0.020, 0.070])
+async def test_funded_peer_can_send_after_cooldown_before_refill(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, delay: float
+) -> None:
+    calls = []
+    billing = SharedBilling(tmp_path / "billing.db")
+    loop = asyncio.get_running_loop()
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        n = json.loads(req.content)["input"][0][0]
+        calls.append((n, loop.time()))
+        if len(calls) == 1:
+            return denial()
+        if n == 1:
+            return response(503, "server_error", **{"retry-after-ms": "50"})
+        return response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, token_limit=2, window=0.100, deadline=0.240)
+        smaller = job(sdk, 3, key="other")
+        delay_deadline_write(monkeypatch, billing, "2", delay)
+
+        async def run() -> dict[str, Result]:
+            pause = (await runner.run([smaller]))["3"].billing
+            assert pause and billing.confirm_change(pause)
+            await asyncio.sleep(0.100)
+            return await runner.run([job(sdk, 1), replace(job(sdk, 2), inputs=[[2, 2]]), smaller], workers=1)
+
+        results = await run_with_jitter(monkeypatch, run(), jitter=(0.0,))
+        assert results["1"].state == "unknown" and results["1"].attempts == 1
+        assert [n for n, _ in calls] == [3, 1, 3, 2]
+        assert calls[1][1] + 0.050 <= calls[2][1] < calls[1][1] + 0.100 <= calls[3][1]
+        for n in ("2", "3"):
+            r = results[n]
+            assert r.attempts == 1 and r.output and r.output.data[0].embedding == [0.5]
+
+
 async def test_requeued_job_keeps_its_original_deadline(tmp_path: Path) -> None:
     calls = []
 
