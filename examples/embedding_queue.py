@@ -33,7 +33,7 @@ from contextlib import closing, contextmanager
 from collections import defaultdict
 from dataclasses import field, replace, dataclass
 from email.utils import parsedate_to_datetime
-from collections.abc import Iterable, Generator
+from collections.abc import Callable, Iterable, Generator
 
 import anyio
 import httpx2
@@ -319,12 +319,22 @@ class SharedBilling:
             db.execute("CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, deadline REAL, claimed INTEGER)")
 
     @contextmanager
-    def _transaction(self, end: float | None = None) -> Generator[sqlite3.Connection, None, None]:
+    def _transaction(
+        self, end: float | None = None, *, write: bool = True
+    ) -> Generator[sqlite3.Connection, None, None]:
         # Keep transactions short. Never hold a database lock while awaiting a request.
         # Allow SQLite's normal busy timeout to record replies even after the job deadline.
-        timeout = 5.0 if end is None else max(0.0, min(0.25, end - asyncio.get_running_loop().time()))
+        timeout = 5.0
+        if end is not None:
+            # A busy deadline read yields to other jobs. Writes still acquire the lock atomically.
+            timeout = max(0.0, min(1.0, end - asyncio.get_running_loop().time())) if write else 0.0
         with closing(sqlite3.connect(self.path, timeout=timeout)) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            if write:
+                db.execute("BEGIN IMMEDIATE")
+                if end is not None:
+                    # Only extend acquisition. Keep the commit wait short and within the job's deadline.
+                    remaining = max(0.0, min(0.25, end - asyncio.get_running_loop().time()))
+                    db.execute(f"PRAGMA busy_timeout = {int(remaining * 1000)}")
             yield db
 
     @staticmethod
@@ -362,11 +372,26 @@ class SharedBilling:
         """Call only after verifying a balance or cap change for this scope. False means verify again."""
         return self._change(before, None) is not None
 
-    def _deadline(self, job: Job, end: float) -> float:
-        with self._transaction(end) as db:
-            db.execute("INSERT OR IGNORE INTO jobs VALUES (?, ?, 0)", (job._id, end))
-            original = db.execute("SELECT deadline FROM jobs WHERE id = ?", (job._id,)).fetchone()[0]
-            return min(end, original)
+    def _deadline(self, job: Job, end: float, *, start: bool) -> float:
+        with self._transaction(end, write=start) as db:
+            if start:
+                db.execute("INSERT OR IGNORE INTO jobs VALUES (?, ?, 0)", (job._id, end))
+            row = db.execute("SELECT deadline FROM jobs WHERE id = ?", (job._id,)).fetchone()
+            return min(end, row[0]) if row else end
+
+    async def _resume_deadline(self, job: Job, end: float) -> float:
+        loop = asyncio.get_running_loop()
+        until = min(end, loop.time() + 1.0)
+        while True:
+            try:
+                return self._deadline(job, end, start=False)
+            except sqlite3.OperationalError as error:
+                # Python 3.10 exposes only the message. Never retry a write or a different error.
+                if getattr(error, "sqlite_errorname", str(error)) not in ("SQLITE_BUSY", "database is locked"):
+                    raise
+                await asyncio.sleep(max(0.0, min(0.010, until - loop.time())))
+                if loop.time() >= until:
+                    raise
 
     def _rejected(self, job: Job, unsent_probe: BillingState | None = None) -> None:
         with self._transaction() as db:
@@ -480,7 +505,7 @@ class QueueRunner:
     _recheck: dict[str, tuple[int, dict[_Pool, asyncio.Event]]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
-    _waiting: dict[asyncio.Future[None], tuple[_Pool, _Item, dict[str, _Pool]]] = field(
+    _waiting: dict[asyncio.Future[None], tuple[_Pool, _Item, dict[str, _Pool], Callable[[float], None]]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 
@@ -548,7 +573,7 @@ class QueueRunner:
                     raise asyncio.TimeoutError("Queue deadline exceeded")
                 budget = self.budgets.setdefault(job.rate_scope, Budget())
                 if queued is not None:
-                    pool, item, pools = queued
+                    pool, item, pools, shorten_deadline = queued
                     wait = self._capacity_wait(job, tokens, now)
                     if wait:
                         # After losing a refill, reconsider other pools before sleeping again.
@@ -558,9 +583,28 @@ class QueueRunner:
                         # Another worker may have spent the spare tokens. Put this job back behind older work.
                         if first and first < item:
                             raise _Requeue
+                    saved_at = now
+                    if self.billing is not None and item.end is None:
+                        # A speculative pickup above must not start a durable deadline.
+                        original = self.billing._deadline(job, end, start=True)
+                        saved_at = asyncio.get_running_loop().time()
+                        if saved_at >= original:
+                            raise asyncio.TimeoutError("Queue deadline exceeded")
+                        if original < end:
+                            end = original
+                            shorten_deadline(end)
+                        # Keep our turn if capacity refilled. Otherwise count the write against the wait below.
+                        if wait and not self._capacity_wait(job, tokens, saved_at):
+                            wait = 0.0
+                            now = saved_at
+                    if wait:
                         item.end = end
-                        if first and self._ready_peer(pool, job, now):
-                            raise _Requeue
+                        # A funded peer may fit when the cooldown ends, before our refill.
+                        peer_at = max(saved_at, budget.blocked_until) if self.billing is not None else now
+                        if first and self._ready_peer(pool, job, peer_at):
+                            if peer_at <= saved_at:
+                                raise _Requeue
+                            wait = peer_at - now
                     if pool.sleepers:
                         used = budget.tokens if now < budget.reset_at else 0
                         turn = self._turn(pool, item, 0 if wait else self.token_limit - used)
@@ -571,6 +615,14 @@ class QueueRunner:
                     if self.billing is not None:
                         if scope := self.billing._admit(item, end, ready=not wait and turn is None):
                             return scope
+                        admitted_at = asyncio.get_running_loop().time()
+                        if wait:
+                            wait -= admitted_at - now
+                            if wait <= 0:
+                                continue  # Capacity refilled during the lock wait. Claim the send first.
+                        else:
+                            # Only a ready send can start a window that elapsed during admission.
+                            now = admitted_at
                 if turn is None:
                     if now >= budget.reset_at:
                         budget.requests, budget.tokens = 0, 0
@@ -585,7 +637,7 @@ class QueueRunner:
                         return None
             if turn is None:
                 wait += random.uniform(0, 0.01)
-            if now + wait >= end:
+            if asyncio.get_running_loop().time() + wait >= end:
                 raise asyncio.TimeoutError("Queue deadline precedes next available capacity")
             if turn is not None:
                 await turn.wait()
@@ -598,7 +650,8 @@ class QueueRunner:
         end = item.end if item.end is not None else loop.time() + self.deadline
         job, tokens = item.job, item.tokens
         if self.billing is not None and item.end is None:
-            end = self.billing._deadline(job, end)
+            # Waiting for the runner lock counts against a resumed job's saved deadline.
+            end = await self.billing._resume_deadline(job, end)
         item.dispatch.clear()
         previous = progress[job.name]
         attempts = previous.attempts
@@ -607,6 +660,13 @@ class QueueRunner:
         def settle(waiter: asyncio.Future[None], _request: object = None) -> None:
             if not waiter.done():
                 waiter.set_result(None)
+
+        def shorten_deadline(original: float) -> None:
+            # Restore a resumed job's timer without giving its turn to a younger job.
+            nonlocal end, timer
+            end = original
+            timer.cancel()
+            timer = loop.call_at(end, settle, waiter)
 
         def rejection(error: APIStatusError) -> Result:
             headers = error.response.headers
@@ -626,17 +686,26 @@ class QueueRunner:
                     before = item.dispatch[scope]
                     paused = self.billing._change(before, str(error.code))
                     if paused is None:
-                        # This rejection still belongs to the job, but predates a scope change.
-                        return progress[job.name]
-                    if before.code != error.code:
+                        # A peer may have recorded the same denial. Never cross a billing change.
+                        paused = self.billing.snapshot(job.profile)[scope]
+                        if paused.generation != before.generation + 1 or paused.code != error.code:
+                            return progress[job.name]
+                    elif before.code != error.code:
                         show_billing_notice(str(error.code))
                     return Result("paused", attempts, error, scope, billing=paused)
                 if scope not in self.paused:
                     self.paused[scope] = str(error.code)
                     show_billing_notice(str(error.code))
                 return Result("paused", attempts, error, scope)
-            if stop or error.status_code not in (429, 503) or item.probe:
+            if stop or error.status_code not in (429, 503):
                 return Result("failed", attempts, error)
+            retry_at = pace_pool(error)
+            if item.probe or retry_at >= end or attempts == self.max_attempts:
+                return Result("failed", attempts, error)
+            return Result("deferred", attempts, error)
+
+        def pace_pool(error: APIStatusError, *, require_retry_after: bool = False) -> float:
+            headers = error.response.headers
             try:
                 milliseconds = float(headers.get("retry-after-ms", ""))
             except ValueError:
@@ -644,21 +713,27 @@ class QueueRunner:
             if milliseconds is not None and (not math.isfinite(milliseconds) or milliseconds < 0):
                 milliseconds = None
             delay = milliseconds / 1000 if milliseconds is not None else duration(headers.get("retry-after", ""))
+            if require_retry_after and (delay is None or delay <= 0):
+                return loop.time()
+            hinted = delay is not None
             if delay is None:
                 # A retry can fit before the entire pool refills. Use reset times only as a fallback.
                 delay = 0.05 * 2 ** (attempts - 1)
                 for limit in ("requests", "tokens", "project-requests", "project-tokens"):
                     reset = duration(headers.get(f"x-ratelimit-reset-{limit}", ""))
                     if reset is not None:
+                        hinted = True
                         delay = max(delay, reset)
             delay += random.uniform(0, 0.01)
             now = loop.time()
             # Share the cooldown, even when another worker owns the next job.
             budget = self.budgets[job.rate_scope]
             budget.blocked_until = max(budget.blocked_until, now + delay)
-            if now + delay >= end or attempts == self.max_attempts:
-                return Result("failed", attempts, error)
-            return Result("deferred", attempts, error)
+            # Don't open a new window during a server cooldown. For a local
+            # backoff, keep a refill that was already due when the reply arrived.
+            if hinted or now < budget.reset_at:
+                budget.reset_at = max(budget.reset_at, budget.blocked_until)
+            return now + delay
 
         async def send(claim: object, pending: Result, waiter: asyncio.Future[None]) -> Result:
             nonlocal attempts, last_error
@@ -672,7 +747,7 @@ class QueueRunner:
                 # Client copies can pick up new headers or routing from the environment.
                 job.profile._check_shared(client)
             # Only queued calls can yield their worker. Direct reserve() calls still wait.
-            self._waiting[waiter] = pool, item, pools
+            self._waiting[waiter] = pool, item, pools, shorten_deadline
             try:
                 scope = await self.reserve(job, tokens, end, waiter=waiter)
             finally:
@@ -722,6 +797,9 @@ class QueueRunner:
                     last_error = error
                     if self.billing is not None and (error.status_code == 408 or 500 <= error.status_code < 600):
                         pending.error = error
+                        # Keep this send claimed. A matching 503 can still ask other jobs to wait.
+                        if error.status_code == 503 and job.profile._matches(error.response):
+                            pace_pool(error, require_retry_after=True)
                     else:
                         progress[job.name] = rejection(error)
                 else:
@@ -760,9 +838,9 @@ class QueueRunner:
             # Cancelling run() cancels this waiter before the worker gets another turn.
             # Check it at admission, even when a capacity wait has just ended.
             waiter: asyncio.Future[None] = loop.create_future()
+            timer = loop.call_at(end, settle, waiter)
             request = asyncio.create_task(send(claim, pending, waiter))
             request.add_done_callback(partial(settle, waiter))
-            timer = loop.call_at(end, settle, waiter)
             try:
                 await waiter
                 if not request.done():
