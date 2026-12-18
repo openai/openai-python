@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import gc
 import gzip
 import json
+import weakref
 from typing import Any, Callable, Iterator, AsyncIterator
 from typing_extensions import override
 
@@ -69,6 +71,34 @@ def async_client(respond: Callable[[httpx2.Request], httpx2.Response]) -> AsyncO
             transport=httpx2.MockTransport(respond),
         ),
     )
+
+
+async def test_default_stream_releases_the_python_request_body() -> None:
+    class Prompt(str):
+        pass
+
+    def respond(_request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=b"data: [DONE]\n\n")
+
+    with sync_client(respond) as client:
+        prompt = Prompt("synthetic")
+        ref = weakref.ref(prompt)
+        with client.responses.create(model="gpt-4o-mini", input=prompt, stream=True) as stream:
+            del prompt
+            gc.collect()
+            assert ref() is None
+            assert json.loads(stream.response.request.content)["input"] == "synthetic"
+            assert list(stream) == []
+
+    async with async_client(respond) as async_sdk:
+        prompt = Prompt("synthetic")
+        ref = weakref.ref(prompt)
+        async with await async_sdk.responses.create(model="gpt-4o-mini", input=prompt, stream=True) as async_stream:
+            del prompt
+            gc.collect()
+            assert ref() is None
+            assert json.loads(async_stream.response.request.content)["input"] == "synthetic"
+            assert [event async for event in async_stream] == []
 
 
 def check_blocking_json() -> None:

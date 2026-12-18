@@ -24,6 +24,15 @@ if TYPE_CHECKING:
 _T = TypeVar("_T")
 
 
+def _stream_options(options: FinalRequestOptions | None) -> FinalRequestOptions | None:
+    # Default SSE decoding needs neither the request body nor the other
+    # request options. A long-lived stream could otherwise pin a second
+    # copy of a large input alongside response.request.content.
+    if options is not None and options.stream_mode == "legacy" and not options.synthesize_event_and_data:
+        return None
+    return options
+
+
 class Stream(Generic[_T]):
     """Provides the core interface to iterate over a synchronous stream response."""
 
@@ -42,7 +51,7 @@ class Stream(Generic[_T]):
         self.response = response
         self._cast_to = cast_to
         self._client = client
-        self._options = options
+        self._options = _stream_options(options) if type(self) is Stream else options
         self._decoder = client._make_sse_decoder()
         self._iterator = self.__stream__()
 
@@ -157,7 +166,7 @@ class AsyncStream(Generic[_T]):
         self.response = response
         self._cast_to = cast_to
         self._client = client
-        self._options = options
+        self._options = _stream_options(options) if type(self) is AsyncStream else options
         self._decoder = client._make_sse_decoder()
         self._iterator = self.__stream__()
 
