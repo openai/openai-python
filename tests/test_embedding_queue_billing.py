@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import time
 import asyncio
+import sqlite3
+import threading
 import multiprocessing
 from pathlib import Path
-from contextlib import contextmanager, asynccontextmanager
+from contextlib import closing, contextmanager, asynccontextmanager
 from unittest.mock import patch
 from collections.abc import Callable, Coroutine, Generator, AsyncGenerator
 from multiprocessing.connection import Connection
@@ -33,16 +36,19 @@ async def client(
             yield sdk
 
 
-def job(sdk: AsyncOpenAI, number: int, *, org: str = "a", project: str = "b", key: str = "c") -> Job:
+def job(
+    sdk: AsyncOpenAI, number: int, *, org: str = "a", project: str = "b", key: str = "c", payer: str | None = "b"
+) -> Job:
     routed = sdk.with_options(organization=org, project=project, api_key=f"synthetic-{org}-{project}-{key}")
-    return Job(str(number), [[number]], Profile(routed, org, project, key), "one-pool")
+    return Job(str(number), [[number]], Profile(routed, org, project, key, payer=payer), "one-pool")
 
 
 def denial(kind: str = "key") -> httpx2.Response:
     code = {
         "key": "api_key_spend_limit_exceeded",
         "project": "project_spend_limit_exceeded",
-        "organization": "credit_balance_exhausted",
+        "organization": "organization_spend_limit_exceeded",
+        "payer": "credit_balance_exhausted",
     }[kind]
     return response(429, code, **{"x-should-retry": "false"})
 
@@ -60,7 +66,7 @@ def worker(path: Path, pipe: Connection, probe: BillingState | None, race: bool)
         decision = receive(pipe)
         if decision == "lost":
             raise httpx2.ReadError("lost reply")
-        return response() if decision == "funded" else denial()
+        return response() if decision == "funded" else denial(str(decision))
 
     async def send() -> None:
         async with client(reply) as sdk:
@@ -95,7 +101,10 @@ def peer(path: Path, probe: BillingState | None = None, *, race: bool = False) -
 
 
 @pytest.mark.parametrize("already_paused", [True, False])
-async def test_old_reply_after_funding_cannot_pause_new_work(tmp_path: Path, already_paused: bool) -> None:
+@pytest.mark.parametrize("scope", [Scope("key", "c"), Scope("payer", "b", "a")])
+async def test_old_reply_after_funding_cannot_pause_new_work(
+    tmp_path: Path, already_paused: bool, scope: Scope
+) -> None:
     path = tmp_path / "billing.db"
     billing = SharedBilling(path)
     calls = []
@@ -103,18 +112,18 @@ async def test_old_reply_after_funding_cannot_pause_new_work(tmp_path: Path, alr
     def reply(req: httpx2.Request) -> httpx2.Response:
         number = json.loads(req.content)["input"][0][0]
         calls.append(number)
-        return denial() if number in (1, 3) else response()
+        return denial(scope.kind) if number in (1, 3) else response()
 
     async with client(reply) as sdk:
         runner = QueueRunner("synthetic", billing=billing)
         with peer(path) as old:
-            before = billing.snapshot(job(sdk, 1).profile)[Scope("key", "c")]
+            before = billing.snapshot(job(sdk, 1).profile)[scope]
             if already_paused:
                 current = (await runner.run([job(sdk, 1)]))["1"].billing
                 assert current and not billing.confirm_change(before)
                 before = current
             assert billing.confirm_change(before)
-            old.send("denied")
+            old.send(scope.kind)
             assert receive(old) == ("failed", 1, None)
         results = await runner.run([job(sdk, i) for i in range(2, 5)], workers=1)
         assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
@@ -204,20 +213,136 @@ async def test_restart_after_funding_keeps_completed_and_uncertain_jobs(tmp_path
 
     path = tmp_path / "billing.db"
     async with client(reply) as sdk:
-        jobs = [job(sdk, i) for i in range(1, 5)]
+        jobs = [job(sdk, i, payer=None) for i in range(1, 5)]
         first = await QueueRunner("synthetic", billing=SharedBilling(path)).run(jobs, workers=1)
         assert [r.state for r in first.values()] == ["completed", "unknown", "paused", "paused"]
         pause = first["3"].billing
         assert pause is not None
         billing = SharedBilling(path)
         assert billing.confirm_change(pause)
-        again = await QueueRunner("synthetic", billing=billing).run(jobs, workers=1)
+        again = await QueueRunner("synthetic", billing=billing).run([job(sdk, i) for i in range(1, 5)], workers=1)
         assert calls == [1, 2, 3, 3, 4]
         assert again["1"].attempts == again["2"].attempts == 0
         assert again["3"].state == again["4"].state == "completed"
         output = first["1"].output
         assert output and output.data[0].embedding == [0.5]
         assert first["2"].state == "unknown" and first["2"].error is not None
+
+
+async def test_denial_survives_a_busy_writer(tmp_path: Path) -> None:
+    path = tmp_path / "billing.db"
+    locked = threading.Event()
+
+    def write() -> None:
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            locked.set()
+            time.sleep(0.7)
+
+    writer = threading.Thread(target=write)
+
+    def reply(_req: httpx2.Request) -> httpx2.Response:
+        if not locked.is_set():
+            writer.start()
+            assert locked.wait(5)
+            return denial()
+        return response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", billing=SharedBilling(path), deadline=0.5)
+        try:
+            results = await runner.run([job(sdk, 1), job(sdk, 2, key="other")], workers=1)
+            assert results["1"].state == "paused" and results["2"].state == "completed"
+            fresh = QueueRunner("synthetic", billing=SharedBilling(path))
+            assert (await fresh.run([job(sdk, 3)]))["3"].attempts == 0
+        finally:
+            writer.join(5)
+
+
+@pytest.mark.parametrize("status", [408, 500, 502, 503, 504])
+async def test_ambiguous_gateway_reply_stays_claimed_after_restart(tmp_path: Path, status: int) -> None:
+    path = tmp_path / "billing.db"
+    calls = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        return response(status) if len(calls) == 1 else response()
+
+    async with client(reply) as sdk:
+        first = (await QueueRunner("synthetic", billing=SharedBilling(path)).run([job(sdk, 1)]))["1"]
+        restarted = QueueRunner("synthetic", billing=SharedBilling(path))
+        results = await restarted.run([job(sdk, 1), job(sdk, 2)], workers=1)
+        assert calls == [1, 2]
+        assert results["1"].attempts == 0 and results["2"].state == "completed"
+        assert first.state == "unknown" and first.error is not None
+
+
+async def test_configured_query_preserves_probe_vectors(tmp_path: Path) -> None:
+    replies = iter([denial(), response(), response()])
+    async with client(lambda _: next(replies)) as sdk:
+        sdk = sdk.with_options(default_query={"demo": "1"})
+        runner = QueueRunner("synthetic", billing=SharedBilling(tmp_path / "billing.db"))
+        pause = (await runner.run([job(sdk, 1)]))["1"].billing
+        assert pause
+        probe = (await runner.run([job(sdk, 2)], probe=pause))["2"]
+        assert probe.output and probe.output.data[0].embedding == [0.5]
+        assert (await runner.run([job(sdk, 3)]))["3"].state == "completed"
+
+
+@pytest.mark.parametrize("shared", [False, True])
+async def test_unknown_payer_does_not_stop_other_projects(
+    tmp_path: Path, shared: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    replies = iter([response(429, "billing_not_active", **{"x-should-retry": "false"}), response()])
+    async with client(lambda _: next(replies)) as sdk:
+        runner = QueueRunner("synthetic", billing=SharedBilling(tmp_path / "billing.db") if shared else None)
+        results = await runner.run([job(sdk, 1, payer=None), job(sdk, 2, project="other")], workers=1)
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+        assert results["1"].state == "failed" and results["1"].error
+        notice = capsys.readouterr().out
+        assert "Paused" not in notice and "Confirm which organization pays" in notice
+        assert "platform.openai.com" not in notice
+
+
+@pytest.mark.parametrize("code", ["billing_not_active", "credit_balance_exhausted"])
+async def test_funding_pause_follows_only_verified_payer_within_api_org(
+    tmp_path: Path, code: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append(number)
+        if number == 1:
+            return response(429, code, **{"x-should-retry": "false"})
+        return denial("organization") if number == 6 else response()
+
+    path = tmp_path / "billing.db"
+    async with client(reply) as sdk:
+        first = QueueRunner("synthetic", billing=SharedBilling(path))
+        payer = (await first.run([job(sdk, 1)]))["1"].billing
+        assert payer and payer.scope.kind == "payer" and payer.path == ("a", "b")
+        notice = capsys.readouterr().out
+        assert "Confirm which organization pays" in notice and "platform.openai.com" not in notice
+        billing = SharedBilling(path)
+        peer_runner = QueueRunner("synthetic", billing=billing)
+        sibling = job(sdk, 2, project="another")
+        # The payer alias also names a project. It must not pause that project's other keys.
+        unaffected = [
+            job(sdk, 3, key="other", payer="other"),
+            job(sdk, 4, key="unknown", payer=None),
+            job(sdk, 5, org="other"),
+        ]
+        results = await peer_runner.run([sibling, *unaffected], workers=1)
+        assert results["2"].billing == payer and results["2"].attempts == 0
+        for item in unaffected:
+            output = results[item.name].output
+            assert output and output.data[0].embedding == [0.5]
+        cap = (await peer_runner.run([job(sdk, 6, payer=None)]))["6"].billing
+        assert cap and (await first.run([sibling], probe=payer))["2"].billing == cap
+        assert billing.confirm_change(cap)
+        assert (await first.run([sibling], probe=payer))["2"].state == "completed"
+        assert calls == [1, 3, 4, 5, 6, 2]
 
 
 async def test_requeued_job_keeps_its_original_deadline(tmp_path: Path) -> None:
@@ -234,7 +359,7 @@ async def test_requeued_job_keeps_its_original_deadline(tmp_path: Path) -> None:
         pause = (await runner.run([job(sdk, 1)]))["1"].billing
         assert pause is not None
         runner.deadline = 0.5
-        assert (await runner.run([job(sdk, 100)]))["100"].state == "paused"
+        assert (await runner.run([job(sdk, 100, payer=None)]))["100"].state == "paused"
         await asyncio.sleep(0.51)
         with peer(path, pause, race=True) as other:
             other.send("start")
@@ -272,7 +397,7 @@ async def test_overlap_and_reused_names_do_not_cross_tenants(
         assert [line.split()[-1] for line in notice.splitlines()] == [
             "https://platform.openai.com/api-keys",
             "https://platform.openai.com/settings/",
-            "https://platform.openai.com/settings/organization/billing/overview",
+            "https://platform.openai.com/settings/organization/limits",
         ]
         assert "private" not in notice and "synthetic failure" not in notice
         other = job(sdk, 4, org="other")
@@ -358,7 +483,7 @@ async def test_failed_probe_neither_retries_nor_unlocks(tmp_path: Path, outcome:
         pause = (await runner.run([job(sdk, 1)]))["1"].billing
         assert pause
         result = (await runner.run([job(sdk, 2)], probe=pause))["2"]
-        assert result.state == {"503": "failed", "invalid": "unknown", "wrong tenant": "unknown"}.get(outcome, "paused")
+        assert result.state == ("unknown" if outcome in ("503", "invalid", "wrong tenant") else "paused")
         if outcome == "different scope":
             assert result.billing and result.billing.scope.kind == "organization"
             assert billing.confirm_change(result.billing)

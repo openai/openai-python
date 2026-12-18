@@ -47,13 +47,17 @@ MAX_INPUTS = 2_048
 MAX_REQUEST_TOKENS = 300_000
 
 BILLING_SCOPES = {
-    "billing_not_active": "organization",
-    "credit_balance_exhausted": "organization",
+    "billing_not_active": "payer",
+    "credit_balance_exhausted": "payer",
     "organization_spend_limit_exceeded": "organization",
     "organization_usage_limit_exceeded": "organization",
     "project_spend_limit_exceeded": "project",
     "api_key_spend_limit_exceeded": "key",
 }
+FUNDING_HELP = (
+    "Confirm which organization pays for this project before selecting it. "
+    "See https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries"
+)
 
 
 def show_billing_notice(code: str) -> None:
@@ -62,18 +66,20 @@ def show_billing_notice(code: str) -> None:
         print("Paused key jobs. Review the key limit at https://platform.openai.com/api-keys")
     elif code == "project_spend_limit_exceeded":
         print("Paused project jobs. Select the project and review its limits at https://platform.openai.com/settings/")
-    elif code in ("billing_not_active", "credit_balance_exhausted"):
-        print(
-            "Paused organization jobs. Check billing at https://platform.openai.com/settings/organization/billing/overview"
-        )
+    elif BILLING_SCOPES.get(code) == "payer":
+        print("Paused jobs for this payer in the API organization.", FUNDING_HELP)
     else:
-        print("Paused organization jobs. Review limits at https://platform.openai.com/settings/organization/limits")
+        print(
+            "Paused organization jobs. Select the API organization and review its limits at "
+            "https://platform.openai.com/settings/organization/limits"
+        )
 
 
 @dataclass(frozen=True)
 class Scope:
     kind: str
     name: str = field(repr=False)  # Local alias, never a credential.
+    organization: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -84,10 +90,16 @@ class Profile:
     organization: str = field(repr=False)
     project: str = field(repr=False)
     key: str = field(repr=False)
+    # Share this alias only across projects with the same verified payer and funding source.
+    # Omit if unsure. The API organization alone does not identify who pays.
+    payer: str | None = field(default=None, repr=False)
 
     @property
     def scopes(self) -> tuple[Scope, ...]:
-        return (Scope("organization", self.organization), Scope("project", self.project), Scope("key", self.key))
+        scopes = (Scope("organization", self.organization), Scope("project", self.project), Scope("key", self.key))
+        if self.payer and self.payer.strip():
+            return (*scopes, Scope("payer", self.payer, self.organization))
+        return scopes
 
     def _check_shared(self) -> None:
         client = self.client
@@ -109,7 +121,11 @@ class Profile:
 
     def _matches(self, response: httpx2.Response) -> bool:
         request = response.request
-        if request.method != "POST" or str(request.url) != "https://api.openai.com/v1/embeddings" or response.history:
+        if (
+            request.method != "POST"
+            or str(request.url.copy_with(query=None)) != "https://api.openai.com/v1/embeddings"
+            or response.history
+        ):
             return False
         for name, expected, alias in (
             ("openai-organization", self.client.organization, self.organization),
@@ -129,6 +145,10 @@ class BillingState:
     generation: int = 0
     code: str | None = None
     probed: bool = False
+
+    @property
+    def _id(self) -> str:
+        return json.dumps([self.scope.kind, *self.path])
 
 
 @dataclass(frozen=True)
@@ -260,7 +280,11 @@ class SharedBilling:
     differ from account IDs, set organization and project on the client. Use
     a trusted transport without retries, redirects or HTTP hooks.
 
-    For a paused result, select the account in result.billing.path privately.
+    Only share Profile.payer across projects if you verified that they use
+    the same payer and funding source. Omit it if unsure or if either can change.
+    A funding denial then fails the job without pausing other jobs.
+    For a payer pause, result.billing.path contains the API organization
+    and the verified payer. Keep these aliases private.
     Use show_billing_notice(result.billing.code) to show the fixed link again.
     Read snapshot(profile)[scope] before you independently verify a balance
     or limit change for that exact scope.
@@ -274,7 +298,9 @@ class SharedBilling:
     Keep the original progress records and vectors. This file stores only
     admission records. Requeue only known rejections or unsent work. The same
     profile and job name retain the original deadline. A completed or uncertain
-    send stays claimed even after funding. Reconcile lost replies separately.
+    send stays claimed even after funding. A timeout or server error may
+    follow a processed request. Reconcile these and lost replies separately.
+    If the file fails, stop the workers and reconcile before you restart.
     """
 
     def __init__(self, path: Path) -> None:
@@ -288,7 +314,8 @@ class SharedBilling:
     @contextmanager
     def _transaction(self, end: float | None = None) -> Generator[sqlite3.Connection, None, None]:
         # Keep transactions short. Never hold a database lock while awaiting a request.
-        timeout = 0.25 if end is None else max(0.0, min(0.25, end - asyncio.get_running_loop().time()))
+        # Allow SQLite's normal busy timeout to record replies even after the job deadline.
+        timeout = 5.0 if end is None else max(0.0, min(0.25, end - asyncio.get_running_loop().time()))
         with closing(sqlite3.connect(self.path, timeout=timeout)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             yield db
@@ -298,11 +325,10 @@ class SharedBilling:
         states = {}
         aliases = (profile.organization, profile.project, profile.key)
         for depth, scope in enumerate(profile.scopes, 1):
-            path = aliases[:depth]
-            row = db.execute(
-                "SELECT generation, code, probed FROM scopes WHERE path = ?", (json.dumps(path),)
-            ).fetchone()
-            states[scope] = BillingState(scope, path, *(row or ()))
+            path = (profile.organization, scope.name) if scope.kind == "payer" else aliases[:depth]
+            state = BillingState(scope, path)
+            row = db.execute("SELECT generation, code, probed FROM scopes WHERE path = ?", (state._id,)).fetchone()
+            states[scope] = BillingState(scope, path, *row) if row else state
         return states
 
     def snapshot(self, profile: Profile) -> dict[Scope, BillingState]:
@@ -315,7 +341,7 @@ class SharedBilling:
         # Never delete a generation, even when funding arrived before the first denial.
         # Another denial during a probe leaves the probe spent.
         after = replace(before, generation=before.generation + 1, code=code, probed=bool(code and before.code))
-        path = json.dumps(before.path)
+        path = before._id
         with self._transaction() as db:
             if before.generation == 0:
                 db.execute("INSERT OR IGNORE INTO scopes VALUES (?, 0, NULL, 0)", (path,))
@@ -341,7 +367,7 @@ class SharedBilling:
             if unsent_probe is not None:
                 db.execute(
                     "UPDATE scopes SET probed = 0 WHERE path = ? AND generation = ?",
-                    (json.dumps(unsent_probe.path), unsent_probe.generation),
+                    (unsent_probe._id, unsent_probe.generation),
                 )
 
     def _admit(self, item: _Item, end: float, *, ready: bool) -> Scope | None:
@@ -361,7 +387,7 @@ class SharedBilling:
                 # A crash or lost reply leaves this job claimed. Never replay it on funding.
                 db.execute("UPDATE jobs SET claimed = 1 WHERE id = ?", (item.job._id,))
                 if item.probe:
-                    db.execute("UPDATE scopes SET probed = 1 WHERE path = ?", (json.dumps(item.probe.path),))
+                    db.execute("UPDATE scopes SET probed = 1 WHERE path = ?", (item.probe._id,))
                 item.dispatch = states
         if ready and asyncio.get_running_loop().time() >= end:
             # The commit itself can outlast the job. The SDK has not been called.
@@ -582,11 +608,14 @@ class QueueRunner:
             scope = next((s for s in job.profile.scopes if s.kind == kind), None)
             # Trust this signal only from your configured OpenAI endpoint.
             # A code/type alone, especially insufficient_quota, is ambiguous.
-            if error.status_code == 429 and stop and scope is not None:
+            if error.status_code == 429 and stop and kind is not None:
+                if self.billing is not None and not job.profile._matches(error.response):
+                    return Result("failed", attempts, error)
+                if scope is None:
+                    print("Payer unverified. No jobs paused.", FUNDING_HELP)
+                    return Result("failed", attempts, error)
                 if self.billing is not None:
                     progress[job.name] = Result("failed", attempts, error)
-                    if not job.profile._matches(error.response):
-                        return progress[job.name]
                     before = item.dispatch[scope]
                     paused = self.billing._change(before, str(error.code))
                     if paused is None:
@@ -670,6 +699,8 @@ class QueueRunner:
             except (asyncio.CancelledError, concurrent.futures.CancelledError):
                 if events and events[0].attempts_sent == 0:
                     progress[job.name] = previous
+                    if self.billing is not None:
+                        self.billing._rejected(job, item.probe)
                 raise
             except Exception as error:
                 # A key supplier can raise its own HTTP error. Only the final
@@ -679,9 +710,15 @@ class QueueRunner:
                     progress[job.name] = Result("failed", attempts, error)
                 elif isinstance(error, APIStatusError) and event is not None and event.status_code == error.status_code:
                     last_error = error
-                    progress[job.name] = rejection(error)
+                    if self.billing is not None and (error.status_code == 408 or 500 <= error.status_code < 600):
+                        pending.error = error
+                    else:
+                        progress[job.name] = rejection(error)
                 else:
                     raise
+                if self.billing is not None and progress[job.name] is not pending:
+                    unsent = event is not None and event.attempts_sent == 0
+                    self.billing._rejected(job, item.probe if unsent else None)
             else:
                 try:
                     if self.billing is not None and not job.profile._matches(response.http_response):
@@ -698,9 +735,6 @@ class QueueRunner:
                     if self.billing is not None and item.probe:
                         self.billing._change(item.probe, None)
             finally:
-                if self.billing is not None and progress[job.name].state not in ("completed", "unknown"):
-                    unsent = events and events[0].attempts_sent == 0
-                    self.billing._rejected(job, item.probe if unsent else None)
                 if events and observer is not None:
                     # During cancellation cleanup the timer can no longer interrupt a slow observer.
                     with anyio.move_on_after(0 if waiter.done() else None):
@@ -954,8 +988,9 @@ async def main(path: Path | None = None, *, funded: bool = False) -> None:
     ) as client:
         billing = SharedBilling(path) if path else None
         runner = QueueRunner("synthetic-embedding-model", token_limit=3, billing=billing)
+        profile = Profile(client, "demo-org", "demo-project", "demo-key", payer="demo-payer")
         jobs = [
-            Job(str(i), batch, Profile(client, "demo-org", "demo-project", "demo-key"), "demo/embeddings")
+            Job(str(i), batch, profile, "demo/embeddings")
             for i, batch in enumerate(batches([[1, 2], [3, 4]], runner.token_limit))
         ]
         if billing:
