@@ -105,6 +105,33 @@ async def test_union_of_typeddict(use_async: bool) -> None:
     }
 
 
+@parametrize
+async def test_plain_typeddict_union_keeps_nested_transforms(use_async: bool) -> None:
+    class A(TypedDict):
+        role: str
+
+    class B(TypedDict):
+        content: Iterable[Bar4]
+
+    class C(TypedDict):
+        content: Iterable[Baz4]
+
+    parts = iter([{"foo_bar": "bar", "foo_baz": "baz"}])
+    data = {"role": "user", "content": parts, "future": None, "skip": omit}
+    result = await transform(data, Union[A, B, C], use_async)
+    assert result == {"role": "user", "content": [{"fooBar": "bar", "fooBaz": "baz"}], "future": None}
+    assert data["content"] is parts
+    assert data["skip"] is omit
+
+    class PreviousOutput(BaseModel):
+        content: List[Dict[str, str]]
+
+    previous = PreviousOutput(content=[{"foo_bar": "bar", "foo_baz": "baz"}])
+    replayed = await transform(cast(object, previous), Union[A, B, C], use_async)
+    # A replayed model supplies its own wire keys before union dispatch.
+    assert replayed == {"content": [{"foo_bar": "bar", "foo_baz": "baz"}]}
+
+
 class Foo5(TypedDict):
     foo: Annotated[Union[Bar4, List[Baz4]], PropertyInfo(alias="FOO")]
 
