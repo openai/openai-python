@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING, Any
 from typing_extensions import override
 
@@ -29,9 +30,5 @@ if not TYPE_CHECKING:
 
 
 def has_numpy() -> bool:
-    try:
-        import numpy  # noqa: F401
-    except ImportError:
-        return False
-
-    return True
+    """Use NumPy for decoding only if the application has already imported it."""
+    return sys.modules.get("numpy") is not None

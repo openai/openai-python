@@ -74,6 +74,23 @@ assert not any(name == "openai.types.beta" or name.startswith("openai.types.beta
     )
 
 
+def test_first_embedding_does_not_import_numpy() -> None:
+    _run_python(
+        """
+import sys
+import httpx2
+from openai import OpenAI
+
+body = {"data": [{"embedding": "AAAAAA==", "index": 0, "object": "embedding"}]}
+transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))
+with OpenAI(api_key="test", http_client=httpx2.Client(transport=transport, trust_env=False)) as client:
+    result = client.embeddings.create(input="test", model="text-embedding-3-small")
+assert result.data[0].embedding == [0.0]
+assert "numpy" not in sys.modules
+"""
+    )
+
+
 def test_resource_packages_load_only_accessed_exports() -> None:
     _run_python(
         """
