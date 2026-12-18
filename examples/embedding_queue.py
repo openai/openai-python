@@ -102,12 +102,14 @@ class Profile:
             return (*scopes, Scope("payer", self.payer, self.organization))
         return scopes
 
-    def _check_shared(self) -> None:
-        client = self.client
+    def _check_shared(self, client: AsyncOpenAI | None = None) -> None:
+        client = self.client if client is None else client
         if (
             any(not s.name.strip() or s.name == client.api_key for s in self.scopes)
             or str(client.base_url) != "https://api.openai.com/v1/"
             or not client.api_key
+            or (client.api_key, client.organization, client.project)
+            != (self.client.api_key, self.client.organization, self.client.project)
             or client._provider is not None
             or client.workload_identity is not None
             or client._api_key_provider is not None
@@ -115,10 +117,11 @@ class Profile:
             or client._client.auth is not None
             or any(client._client.event_hooks.values())
             or any(
-                h.lower() in ("authorization", "openai-project", "openai-organization") for h in client._custom_headers
+                h.lower() in ("host", "authorization", "openai-project", "openai-organization")
+                for h in (*client._custom_headers, *client._client.headers)
             )
         ):
-            raise ValueError("Use trusted aliases, a fixed OpenAI API key and no redirects or routing overrides")
+            raise _NoSend("Use trusted aliases, a fixed OpenAI API key and no redirects or routing overrides")
 
     def _matches(self, response: httpx2.Response) -> bool:
         request = response.request
@@ -127,6 +130,9 @@ class Profile:
             or str(request.url.copy_with(query=None)) != "https://api.openai.com/v1/embeddings"
             or response.history
         ):
+            return False
+        # The SDK removes credentials from errors. Check successful probes against the fixed key.
+        if response.is_success and request.headers.get("authorization") != f"Bearer {self.client.api_key}":
             return False
         for name, expected, alias in (
             ("openai-organization", self.client.organization, self.organization),
@@ -268,7 +274,7 @@ class _Item:
     dispatch: dict[Scope, BillingState] = field(default_factory=dict, compare=False)
 
 
-class _NoSend(Exception):
+class _NoSend(ValueError):
     pass
 
 
@@ -662,6 +668,9 @@ class QueueRunner:
             events: list[CallFinishedEvent] = []
             observer = job.profile.client._on_call_finished
             client = job.profile.client.with_options(max_retries=0, on_call_finished=events.append)
+            if self.billing is not None:
+                # Client copies can pick up new headers or routing from the environment.
+                job.profile._check_shared(client)
             # Only queued calls can yield their worker. Direct reserve() calls still wait.
             self._waiting[waiter] = pool, item, pools
             try:

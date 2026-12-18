@@ -484,7 +484,29 @@ async def test_require_trusted_profile_before_any_send(tmp_path: Path, config: s
         assert calls == []
 
 
-@pytest.mark.parametrize("outcome", ["denied", "different scope", "503", "invalid", "wrong tenant"])
+async def test_ambient_credential_cannot_take_a_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    matched = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        matched.append(req.headers.get("authorization") == "Bearer synthetic-a-b-c")
+        return denial() if len(matched) == 1 else response()
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", billing=SharedBilling(tmp_path / "billing.db"))
+        pause = (await runner.run([job(sdk, 1)]))["1"].billing
+        assert pause
+        probe = job(sdk, 2)
+        with monkeypatch.context() as patch_env:
+            patch_env.setenv("OPENAI_CUSTOM_HEADERS", "Authorization: Bearer synthetic-other")
+            blocked = (await runner.run([probe], probe=pause))["2"]
+            assert matched == [True]
+            assert blocked.state == "failed" and blocked.attempts == 0
+        result = (await runner.run([probe], probe=pause))["2"]
+        assert result.output and result.output.data[0].embedding == [0.5]
+        assert matched == [True, True]
+
+
+@pytest.mark.parametrize("outcome", ["denied", "different scope", "503", "invalid", "wrong tenant", "wrong key"])
 async def test_failed_probe_neither_retries_nor_unlocks(tmp_path: Path, outcome: str) -> None:
     wrong = response()
     wrong.headers["openai-organization"] = "wrong"
@@ -494,11 +516,14 @@ async def test_failed_probe_neither_retries_nor_unlocks(tmp_path: Path, outcome:
         "503": response(503),
         "invalid": httpx2.Response(200, json={"data": []}),
         "wrong tenant": wrong,
+        "wrong key": response(),
     }
     calls = []
 
     def reply(req: httpx2.Request) -> httpx2.Response:
         calls.append(json.loads(req.content)["input"][0][0])
+        if len(calls) == 2 and outcome == "wrong key":
+            req.headers["authorization"] = "Bearer synthetic-other"
         return denial() if len(calls) == 1 else replies[outcome]
 
     async with client(reply) as sdk:
@@ -507,7 +532,7 @@ async def test_failed_probe_neither_retries_nor_unlocks(tmp_path: Path, outcome:
         pause = (await runner.run([job(sdk, 1)]))["1"].billing
         assert pause
         result = (await runner.run([job(sdk, 2)], probe=pause))["2"]
-        assert result.state == ("unknown" if outcome in ("503", "invalid", "wrong tenant") else "paused")
+        assert result.state == ("paused" if outcome in ("denied", "different scope") else "unknown")
         if outcome == "different scope":
             assert result.billing and result.billing.scope.kind == "organization"
             assert billing.confirm_change(result.billing)
