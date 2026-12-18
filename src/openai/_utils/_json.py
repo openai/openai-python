@@ -1,20 +1,21 @@
 import json
-from typing import Any
+from typing import Any, Literal
 from datetime import datetime
 from typing_extensions import override
 
 import pydantic
 
-from .._compat import model_dump
+from .._compat import PYDANTIC_V1, model_dump
 
 
-def _should_encode_chunks(obj: Any) -> bool:
-    # The incremental encoder pays per field. Only use it on small trees
-    # of plain JSON values with substantial ASCII content, such as inline media.
+def _media_encoding(obj: Any) -> Literal["bytes", "chunks"] | None:
+    # Limit the scan to small trees of plain JSON values. Large ASCII strings
+    # (e.g. base64) can be encoded without a full intermediate JSON string.
     pending = [obj]
     budget = 512
     ascii_size = 0
     wide = False
+    direct = not PYDANTIC_V1
     while pending:
         value = pending.pop()
         typ = type(value)
@@ -26,13 +27,23 @@ def _should_encode_chunks(obj: Any) -> bool:
         elif typ is list or typ is dict:
             budget -= len(value)
             if budget < 0:
-                return False
+                return None
             pending.extend(value)
             if typ is dict:
                 pending.extend(value.values())
-        elif value is not None and typ is not int and typ is not bool and typ is not float:
-            return False
-    return wide and ascii_size >= 1024 * 1024
+                # Non-string keys can have different wire spellings.
+                if direct and not all(type(key) is str for key in value):
+                    direct = False
+        elif typ is float or (typ is int and value.bit_length() > 63):
+            # Preserve the standard encoder's float spelling and integer digit limit.
+            direct = False
+        elif value is not None and typ is not int and typ is not bool:
+            return None
+    if ascii_size < 1024 * 1024:
+        return None
+    if direct:
+        return "bytes"
+    return "chunks" if wide else None
 
 
 def openapi_dumps(obj: Any) -> bytes:
@@ -48,10 +59,15 @@ def openapi_dumps(obj: Any) -> bytes:
         separators=(",", ":"),
         allow_nan=False,
     )
-    if _should_encode_chunks(obj):
+    encoding = _media_encoding(obj)
+    if encoding is not None:
         # A non-ASCII prompt can widen the entire temporary JSON string,
         # including unrelated base64 data. Keep each field narrow instead.
         try:
+            if encoding == "bytes":
+                from pydantic_core import to_json
+
+                return to_json(obj)
             return b"".join(part.encode() for part in encoder.iterencode(obj))
         except (ValueError, RecursionError):
             # Preserve the original encoder's error order and nesting support.

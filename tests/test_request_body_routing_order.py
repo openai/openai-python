@@ -156,8 +156,8 @@ async def test_async_parse_helpers_prioritize_routing_fields_on_the_wire() -> No
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("images", [1, 32])
-async def test_mixed_unicode_and_inline_media_preserve_request_bytes(images: int) -> None:
+@pytest.mark.parametrize(("images", "with_floats"), [(1, True), (32, True), (32, False)])
+async def test_mixed_unicode_and_inline_media_preserve_request_bytes(images: int, with_floats: bool) -> None:
     from openai.types.responses import ResponseInputParam
 
     image = LARGE_PAYLOAD[: len(LARGE_PAYLOAD) // images]
@@ -171,7 +171,7 @@ async def test_mixed_unicode_and_inline_media_preserve_request_bytes(images: int
         }
         for _ in range(images)
     ]
-    extra = {"日本語": [None, True, 1e-6, -0.0]}
+    extra = {"日本語": [None, True, 1e-6, -0.0] if with_floats else [None, True, 42]}
     expected = json.dumps(
         {"model": "gpt-test", "input": payload, **extra}, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode()
