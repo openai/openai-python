@@ -153,3 +153,38 @@ async def test_only_explicit_throttles_are_retried_and_only_final_text_counts() 
         "completed",
     ]
     assert jobs[-1].response and jobs[-1].response.output_text == "peer"
+
+
+async def test_cancelled_worker_cannot_send_a_job_reported_as_unsent() -> None:
+    jobs = [Job(name, 4, 16) for name in ("cancelled", "active", "later")]
+    sends: list[str] = []
+    active, settled = asyncio.Event(), asyncio.Event()
+
+    async def reply(request: httpx2.Request) -> httpx2.Response:
+        prompt = json.loads(request.content)["input"]
+        sends.append(prompt)
+        if prompt == "cancelled":
+            await active.wait()
+            raise asyncio.CancelledError
+        if prompt == "active":
+            active.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                settled.set()
+        return answer(prompt)
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        pool = Pool(requests=3, tokens=60)
+        with pytest.raises(asyncio.CancelledError):
+            await pool.run(sdk, "synthetic", jobs, workers=2, timeout=3)
+        assert settled.is_set()
+        assert [j.state for j in jobs] == ["unknown", "unknown", "unsent"]
+        await pool.run(sdk, "synthetic", jobs, timeout=3)
+
+    assert sorted(sends) == ["active", "cancelled", "later"]
+    assert jobs[-1].state == "completed" and jobs[-1].response and jobs[-1].response.output_text == "later"

@@ -147,9 +147,14 @@ class Pool:
                     except (ValueError, OpenAIError) as error:
                         job.error = error  # A send with no usable reply stays unknown.
 
+        tasks = [asyncio.create_task(worker()) for _ in range(min(workers, len(pending)))]
         try:
-            await asyncio.gather(*(worker() for _ in range(min(workers, len(pending)))))
+            await asyncio.gather(*tasks)
         finally:
+            # A cancelled worker can leave siblings running. Stop them before releasing unsent jobs.
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             for job in pending:
                 if job.state == "waiting":
                     job.state = "unsent"
