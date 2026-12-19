@@ -101,9 +101,20 @@ def peer(path: Path, probe: BillingState | None = None, *, race: bool = False) -
             process.join(5)
 
 
-@pytest.mark.parametrize("code", ["credit_balance_exhausted", "billing_not_active"])
+@pytest.mark.parametrize(
+    "code,scope",
+    [
+        ("credit_balance_exhausted", Scope("payer", "b", "a")),
+        ("billing_not_active", Scope("payer", "b", "a")),
+        ("project_spend_limit_exceeded", Scope("project", "b")),
+        ("api_key_spend_limit_exceeded", Scope("key", "c")),
+        ("organization_spend_limit_exceeded", Scope("organization", "a")),
+    ],
+)
 @pytest.mark.parametrize("probe", [True, False])
-async def test_confirmed_funding_issue_without_a_stop_header(tmp_path: Path, code: str, probe: bool) -> None:
+async def test_confirmed_billing_issue_without_a_stop_header(
+    tmp_path: Path, code: str, scope: Scope, probe: bool
+) -> None:
     calls = []
     funded = False
 
@@ -116,14 +127,28 @@ async def test_confirmed_funding_issue_without_a_stop_header(tmp_path: Path, cod
     first = QueueRunner("synthetic", billing=billing, max_attempts=1)
     second = QueueRunner("synthetic", billing=SharedBilling(billing.path))
     async with client(reply) as sdk:
-        denied = job(sdk, 1)
-        sibling = job(sdk, 2, project="another")
-        other = job(sdk, 3, key="other", payer="other")
+        payer = "b" if scope.kind == "payer" else None
+        denied = job(sdk, 1, payer=payer)
+        sibling = job(
+            sdk,
+            2,
+            payer=payer,
+            project="another" if scope.kind in ("payer", "organization") else "b",
+            key="c" if scope.kind == "key" else "another",
+        )
+        if scope.kind == "payer":
+            other = job(sdk, 3, key="other", payer="other")
+        elif scope.kind == "key":
+            other = job(sdk, 3, project="other", payer=None)
+        else:
+            other = job(sdk, 3, org="other", payer=None)
         failed = (await first.run([denied]))["1"]
         assert failed.state == "failed" and failed.billing is None
-        scope = Scope("payer", "b", "a")
-        assert billing.snapshot(denied.profile)[scope].code is None
-        pause = billing.confirm_funding_issue(failed, scope=scope, code=code)
+        wrong = next(s for s in billing.snapshot(other.profile).values() if s.scope.kind == scope.kind)
+        assert billing.confirm_billing_issue(failed, before=wrong, code=code) is None
+        before = billing.snapshot(denied.profile)[scope]
+        assert before.code is None
+        pause = billing.confirm_billing_issue(failed, before=before, code=code)
         assert pause and pause.scope == scope and pause.code == code
         results = await second.run([sibling, other], workers=1)
         assert results["2"].billing == pause and results["2"].attempts == 0
@@ -134,7 +159,8 @@ async def test_confirmed_funding_issue_without_a_stop_header(tmp_path: Path, cod
             assert billing.confirm_change(pause)
         resumed = (await second.run([sibling], probe=pause if probe else None))["2"]
         assert resumed.output and resumed.output.data[0].embedding == [0.5]
-        assert billing.confirm_funding_issue(failed, scope=scope, code=code) is None
+        current = billing.snapshot(denied.profile)[scope]
+        assert billing.confirm_billing_issue(failed, before=current, code=code) is None
         saved = (await first.run([denied]))["1"]
         assert saved.output and saved.output.data[0].embedding == [0.5]
         assert calls == [1, 3, 2, 1]
@@ -149,7 +175,8 @@ async def test_funding_denial_survives_a_retry_that_cannot_fit(tmp_path: Path) -
         failed = (await runner.run([job(sdk, 1)]))["1"]
         assert failed.state == "failed" and failed.attempts == 1
         assert isinstance(failed.error, RateLimitError) and failed.error.code == code
-        pause = billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "a"), code=code)
+        before = billing.snapshot(job(sdk, 1).profile)[Scope("payer", "b", "a")]
+        pause = billing.confirm_billing_issue(failed, before=before, code=code)
         assert pause
         peer = QueueRunner("synthetic", billing=SharedBilling(billing.path))
         results = await peer.run([job(sdk, 2), job(sdk, 3, payer="other", key="other")])
@@ -166,7 +193,8 @@ async def test_funding_confirmation_cannot_use_an_earlier_rejection(tmp_path: Pa
         failed = (await runner.run([job(sdk, 1)]))["1"]
         assert failed.state == "failed" and failed.attempts == 2
         assert isinstance(failed.error, RateLimitError) and failed.error.code == "rate_limit_exceeded"
-        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "a"), code=code) is None
+        before = billing.snapshot(job(sdk, 1).profile)[Scope("payer", "b", "a")]
+        assert billing.confirm_billing_issue(failed, before=before, code=code) is None
 
 
 async def test_funding_confirmation_cannot_switch_scope_or_undo_a_change(tmp_path: Path) -> None:
@@ -178,14 +206,15 @@ async def test_funding_confirmation_cannot_switch_scope_or_undo_a_change(tmp_pat
         runner = QueueRunner("synthetic", billing=billing, max_attempts=1)
         denied = job(sdk, 1)
         failed = (await runner.run([denied]))["1"]
-        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "other"), code=code) is None
-        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "other", "a"), code=code) is None
-        assert billing.confirm_funding_issue(failed, scope=scope, code="billing_not_active") is None
+        before = billing.snapshot(denied.profile)[scope]
+        wrong = billing.snapshot(job(sdk, 2, org="other").profile)[Scope("payer", "b", "other")]
+        assert billing.confirm_billing_issue(failed, before=wrong, code=code) is None
+        assert billing.confirm_billing_issue(failed, before=before, code="billing_not_active") is None
         other = SharedBilling(tmp_path / "other.db")
-        assert other.confirm_funding_issue(failed, scope=scope, code=code) is None
+        assert other.confirm_billing_issue(failed, before=before, code=code) is None
         peer_billing = SharedBilling(billing.path)
         assert peer_billing.confirm_change(peer_billing.snapshot(denied.profile)[scope])
-        assert billing.confirm_funding_issue(failed, scope=scope, code=code) is None
+        assert billing.confirm_billing_issue(failed, before=before, code=code) is None
         peer_result = (await runner.run([job(sdk, 2)]))["2"]
         assert peer_result.output and peer_result.output.data[0].embedding == [0.5]
 
@@ -199,10 +228,11 @@ async def test_funding_confirmation_cannot_switch_scope_or_undo_a_change(tmp_pat
         ("credit_balance_exhausted", "b", {"x-should-retry": "true"}),
         ("billing_not_active", "b", {"retry-after": "0"}),
         ("insufficient_quota", "b", {}),
+        ("organization_usage_limit_exceeded", "b", {}),
         ("rate_limit_exceeded", "b", {}),
     ],
 )
-async def test_ineligible_denial_cannot_be_confirmed_as_a_funding_issue(
+async def test_ineligible_denial_cannot_be_confirmed_as_a_billing_issue(
     tmp_path: Path, code: str, payer: str | None, headers: dict[str, str]
 ) -> None:
     replies = iter([response(429, code, **headers), response()])
@@ -211,7 +241,9 @@ async def test_ineligible_denial_cannot_be_confirmed_as_a_funding_issue(
         runner = QueueRunner("synthetic", billing=billing, max_attempts=1)
         failed = (await runner.run([job(sdk, 1, payer=payer)]))["1"]
         assert failed.state == "failed"
-        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "a"), code=code) is None
+        scope = Scope("organization", "a") if code == "organization_usage_limit_exceeded" else Scope("payer", "b", "a")
+        before = billing.snapshot(job(sdk, 2).profile)[scope]
+        assert billing.confirm_billing_issue(failed, before=before, code=code) is None
         received = (await runner.run([job(sdk, 2)]))["2"]
         assert received.output and received.output.data[0].embedding == [0.5]
 

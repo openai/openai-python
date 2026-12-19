@@ -47,14 +47,14 @@ MAX_INPUT_TOKENS = 8_192
 MAX_INPUTS = 2_048
 MAX_REQUEST_TOKENS = 300_000
 
-BILLING_SCOPES = {
+_CONFIRMABLE_SCOPES = {
     "billing_not_active": "payer",
     "credit_balance_exhausted": "payer",
     "organization_spend_limit_exceeded": "organization",
-    "organization_usage_limit_exceeded": "organization",
     "project_spend_limit_exceeded": "project",
     "api_key_spend_limit_exceeded": "key",
 }
+BILLING_SCOPES = {**_CONFIRMABLE_SCOPES, "organization_usage_limit_exceeded": "organization"}
 
 
 def _funding_help(code: str) -> str:
@@ -203,7 +203,7 @@ class Result:
     output: CreateEmbeddingResponse | None = None
     billing: BillingState | None = field(default=None, repr=False)
     _claim: object | None = field(default=None, init=False, repr=False, compare=False)
-    _funding_denial: tuple[SharedBilling, BillingState, str] | None = field(
+    _billing_denial: tuple[SharedBilling, BillingState, str] | None = field(
         default=None, init=False, repr=False, compare=False
     )
 
@@ -338,9 +338,10 @@ class SharedBilling:
     the same payer and funding source. Omit it if unsure or if either can change.
     A funding denial then fails the job without pausing other jobs.
     For an automatic pause, use pause = result.billing. If a final funding
-    denial has no retry directive, use confirm_funding_issue(result, scope=...,
-    code=...) only after verifying that the same issue still affects this
-    funding source. It returns a pause or None.
+    or spend cap denial has no retry directive, take a snapshot of its scope.
+    Independently verify the entire path and that the issue still affects
+    every job in that scope. Only then call confirm_billing_issue(result,
+    before=snapshot, code=...). It returns a pause or None.
     For a payer pause, pause.path contains the API organization and the
     verified payer. Keep these aliases private.
     Use show_billing_notice(pause.code) to show the fixed link again.
@@ -400,7 +401,7 @@ class SharedBilling:
         return states
 
     def snapshot(self, profile: Profile) -> dict[Scope, BillingState]:
-        """Take a snapshot before independently verifying a billing change."""
+        """Take a snapshot before independently verifying a billing issue or change."""
         profile._check_shared()
         with self._transaction() as db:
             return self._read(db, profile)
@@ -423,15 +424,15 @@ class SharedBilling:
         """Call only after verifying a balance or cap change for this scope. False means verify again."""
         return self._change(before, None) is not None
 
-    def confirm_funding_issue(self, result: Result, *, scope: Scope, code: str) -> BillingState | None:
-        """Pause only after independently verifying this funding source still has this issue."""
-        if result.state != "failed" or result._funding_denial is None:
+    def confirm_billing_issue(self, result: Result, *, before: BillingState, code: str) -> BillingState | None:
+        """Pause only after verifying that this issue still affects every job under before.path."""
+        if result.state != "failed" or result._billing_denial is None:
             return None
-        store, before, denied = result._funding_denial
-        if store is not self or scope != before.scope or code != denied:
+        store, dispatched, denied = result._billing_denial
+        if store is not self or before != dispatched or code != denied:
             return None
         # A change recorded since dispatch must win over a late confirmation.
-        pause = self._change(before, code)
+        pause = self._change(dispatched, code)
         if pause:
             show_billing_notice(code)
         return pause
@@ -776,11 +777,11 @@ class QueueRunner:
                 and not item.probe
                 and error.status_code == 429
                 and scope is not None
-                and scope.kind == "payer"
+                and str(error.code) in _CONFIRMABLE_SCOPES
                 and not any(h in headers for h in ("x-should-retry", "retry-after", "retry-after-ms"))
                 and job.profile._matches(error.response)
             ):
-                result._funding_denial = (self.billing, item.dispatch[scope], str(error.code))
+                result._billing_denial = (self.billing, item.dispatch[scope], str(error.code))
             return result
 
         def pace_pool(error: APIStatusError, *, require_retry_after: bool = False) -> float:
@@ -914,7 +915,7 @@ class QueueRunner:
             last = progress[job.name]
             # Keep the original dispatch snapshot if the deadline prevented another send.
             if isinstance(error, asyncio.TimeoutError) and last.state == "deferred" and last.error is result.error:
-                result._funding_denial = last._funding_denial
+                result._billing_denial = last._billing_denial
             return result
 
         if loop.time() >= end:

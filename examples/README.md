@@ -191,19 +191,28 @@ with the same private SQLite file. Rate budgets stay local. See
 
 For an automatic pause, use `pause = results[job.name].billing`.
 
-If a job fails with `credit_balance_exhausted` or `billing_not_active` and
-no retry directive, you can pause its funding source manually. First check
-with whoever manages billing for the project. Verify that all jobs sharing
-the alias still use the same payer and funding source and are affected by
-the reported problem. If you can't verify this, leave the other jobs running.
+If a job fails with a billing denial and no retry directive, you can confirm
+a pause manually. Choose the scope from trusted configuration.
 
-Only after verification, pass the original failed result to the same
-`SharedBilling` instance. Use the independently verified local aliases and
-error code.
+| Error code | Scope to verify |
+| --- | --- |
+| `credit_balance_exhausted` or `billing_not_active` | `Scope("payer", payer_alias, organization_alias)` |
+| `organization_spend_limit_exceeded` | `Scope("organization", organization_alias)` |
+| `project_spend_limit_exceeded` | `Scope("project", project_alias)` |
+| `api_key_spend_limit_exceeded` | `Scope("key", key_alias)` |
+
+Read `before = billing.snapshot(job.profile)[scope]`. Check the full
+`before.path` privately with whoever manages billing for the project.
+For a funding issue, check that the jobs still share a payer and funding
+source. For a spend limit, select the right organization, project and key
+before checking the enforced cap. Verify that every job in this scope
+is still affected. If you can't verify that, leave the other jobs running.
+
+Only after verification, pass the original failed result, snapshot and
+confirmed error code to the same `SharedBilling` instance.
 
 ```python
-scope = Scope("payer", verified_payer_alias, api_organization_alias)
-pause = billing.confirm_funding_issue(results[job.name], scope=scope, code=verified_code)
+pause = billing.confirm_billing_issue(results[job.name], before=before, code=verified_code)
 ```
 
 `None` means this call didn't pause any jobs. The queue rejects mismatches
