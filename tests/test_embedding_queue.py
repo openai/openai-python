@@ -764,8 +764,9 @@ async def test_malformed_millisecond_hint_does_not_override_seconds(malformed: s
 @pytest.mark.parametrize(
     "code,path",
     [
+        ("billing_not_active", "https://help.openai.com/en/articles/6614161-how-can-i-contact-support"),
         (
-            "billing_not_active",
+            "credit_balance_exhausted",
             "https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries",
         ),
         ("organization_usage_limit_exceeded", "/organization/limits"),
@@ -799,7 +800,9 @@ async def test_concurrent_billing_denials_emit_one_actionable_notice(
         for result in results.values():
             assert result.scope is not None
             if result.scope.kind == "payer":
-                assert "Confirm which organization pays for this project before selecting it" in notice
+                assert "Confirm which organization pays for this request" in notice
+                assert "funding source" in notice
+                assert ("review payment details" if code == "billing_not_active" else "add credits") in notice
             else:
                 assert f"Paused {result.scope.kind}" in notice
             assert result.scope.name not in notice

@@ -106,8 +106,19 @@ job starts. Tokenize inputs for the runner's model. Set the runner's
 `deadline` in seconds. The clock starts at pickup. It covers the wait and the call.
 
 Use consistent local names for the organization, project, and key in each
-`Profile`. Keep credentials out of names. Retest after SDK upgrades because
+`Profile`. If those names differ from the account IDs, set `organization`
+and `project` on the client. Without shared billing, routing headers in
+`default_headers` must match those IDs. Shared billing prohibits these
+overrides. Keep credentials out of names. Retest after SDK upgrades because
 the queue uses private SDK code.
+
+For `credit_balance_exhausted` and `billing_not_active`, set `Profile.payer`
+only after you verify who pays and which funding source each job uses.
+Within the API organization, give jobs the same payer alias only if both
+match. Omit it if either is unknown or can change. A funding pause also
+requires a trusted 429 with `x-should-retry: false`. Without that signal,
+the queue can retry. If the payer is unknown or the organization or project
+headers conflict with the profile, a funding stop ends only that job.
 
 To keep results after cancellation, replace the `runner.run` line in `main()`.
 Use a fresh dictionary for each run.
@@ -129,9 +140,9 @@ validates the vectors.
 | `unknown` | Keep the original result. Check whether the request succeeded before retrying. |
 | `paused` | Use the private `scope` to find and fix the billing issue. |
 
-After you verify the billing change, call `runner.resume_after_billing_change(scope)`.
-Requeue only paused jobs. The runner blocks a restart until all requests in
-that scope have a known outcome.
+**One runner without shared billing.** Verify the billing change, then call
+`runner.resume_after_billing_change(scope)`. Requeue only paused jobs.
+The runner blocks a restart until all requests in that scope have a known outcome.
 
 For example, suppose job `"0"` lost its reply and job `"1"` paused in the
 same scope. Once you confirm that `"0"` finished, pass its original result.
@@ -142,9 +153,26 @@ assert scope is not None
 runner.resume_after_billing_change(scope, reconciled=[progress["0"]])
 ```
 
-Across processes, share reservations and save jobs, pauses, and recovery
-decisions. Before marking a job `unsent`, make sure no worker can still
-send it. Check that no earlier attempt reached the service.
+**Workers on one host.** Run `python embedding_queue.py --shared-billing`
+to try two processes offline. Each runner uses `billing=SharedBilling(path)`
+with the same private SQLite file. Rate budgets stay local. See
+[`SharedBilling`](embedding_queue.py) for the routing and storage requirements.
+
+For a paused `job`, get `result = results[job.name]`. Use `result.billing.path`
+to identify the affected scope privately. Keep the job names, progress and
+completed vectors. Choose one way to resume.
+
+- Read `before = billing.snapshot(job.profile)[result.scope]`. Then verify
+  a balance or cap change for that scope. Call `billing.confirm_change(before)`.
+  If it returns `False`, read a new snapshot and verify again.
+- Without a verified change, try one paused job with
+  `trial = await runner.run([job], probe=result.billing)`. A complete result
+  lifts the pause. Keep `trial[job.name].output` and don't send that job
+  again. A failed or uncertain probe requires a verified change.
+
+Requeue only the remaining paused jobs within their original deadlines.
+Before marking a job `unsent`, make sure no worker can still send it and
+no earlier attempt reached the service.
 
 ### Check Responses API outcomes
 
