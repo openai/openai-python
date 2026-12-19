@@ -6,6 +6,39 @@
 
 * **websockets:** Opt in to SDK errors on connect with `websocket_connection_options={"use_sdk_errors": True}` (default in v4) ([#4384](https://github.com/openai/openai-python/issues/4384)).
 
+## [3.75.0](https://github.com/openai/openai-python/compare/v3.74.1...v3.75.0) (2026-12-19)
+
+
+### Features
+
+* **examples:** pace Responses workers sharing rate limits ([#4512](https://github.com/openai/openai-python/issues/4512)) ([f1bed0b](https://github.com/openai/openai-python/commit/f1bed0b29f822c69cb6a915856440b3c64ad69cc))
+* **examples:** share verified billing pauses across embedding workers ([#4511](https://github.com/openai/openai-python/issues/4511)) ([d698833](https://github.com/openai/openai-python/commit/d6988336872dff5dea0b4c030fdc8ee951ce3b8d))
+
+
+### Bug Fixes
+
+* **examples:** direct organization spend limit notices to the right owner ([#4519](https://github.com/openai/openai-python/issues/4519)) ([ba1894f](https://github.com/openai/openai-python/commit/ba1894f155e8a94d5e621f98f9be713302018703))
+* **examples:** honor rate-limit waits for peers when retries stop ([#4521](https://github.com/openai/openai-python/issues/4521)) ([177ea3d](https://github.com/openai/openai-python/commit/177ea3d3e3bac0cbe0dd1bd39ba53b4b3af4f9fc))
+* **examples:** keep ambiguous embedding billing replies out of retries and pauses ([#4522](https://github.com/openai/openai-python/issues/4522)) ([2b63d56](https://github.com/openai/openai-python/commit/2b63d56f076d2d79af036729efd11d026252e42a))
+* **examples:** keep ambiguous Flex replies out of the retry queue ([#4513](https://github.com/openai/openai-python/issues/4513)) ([223eabe](https://github.com/openai/openai-python/commit/223eabe3aa2df9414021062b476f0c50a7afcb3a))
+* **examples:** keep conflicting embedding throttles out of retries ([#4514](https://github.com/openai/openai-python/issues/4514)) ([0d8e91f](https://github.com/openai/openai-python/commit/0d8e91fd24caf91235f3f831e7e756fd4ec045fe))
+* **examples:** keep embedding jobs running when a billing denial names another scope ([#4509](https://github.com/openai/openai-python/issues/4509)) ([6eac0e8](https://github.com/openai/openai-python/commit/6eac0e853af98b1b110fa9cb6066e1e4c54c6115))
+* **examples:** keep oversized embedding jobs from blocking peers ([#4510](https://github.com/openai/openai-python/issues/4510)) ([9c9aeb0](https://github.com/openai/openai-python/commit/9c9aeb0190191aa1cb9606968ecb6d0f471f9374))
+* **examples:** Keep the Flex queue running after an unreadable reply ([#4515](https://github.com/openai/openai-python/issues/4515)) ([e9c1970](https://github.com/openai/openai-python/commit/e9c1970378fa9585acc15eb10f000b56a8243dd2))
+* **examples:** Preserve safe Flex retries on unrecognized retry headers ([#4517](https://github.com/openai/openai-python/issues/4517)) ([da79333](https://github.com/openai/openai-python/commit/da79333394eaad9c64a4d277cd0ddfcd2562f413))
+* **examples:** report missing targets for strict schema references ([#4516](https://github.com/openai/openai-python/issues/4516)) ([76efda3](https://github.com/openai/openai-python/commit/76efda3ffa2ccc63487f96a34f0d487347656aa1))
+* **examples:** share Flex billing stops only with the affected jobs ([#4523](https://github.com/openai/openai-python/issues/4523)) ([f5ca9f6](https://github.com/openai/openai-python/commit/f5ca9f680964057205d0bfbb38fa84c6073182bb))
+
+
+### Chores
+
+* **api:** correct audio and image reference examples ([#4505](https://github.com/openai/openai-python/issues/4505)) ([dfe4ff4](https://github.com/openai/openai-python/commit/dfe4ff4872772b15233c6a1c19b9f4282a24f6a8))
+
+
+### Documentation
+
+* **examples:** Keep deferred Flex jobs within their original retry budget ([#4520](https://github.com/openai/openai-python/issues/4520)) ([1f3fab4](https://github.com/openai/openai-python/commit/1f3fab41ad83790b8303cf5532db8bc162318683))
+
 ## [3.74.1](https://github.com/openai/openai-python/compare/v3.74.0...v3.74.1) (2026-12-18)
 
 
