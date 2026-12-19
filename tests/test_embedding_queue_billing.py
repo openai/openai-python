@@ -140,6 +140,35 @@ async def test_confirmed_funding_issue_without_a_stop_header(tmp_path: Path, cod
         assert calls == [1, 3, 2, 1]
 
 
+async def test_funding_denial_survives_a_retry_that_cannot_fit(tmp_path: Path) -> None:
+    code = "credit_balance_exhausted"
+    billing = SharedBilling(tmp_path / "billing.db")
+    replies = iter([response(429, code), response()])
+    async with client(lambda _: next(replies)) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, request_limit=1, window=60, deadline=5)
+        failed = (await runner.run([job(sdk, 1)]))["1"]
+        assert failed.state == "failed" and failed.attempts == 1
+        assert isinstance(failed.error, RateLimitError) and failed.error.code == code
+        pause = billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "a"), code=code)
+        assert pause
+        peer = QueueRunner("synthetic", billing=SharedBilling(billing.path))
+        results = await peer.run([job(sdk, 2), job(sdk, 3, payer="other", key="other")])
+        assert results["2"].billing == pause and results["2"].attempts == 0
+        assert results["3"].output and results["3"].output.data[0].embedding == [0.5]
+
+
+async def test_funding_confirmation_cannot_use_an_earlier_rejection(tmp_path: Path) -> None:
+    code = "credit_balance_exhausted"
+    billing = SharedBilling(tmp_path / "billing.db")
+    replies = iter([response(429, code), response(429, "rate_limit_exceeded")])
+    async with client(lambda _: next(replies)) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, request_limit=2, window=60, deadline=5)
+        failed = (await runner.run([job(sdk, 1)]))["1"]
+        assert failed.state == "failed" and failed.attempts == 2
+        assert isinstance(failed.error, RateLimitError) and failed.error.code == "rate_limit_exceeded"
+        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "a"), code=code) is None
+
+
 async def test_funding_confirmation_cannot_switch_scope_or_undo_a_change(tmp_path: Path) -> None:
     code = "credit_balance_exhausted"
     scope = Scope("payer", "b", "a")

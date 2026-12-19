@@ -769,20 +769,19 @@ class QueueRunner:
             if stop or error.status_code not in (429, 503):
                 return Result("failed", attempts, error)
             retry_at = pace_pool(error)
-            if item.probe or retry_at >= end or attempts == self.max_attempts:
-                failed = Result("failed", attempts, error)
-                if (
-                    self.billing is not None
-                    and not item.probe
-                    and error.status_code == 429
-                    and scope is not None
-                    and scope.kind == "payer"
-                    and not any(h in headers for h in ("x-should-retry", "retry-after", "retry-after-ms"))
-                    and job.profile._matches(error.response)
-                ):
-                    failed._funding_denial = (self.billing, item.dispatch[scope], str(error.code))
-                return failed
-            return Result("deferred", attempts, error)
+            terminal = item.probe is not None or retry_at >= end or attempts == self.max_attempts
+            result = Result("failed" if terminal else "deferred", attempts, error)
+            if (
+                self.billing is not None
+                and not item.probe
+                and error.status_code == 429
+                and scope is not None
+                and scope.kind == "payer"
+                and not any(h in headers for h in ("x-should-retry", "retry-after", "retry-after-ms"))
+                and job.profile._matches(error.response)
+            ):
+                result._funding_denial = (self.billing, item.dispatch[scope], str(error.code))
+            return result
 
         def pace_pool(error: APIStatusError, *, require_retry_after: bool = False) -> float:
             headers = error.response.headers
@@ -910,8 +909,16 @@ class QueueRunner:
                         await _retry.notify_async(observer, events[0])
             return progress[job.name]
 
+        def failed(error: Exception) -> Result:
+            result = Result("failed", attempts, last_error or error)
+            last = progress[job.name]
+            # Keep the original dispatch snapshot if the deadline prevented another send.
+            if isinstance(error, asyncio.TimeoutError) and last.state == "deferred" and last.error is result.error:
+                result._funding_denial = last._funding_denial
+            return result
+
         if loop.time() >= end:
-            return Result("failed", attempts, last_error or asyncio.TimeoutError("Queue deadline exceeded"))
+            return failed(asyncio.TimeoutError("Queue deadline exceeded"))
         claim = object()
         pending = Result("unknown", attempts + 1)
         try:
@@ -938,7 +945,7 @@ class QueueRunner:
                 # A transport can still return a response during timeout cleanup.
                 if progress[job.name].state in ("completed", "paused", "failed"):
                     return progress[job.name]
-                return Result("failed", attempts, last_error or error)
+                return failed(error)
             pending.error = error
             return pending
         finally:
