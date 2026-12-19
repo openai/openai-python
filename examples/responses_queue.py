@@ -156,7 +156,9 @@ class Pool:
                         continue
                     job.state = "rejected"
                     headers = error.response.headers
-                    if headers.get("x-should-retry", "true") != "true":
+                    # Repeated headers are comma-joined. Stop on a veto or multiple directives.
+                    directive = headers.get("x-should-retry", "")
+                    if directive.strip().lower() == "false" or "," in directive:
                         continue
                     # Share the wait even when this job has no attempts left.
                     delay = retry_delay(headers, job.attempts) + random.uniform(0, 0.01)

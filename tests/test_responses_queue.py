@@ -82,6 +82,7 @@ async def test_workers_reserve_both_limits_and_deliver_independent_prompts(
         {"retry-after-ms": "140", "x-ratelimit-reset-tokens": "1m"},
         {"retry-after-ms": "NaN", "retry-after": "0.14", "x-ratelimit-reset-requests": "1m"},
         {"x-ratelimit-reset-project-tokens": "140ms"},
+        {"x-ratelimit-reset-project-tokens": "140ms", "x-should-retry": "invalid"},
     ],
 )
 async def test_cooldown_outlives_a_job_and_retries_reenter_the_pool(
@@ -98,7 +99,7 @@ async def test_cooldown_outlives_a_job_and_retries_reenter_the_pool(
         assert request.headers["x-stainless-retry-count"] == "0"
         sends.append(clock())
         if len(sends) <= 2:
-            hints = headers if len(sends) == 1 else {"retry-after-ms": "0"}
+            hints = headers if len(sends) == 1 else {"retry-after-ms": "0", "x-should-retry": ""}
             error = {"code": "rate_limit_exceeded", "type": "tokens" if len(sends) == 1 else "requests"}
             return httpx2.Response(429, headers=hints, json={"error": error, "id": None, "output": None, "usage": None})
         return answer("peer")
@@ -161,7 +162,8 @@ async def test_conflicting_throttle_keeps_the_original_reply_without_replaying_o
     assert peer.state == "completed" and peer.response and peer.response.output_text == "peer"
 
 
-async def test_only_explicit_throttles_are_retried_and_only_final_text_counts() -> None:
+@pytest.mark.parametrize("veto", ["false", " FALSE ", "true, false"])
+async def test_only_explicit_throttles_are_retried_and_only_final_text_counts(veto: str) -> None:
     jobs = [Job(name, 4, 16) for name in ("veto", "billing", "flex", "lost", "partial", "malformed", "peer")]
     sends: list[str] = []
 
@@ -174,7 +176,7 @@ async def test_only_explicit_throttles_are_retried_and_only_final_text_counts() 
         if prompt in codes:
             headers = {"retry-after": "120"}
             if prompt == "veto":
-                headers["x-should-retry"] = "false"
+                headers["x-should-retry"] = veto
             return httpx2.Response(429, headers=headers, json={"error": {"code": codes[prompt]}})
         if prompt == "partial":
             return answer("partial", status="incomplete")
