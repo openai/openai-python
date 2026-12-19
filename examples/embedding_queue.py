@@ -246,11 +246,12 @@ def batches(inputs: list[list[int]], token_limit: int) -> list[list[list[int]]]:
 
 def prepare_jobs(drafts: list[Job], token_limit: int) -> tuple[dict[str, list[Job]], dict[str, str]]:
     """Pack independent, unsent jobs. Return ordered parts and local errors by original name."""
+    names = {draft.name for draft in drafts}
+    if len(names) != len(drafts):
+        raise ValueError("Job names must be unique")
     parts: dict[str, list[Job]] = {}
     blocked: dict[str, str] = {}
     for draft in drafts:
-        if draft.name in parts or draft.name in blocked:
-            raise ValueError("Job names must be unique")
         try:
             packed = batches(draft.inputs, token_limit)
         except ValueError as error:
@@ -259,10 +260,15 @@ def prepare_jobs(drafts: list[Job], token_limit: int) -> tuple[dict[str, list[Jo
         if not packed:
             blocked[draft.name] = "A job needs at least one input"
             continue
-        parts[draft.name] = [
-            replace(draft, name=f"{draft.name}/{i}" if i else draft.name, inputs=batch)
-            for i, batch in enumerate(packed)
-        ]
+        group = [replace(draft, inputs=packed[0])]
+        number = 1
+        for batch in packed[1:]:
+            # Keep every original name available, including those of blocked jobs.
+            while f"{draft.name}/{number}" in names:
+                number += 1
+            group.append(replace(draft, name=f"{draft.name}/{number}", inputs=batch))
+            number += 1
+        parts[draft.name] = group
     return parts, blocked
 
 

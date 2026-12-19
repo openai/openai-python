@@ -126,8 +126,7 @@ If one input is too large, the queue sends nothing. For independent jobs, use
 inputs. If any input cannot fit, it holds back that entire job for correction.
 
 To try this offline, replace `results = await runner.run(jobs)` in `main()`
-with the following code. Use unique local names without `/`, which separates
-the original name from the number of each extra batch.
+with the following code. Give each original job a unique local name.
 
 ```python
 drafts = [
@@ -148,8 +147,9 @@ Run `python embedding_queue.py`. Two of the three jobs complete.
 `blocked["long"]` explains why the four-token input exceeds the demo budget.
 Keep the original drafts, errors, parts, and progress. To recover the vectors
 for `"pair"`, read its parts in order and sort each part's `output.data` by
-`index`. After a partial result, check each part's state below. Keep its name
-and inputs fixed. Never replay a completed part.
+`index`. After a partial result, check each part's state below. Keep the
+prepared jobs for retries. Preparing a different set of drafts can change
+the names of extra parts. Never replay a completed part.
 
 To keep results after cancellation, replace the `runner.run` line in `main()`.
 Use a fresh dictionary for each run.

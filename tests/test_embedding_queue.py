@@ -669,17 +669,20 @@ async def test_independent_jobs_keep_all_vectors_when_one_input_cannot_fit() -> 
 
     async with client(reply) as sdk:
         runner = QueueRunner("synthetic", token_limit=3, window=0.05)
-        peer = job(sdk, "4", rate="other")
-        batch = Job("batch", [[1, 1], [2], [3, 3]], peer.profile, "pool-a")
+        profile = Profile(sdk, ORG.name, PROJECT.name, "key-a")
+        batch = Job("a", [[1, 1], [2], [3, 3], [8, 8]], profile, "pool-a")
+        peer = Job("a/1", [[4]], profile, "other")
         # Even the inputs that fit must wait for correction of this draft.
-        too_large = Job("long", [[5, 5, 5], [6], [7] * 4], peer.profile, "pool-a")
+        too_large = Job("a/2", [[5, 5, 5], [6], [7] * 4], profile, "pool-a")
         parts, blocked = prepare_jobs([batch, too_large, peer], runner.token_limit)
-        assert list(blocked) == ["long"] and "individual input" in blocked["long"]
+        assert prepare_jobs([peer, too_large, batch], runner.token_limit) == (parts, blocked)
+        assert list(blocked) == ["a/2"] and "individual input" in blocked["a/2"]
         assert too_large.inputs == [[5, 5, 5], [6], [7] * 4]
 
         jobs = [part for group in parts.values() for part in group]
         results = await runner.run(jobs)
-        assert sorted(sends) == [[[1, 1], [2]], [[3, 3]], [[4]]]
+        assert "a/2" not in results
+        assert sorted(sends) == [[[1, 1], [2]], [[3, 3]], [[4]], [[8, 8]]]
         received: dict[str, list[list[float]]] = {}
         for name, group in parts.items():
             received[name] = []
@@ -688,7 +691,7 @@ async def test_independent_jobs_keep_all_vectors_when_one_input_cannot_fit() -> 
                 assert result.state == "completed" and result.output is not None
                 rows = sorted(result.output.data, key=lambda row: row.index)
                 received[name].extend(row.embedding for row in rows)
-        assert received == {"batch": [[1.0], [2.0], [3.0]], "4": [[4.0]]}
+        assert received == {"a": [[1.0], [2.0], [3.0], [8.0]], "a/1": [[4.0]]}
 
 
 async def test_key_pause_leaves_other_keys_in_same_project_running() -> None:
