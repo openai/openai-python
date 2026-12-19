@@ -36,7 +36,14 @@ def queue(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(flex_queue.random, "uniform", lambda low, _high: low)
     records: list[dict[str, Any]] = []
 
-    async def run(steps: dict[str, list[Any]], *, on_call_finished: Any = None, **options: Any) -> Any:
+    async def run(
+        steps: dict[str, list[Any]],
+        *,
+        on_call_finished: Any = None,
+        api_key: Any = "synthetic-key",
+        base_url: str = "https://api.openai.com/v1",
+        **options: Any,
+    ) -> Any:
         async def respond(request: httpx2.Request) -> httpx2.Response:
             body = json.loads(request.content)
             records.append(body)
@@ -54,10 +61,10 @@ def queue(monkeypatch: pytest.MonkeyPatch) -> Any:
             return step
 
         async with AsyncOpenAI(
-            api_key="synthetic-key",
-            base_url="https://synthetic.invalid/v1",
+            api_key=api_key,
+            base_url=base_url,
             on_call_finished=on_call_finished,
-            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)),
+            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond), trust_env=False),
         ) as client:
             return await flex_queue.run_flex(client, "synthetic-model", list(steps), **options)
 
@@ -164,6 +171,7 @@ async def test_billing_pauses_exhausted_jobs_but_keeps_settled_results(queue: An
             "unsent": [success()],
         },
         max_attempts=1,
+        verified_funding=True,
     )
     assert [(r.state, r.attempts) for r in results] == [
         ("completed", 1),
@@ -186,12 +194,115 @@ async def test_billing_stops_only_this_queue(queue: Any) -> None:
             "a": [error(**{"retry-after": "900"})],
             "b": [error(code="credit_balance_exhausted", **{"x-should-retry": "false"})],
             "c": [success()],
-        }
+        },
+        verified_funding=True,
     )
     assert [(r.state, r.attempts) for r in results] == [("paused", 1), ("paused", 1), ("paused", 0)]
     assert len(records) == 2
     [result] = await run({"separate": [success()]})
     assert result.state == "completed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["credit_balance_exhausted", "billing_not_active"])
+async def test_only_share_a_funding_stop_after_verification(queue: Any, code: str) -> None:
+    run, records = queue
+    jobs = {"a": [error(code=code, **{"x-should-retry": "false"})], "b": [success()]}
+    first, other = await run(jobs)
+    assert first.state == "failed" and isinstance(first.error, APIStatusError)
+    assert other.state == "completed" and other.response.id == "resp_synthetic"
+    first, other = await run(jobs, verified_funding=True)
+    assert first.state == other.state == "paused" and other.attempts == 0
+    assert [r["input"] for r in records] == ["a", "b", "a"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "projects", "funding", "code", "paused"),
+    [
+        ("Team", ["proj"], True, "credit_balance_exhausted", True),
+        ("Team", ["proj"], False, "credit_balance_exhausted", False),
+        ("Team", ["proj"], False, "project_spend_limit_exceeded", True),
+        (None, ["proj"], True, "credit_balance_exhausted", False),
+        ("Team", [], True, "credit_balance_exhausted", False),
+        ("Team", ["other"], True, "credit_balance_exhausted", False),
+        ("Team", ["proj", "proj"], True, "credit_balance_exhausted", False),
+    ],
+)
+async def test_billing_stop_with_an_organization_name_needs_the_exact_project(
+    queue: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str | None,
+    projects: list[str],
+    funding: bool,
+    code: str,
+    paused: bool,
+) -> None:
+    run, records = queue
+    monkeypatch.setenv("OPENAI_ORG_ID", "org")
+    monkeypatch.setenv("OPENAI_PROJECT_ID", "proj")
+    headers = [("x-should-retry", "false"), ("openai-organization", "Team")]
+    headers.extend(("openai-project", project) for project in projects)
+    denial = httpx2.Response(429, headers=headers, json=error(code=code).json())
+    first, peer = await run(
+        {"a": [denial], "b": [success()]}, verified_funding=funding, verified_organization_name=name
+    )
+    assert isinstance(first.error, APIStatusError) and first.error.code == code
+    if paused:
+        assert first.state == peer.state == "paused" and peer.attempts == 0
+        assert [r["input"] for r in records] == ["a"]
+    else:
+        assert first.state == "failed" and peer.response.id == "resp_synthetic"
+        assert [r["input"] for r in records] == ["a", "b"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("conflict", ["id", "output", "usage", "type"])
+async def test_mixed_billing_reply_needs_reconciliation(queue: Any, conflict: str) -> None:
+    run, records = queue
+    body = error(code="credit_balance_exhausted").json()
+    if conflict == "type":
+        body["error"]["type"] = "resource_unavailable"
+    else:
+        body[conflict] = {"id": "resp_synthetic", "output": [], "usage": {}}[conflict]
+    denial = httpx2.Response(429, headers={"x-should-retry": "false"}, json=body)
+    first, other = await run({"a": [denial], "b": [success()]}, verified_funding=True)
+    assert first.state == "unknown" and first.attempts == 1
+    assert isinstance(first.error, APIStatusError) and first.error.response.json() == body
+    assert other.state == "completed" and other.response.id == "resp_synthetic"
+    assert [r["input"] for r in records] == ["a", "b"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["fixed", "supplier", "lookup error", "other endpoint", "wrong project"])
+async def test_share_key_stop_only_on_the_same_route_and_credential(queue: Any, source: str) -> None:
+    run, records = queue
+    stop = error(code="api_key_spend_limit_exceeded", **{"x-should-retry": "false"})
+    keys = iter(["synthetic-capped", "synthetic-funded"])
+
+    async def key() -> str:
+        value = next(keys)
+        if source == "lookup error" and value == "synthetic-capped":
+            stop.request = httpx2.Request("POST", "https://synthetic.invalid/credentials")
+            raise APIStatusError("Synthetic lookup failed", response=stop, body=stop.json()["error"])
+        return value
+
+    options: dict[str, Any] = {}
+    if source in ("supplier", "lookup error"):
+        options.update(api_key=key, verified_funding=True)
+    elif source == "other endpoint":
+        options["base_url"] = "https://synthetic.invalid/v1"
+    elif source == "wrong project":
+        stop.headers["openai-project"] = "different-project"
+    first, other = await run({"a": [stop], "b": [success()]}, **options)
+    assert isinstance(first.error, APIStatusError) and first.error.code == "api_key_spend_limit_exceeded"
+    if source == "fixed":
+        assert first.state == other.state == "paused" and other.attempts == 0
+        assert [r["input"] for r in records] == ["a"]
+    else:
+        assert first.state == "failed" and other.state == "completed"
+        assert other.response.id == "resp_synthetic"
+        assert [r["input"] for r in records] == (["b"] if source == "lookup error" else ["a", "b"])
 
 
 @pytest.mark.asyncio
@@ -405,7 +516,12 @@ async def test_cancel_after_reply_keeps_result_and_billing_pause(
             sending.add_done_callback(lambda _: runner.cancel())
 
     runner = asyncio.create_task(
-        run({"a": [success()], "b": [reply], "c": [success()]}, progress=progress, on_call_finished=finished)
+        run(
+            {"a": [success()], "b": [reply], "c": [success()]},
+            progress=progress,
+            on_call_finished=finished,
+            verified_funding=True,
+        )
     )
     with pytest.raises(asyncio.CancelledError):
         await runner
@@ -440,7 +556,13 @@ async def test_record_reply_before_async_observer(queue: Any, observer: str, bil
     reply = error(code="credit_balance_exhausted", **{"x-should-retry": "false"}) if billing else success()
     budget = 0.2 if observer == "deadline" else 60
     runner = asyncio.create_task(
-        run({"a": [reply], "b": [success()]}, progress=progress, on_call_finished=finished, budget_seconds=budget)
+        run(
+            {"a": [reply], "b": [success()]},
+            progress=progress,
+            on_call_finished=finished,
+            budget_seconds=budget,
+            verified_funding=True,
+        )
     )
     if observer == "cancel":
         with pytest.raises(asyncio.CancelledError):
