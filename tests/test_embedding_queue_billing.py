@@ -166,6 +166,89 @@ async def test_confirmed_billing_issue_without_a_stop_header(
         assert calls == [1, 3, 2, 1]
 
 
+@pytest.mark.parametrize("stop", [False, True])
+async def test_verified_organization_name_preserves_denials_and_probe_vectors(
+    tmp_path: Path, stop: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = []
+    code = "credit_balance_exhausted"
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        res = response(429, code) if len(calls) == 1 else response()
+        if stop and res.status_code == 429:
+            res.headers["x-should-retry"] = "false"
+        res.headers["openai-organization"] = "example-team"
+        res.headers["openai-project"] = req.headers["openai-project"]
+        return res
+
+    billing = SharedBilling(tmp_path / "billing.db")
+    first = QueueRunner("synthetic", billing=billing, max_attempts=1)
+    peer = QueueRunner("synthetic", billing=SharedBilling(billing.path))
+    async with client(reply) as sdk:
+        denied, sibling, funded = [
+            replace(item, profile=replace(item.profile, organization_name="example-team"))
+            for item in (job(sdk, 1), job(sdk, 2, project="another"), job(sdk, 3, payer="other"))
+        ]
+        result = (await first.run([denied]))["1"]
+        pause = result.billing
+        scope = Scope("payer", "b", "a")
+        if not stop:
+            before = billing.snapshot(denied.profile)[scope]
+            pause = billing.confirm_billing_issue(result, before=before, code=code)
+        assert pause and pause.scope == scope
+        peers = await peer.run([sibling, funded], workers=1)
+        assert peers["2"].billing == pause and peers["2"].attempts == 0
+        assert peers["3"].output and peers["3"].output.data[0].embedding == [0.5]
+        probed = (await first.run([denied], probe=pause))["1"]
+        assert probed.output and probed.output.data[0].embedding == [0.5]
+        resumed = (await peer.run([sibling]))["2"]
+        assert resumed.output and resumed.output.data[0].embedding == [0.5]
+        assert calls == [1, 3, 1, 2]
+        assert "example-team" not in repr(denied.profile) + capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "name,projects,payer",
+    [
+        (None, ["b"], "b"),
+        ("former-name", ["b"], "b"),
+        ("example-team", ["other"], "b"),
+        ("example-team", [], "b"),
+        ("example-team", ["b", "other"], "b"),
+        ("example-team", ["b"], None),
+    ],
+)
+async def test_organization_name_cannot_choose_a_scope(
+    tmp_path: Path, name: str | None, projects: list[str], payer: str | None
+) -> None:
+    rejected = denial("payer")
+    rejected.headers["openai-organization"] = "example-team"
+    rejected.headers.update([("openai-project", project) for project in projects])
+    replies = iter([rejected, response()])
+    async with client(lambda _: next(replies)) as sdk:
+        runner = QueueRunner("synthetic", billing=SharedBilling(tmp_path / "billing.db"))
+        a = job(sdk, 1, payer=payer)
+        a = replace(a, profile=replace(a.profile, organization="example-team", organization_name=name))
+        b = replace(a, name="2")
+        results = await runner.run([a, b], workers=1)
+        assert results["1"].state == "failed" and results["1"].billing is None
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+
+
+async def test_organization_name_cannot_validate_default_headers() -> None:
+    rejected = denial("payer")
+    rejected.headers.update({"openai-organization": "example-team", "openai-project": "b"})
+    replies = iter([rejected, response()])
+    async with client(lambda _: next(replies)) as sdk:
+        routed = sdk.with_options(default_headers={"OpenAI-Organization": "a", "OpenAI-Project": "b"})
+        profile = Profile(routed, "a", "b", "c", payer="source", organization_name="example-team")
+        jobs = [Job(str(i), [[i]], profile, "pool") for i in (1, 2)]
+        results = await QueueRunner("synthetic").run(jobs, workers=1)
+        assert results["1"].state == "failed"
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+
+
 async def test_funding_denial_survives_a_retry_that_cannot_fit(tmp_path: Path) -> None:
     code = "credit_balance_exhausted"
     billing = SharedBilling(tmp_path / "billing.db")
