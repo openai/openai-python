@@ -734,6 +734,21 @@ class QueueRunner:
             timer = loop.call_at(end, settle, waiter)
 
         def rejection(error: APIStatusError) -> Result:
+            if error.status_code == 429 and error.code == "rate_limit_exceeded":
+                # error.body can omit vectors or usage outside the nested error.
+                # Leave ambiguous sends claimed and don't delay other jobs.
+                try:
+                    body = error.response.json()
+                except ValueError:
+                    body = None
+                if (
+                    not isinstance(body, dict)
+                    or error.type == "insufficient_quota"
+                    or body.get("data") is not None
+                    or body.get("usage") is not None
+                ):
+                    pending.error = error
+                    return pending
             headers = error.response.headers
             stop = headers.get("x-should-retry") == "false"
             kind = BILLING_SCOPES.get(str(error.code))
@@ -947,7 +962,9 @@ class QueueRunner:
                 if progress[job.name].state in ("completed", "paused", "failed"):
                     return progress[job.name]
                 return failed(error)
-            pending.error = error
+            # Keep a conflicting throttle received during deadline cleanup.
+            if not isinstance(pending.error, APIStatusError) or pending.error.status_code != 429:
+                pending.error = error
             return pending
         finally:
             if progress[job.name] is pending and self.billing is None:
