@@ -128,9 +128,25 @@ class Pool:
                         timeout=end - clock(),
                     )
                 except RateLimitError as error:
-                    job.state, job.error = "rejected", error
+                    job.error = error
+                    if error.code != "rate_limit_exceeded":
+                        job.state = "rejected"
+                        continue
+                    # error.body can omit evidence of a result outside the nested error.
+                    # Keep a conflicting or unreadable reply unknown. Don't delay peers.
+                    try:
+                        denial = error.response.json()
+                    except ValueError:
+                        continue
+                    if (
+                        not isinstance(denial, dict)
+                        or error.type == "insufficient_quota"
+                        or any(denial.get(key) is not None for key in ("id", "output", "usage"))
+                    ):
+                        continue
+                    job.state = "rejected"
                     headers = error.response.headers
-                    if error.code != "rate_limit_exceeded" or headers.get("x-should-retry", "true") != "true":
+                    if headers.get("x-should-retry", "true") != "true":
                         continue
                     # Share the wait even when this job has no attempts left.
                     delay = retry_delay(headers, job.attempts) + random.uniform(0, 0.01)

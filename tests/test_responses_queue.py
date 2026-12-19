@@ -6,7 +6,7 @@ import asyncio
 import httpx2
 import pytest
 
-from openai import RetryEvent, AsyncOpenAI
+from openai import RetryEvent, AsyncOpenAI, RateLimitError
 from examples.responses_queue import Job, Pool
 
 
@@ -92,7 +92,8 @@ async def test_cooldown_outlives_a_job_and_retries_reenter_the_pool(
         sends.append(clock())
         if len(sends) <= 2:
             hints = headers if len(sends) == 1 else {"retry-after-ms": "0"}
-            return httpx2.Response(429, headers=hints, json={"error": {"code": "rate_limit_exceeded"}})
+            error = {"code": "rate_limit_exceeded", "type": "tokens" if len(sends) == 1 else "requests"}
+            return httpx2.Response(429, headers=hints, json={"error": error, "id": None, "output": None, "usage": None})
         return answer("peer")
 
     async with AsyncOpenAI(
@@ -110,6 +111,47 @@ async def test_cooldown_outlives_a_job_and_retries_reenter_the_pool(
     assert sends[2] >= start + 2 * pool.window
     assert first.state == "rejected" and first.attempts == 1
     assert peer.state == "completed" and peer.attempts == 2 and peer.response and peer.response.output_text == "peer"
+
+
+@pytest.mark.parametrize(
+    "extra,kind",
+    [
+        ({"id": "resp_demo"}, "tokens"),
+        ({"output": []}, "tokens"),
+        ({"usage": {}}, "requests"),
+        ({}, "insufficient_quota"),
+    ],
+)
+async def test_conflicting_throttle_keeps_the_original_reply_without_replaying_or_blocking_a_peer(
+    extra: dict[str, object], kind: str
+) -> None:
+    first, peer = Job("first", 4, 16), Job("peer", 4, 16)
+    body = {"error": {"code": "rate_limit_exceeded", "type": kind}, **extra}
+    sends: list[str] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        prompt = json.loads(request.content)["input"]
+        sends.append(prompt)
+        if len(sends) == 1:
+            hints = {"x-request-id": "req_demo", "x-should-retry": "true", "retry-after-ms": "1"}
+            if kind == "insufficient_quota":
+                hints["retry-after-ms"] = "90000"
+            return httpx2.Response(429, headers=hints, json=body)
+        return answer(prompt)
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        pool = Pool(requests=3, tokens=60)
+        await pool.run(sdk, "synthetic", [first, peer], workers=1, timeout=3)
+        await pool.run(sdk, "synthetic", [first, peer], timeout=3)
+
+    assert sends == ["first", "peer"]
+    assert first.state == "unknown" and first.attempts == 1 and isinstance(first.error, RateLimitError)
+    assert first.error.request_id == "req_demo" and first.error.response.json() == body
+    assert peer.state == "completed" and peer.response and peer.response.output_text == "peer"
 
 
 async def test_only_explicit_throttles_are_retried_and_only_final_text_counts() -> None:

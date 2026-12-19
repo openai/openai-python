@@ -119,6 +119,8 @@ command from the parent folder.
 - Keep the original jobs, including their responses and errors. If the
   deadline expires, you can submit `unsent` jobs again. A completed job has
   final text. Check that your application received the result it needs.
+  If a throttle also reports a response ID, output, usage or insufficient
+  quota, the outcome stays `unknown`. Inspect the original `job.error`.
   Never replay completed or unknown work automatically.
 
 For SDK-managed retries, [observe the planned waits](../README.md#observing-retries).
