@@ -76,6 +76,12 @@ def show_billing_notice(code: str) -> None:
         print("Paused key jobs. Review the key limit at https://platform.openai.com/api-keys")
     elif code == "project_spend_limit_exceeded":
         print("Paused project jobs. Select the project and review its limits at https://platform.openai.com/settings/")
+    elif code == "organization_spend_limit_exceeded":
+        print(
+            "Paused organization jobs. Confirm which API organization this request used. "
+            "Ask an owner of that organization to review its enforced spend limit. "
+            "See https://developers.openai.com/api/docs/guides/spend-limits"
+        )
     elif BILLING_SCOPES.get(code) == "payer":
         print("Paused jobs using this funding source in the API organization.", _funding_help(code))
     else:

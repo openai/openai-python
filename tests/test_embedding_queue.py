@@ -1059,7 +1059,7 @@ async def test_resume_waits_for_matching_sends_and_fresh_denials_still_pause(
         assert (await runner.run([job(sdk, "5")]))["5"].scope == ORG
         assert (await runner.run([job(sdk, "6")]))["6"].attempts == 0
         assert sorted(sends) == [1, 2, 3, 4, 5]
-        assert capsys.readouterr().out.rstrip().endswith("/organization/limits")
+        assert capsys.readouterr().out.rstrip().endswith("/guides/spend-limits")
 
 
 @pytest.mark.parametrize("cancel", [True, False], ids=["cancel", "disconnect"])
