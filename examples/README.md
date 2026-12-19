@@ -120,6 +120,37 @@ requires a trusted 429 with `x-should-retry: false`. Without that signal,
 the queue can retry. If the payer is unknown or the organization or project
 headers conflict with the profile, a funding stop ends only that job.
 
+**Split independent jobs.** `run()` checks the whole submission before sending.
+If one input is too large, the queue sends nothing. For independent jobs, use
+`prepare_jobs()` before the first send. It splits each job between whole
+inputs. If any input cannot fit, it holds back that entire job for correction.
+
+To try this offline, replace `results = await runner.run(jobs)` in `main()`
+with the following code. Use unique local names without `/`, which separates
+the original name from the number of each extra batch.
+
+```python
+drafts = [
+    Job("pair", [[1, 2], [3, 4]], profile, "demo/embeddings"),
+    Job("long", [[1, 2, 3, 4]], profile, "demo/embeddings"),
+    Job("peer", [[5]], profile, "demo/embeddings"),
+]
+parts, blocked = prepare_jobs(drafts, runner.token_limit)
+progress = {}
+jobs = [part for group in parts.values() for part in group]
+results = await runner.run(jobs, progress=progress)
+completed = sum(all(results[p.name].state == "completed" for p in group) for group in parts.values())
+print(f"Completed {completed} of {len(drafts)} jobs. Blocked {len(blocked)}.")
+return
+```
+
+Run `python embedding_queue.py`. Two of the three jobs complete.
+`blocked["long"]` explains why the four-token input exceeds the demo budget.
+Keep the original drafts, errors, parts, and progress. To recover the vectors
+for `"pair"`, read its parts in order and sort each part's `output.data` by
+`index`. After a partial result, check each part's state below. Keep its name
+and inputs fixed. Never replay a completed part.
+
 To keep results after cancellation, replace the `runner.run` line in `main()`.
 Use a fresh dictionary for each run.
 

@@ -244,6 +244,28 @@ def batches(inputs: list[list[int]], token_limit: int) -> list[list[list[int]]]:
     return packed
 
 
+def prepare_jobs(drafts: list[Job], token_limit: int) -> tuple[dict[str, list[Job]], dict[str, str]]:
+    """Pack independent, unsent jobs. Return ordered parts and local errors by original name."""
+    parts: dict[str, list[Job]] = {}
+    blocked: dict[str, str] = {}
+    for draft in drafts:
+        if draft.name in parts or draft.name in blocked:
+            raise ValueError("Job names must be unique")
+        try:
+            packed = batches(draft.inputs, token_limit)
+        except ValueError as error:
+            blocked[draft.name] = str(error)
+            continue
+        if not packed:
+            blocked[draft.name] = "A job needs at least one input"
+            continue
+        parts[draft.name] = [
+            replace(draft, name=f"{draft.name}/{i}" if i else draft.name, inputs=batch)
+            for i, batch in enumerate(packed)
+        ]
+    return parts, blocked
+
+
 def duration(value: str) -> float | None:
     """Parse Retry-After seconds/dates and compact reset hints such as 1m2s."""
     try:
