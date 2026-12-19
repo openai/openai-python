@@ -238,6 +238,34 @@ async def test_uncertain_disconnect(queue: Any) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reply", "response_id"),
+    [
+        (httpx2.Response(200, content=b"{", headers={"content-type": "application/json"}), None),
+        (httpx2.Response(200, content=b"\xff", headers={"content-type": "application/json"}), None),
+        (httpx2.Response(200, content=b"null", headers={"content-type": "application/json"}), None),
+        (httpx2.Response(200, text="Unexpected reply"), None),
+        (httpx2.Response(200, json={"id": "resp_partial"}), "resp_partial"),
+    ],
+)
+async def test_uncertain_reply_does_not_interrupt_capacity_recovery(
+    queue: Any, reply: httpx2.Response, response_id: str | None
+) -> None:
+    run, records = queue
+    results = await run(
+        {
+            "a": [success()],
+            "b": [error(**{"retry-after": "0"}), reply],
+            "c": [error(503, "server_is_overloaded", **{"retry-after": "0"}), success()],
+        }
+    )
+    assert [(r.state, r.attempts) for r in results] == [("completed", 1), ("unknown", 2), ("completed", 2)]
+    assert [r["input"] for r in records] == ["a", "b", "c", "b", "c"]
+    assert results[0].response.id == results[2].response.id == "resp_synthetic"
+    assert (results[1].response.id if results[1].response is not None else None) == response_id
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("retry", [False, True])
 async def test_deadline_before_dispatch(queue: Any, monkeypatch: pytest.MonkeyPatch, retry: bool) -> None:
     run, records = queue
