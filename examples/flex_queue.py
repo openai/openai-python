@@ -40,6 +40,28 @@ class Result:
     )
 
 
+def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response) -> bool:
+    # A supplier can rotate keys or return a denial from its own credential service.
+    if (
+        not client.api_key
+        or client._api_key_provider is not None
+        or client._provider is not None
+        or client.workload_identity is not None
+        or client._client.auth is not None
+        or any(client._client.event_hooks.values())
+        or any(h.lower() in ("authorization", "host") for h in (*client._custom_headers, *client._client.headers))
+        or str(client.base_url) != "https://api.openai.com/v1/"
+        or reply.request.method != "POST"
+        or str(reply.request.url.copy_with(query=None)) != "https://api.openai.com/v1/responses"
+        or reply.history
+    ):
+        return False
+    for name, expected in (("openai-organization", client.organization), ("openai-project", client.project)):
+        if reply.request.headers.get(name) != expected or reply.headers.get(name, expected) != expected:
+            return False
+    return True
+
+
 def delay(error: APIStatusError, attempt: int) -> float:
     headers = error.response.headers
     for field_name, scale in (("retry-after-ms", 0.001), ("retry-after", 1.0)):
@@ -79,9 +101,15 @@ async def run_flex(
     max_attempts: int = 3,
     budget_seconds: float = 60,
     progress: list[Result] | None = None,
+    verified_funding: bool = False,
 ) -> list[Result]:
     """Use one client, one model and one total time budget. No price-tier fallback.
 
+    A funding or spend-limit stop can pause this run only with a fixed key and matching route.
+    For credit or inactive billing, set verified_funding=True only if you've
+    verified every job uses the same payer and funding source throughout the run.
+    Otherwise the next job may send and get its own denial. Check the error code
+    privately. See https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries
     If you reschedule a deferred job, keep its original deadline, earliest retry time, and remaining attempts.
     """
     if type(max_attempts) is not int or max_attempts < 1:
@@ -126,6 +154,25 @@ async def run_flex(
         except APIStatusError as error:
             result.error = error
             directives = error.response.headers.get_list("x-should-retry")
+            if error.status_code == 429 and error.code in BILLING and error.code != "organization_usage_limit_exceeded":
+                # The nested error alone omits evidence that a response may exist.
+                try:
+                    body = error.response.json()
+                except ValueError:
+                    body = None
+                expected = "billing_not_active" if error.code == "billing_not_active" else "insufficient_quota"
+                if (
+                    not isinstance(body, dict)
+                    or any(body.get(key) is not None for key in ("id", "output", "usage"))
+                    or error.type not in (None, expected)
+                ):
+                    raise  # Keep the original error and unknown outcome. Don't pause or replay.
+                funding = error.code in ("billing_not_active", "credit_balance_exhausted")
+                if directives == ["false"] and (
+                    (funding and verified_funding is not True) or not _fixed_profile(sdk, error.response)
+                ):
+                    result.state = "failed"
+                    raise
             if directives == ["false"] and error.status_code == 429 and error.code in BILLING:
                 result.state = "paused"
                 # Jobs that spent their last attempt are no longer in the heap.
