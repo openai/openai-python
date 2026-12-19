@@ -464,7 +464,11 @@ def lint_schema(schema: object) -> list[dict[str, Any]]:
         maps = ["properties"] if is_object else []
         if root:
             # Both reference spellings use $defs when the root provides it.
-            maps.append("$defs" if "$defs" in node else "definitions")
+            keyword = "$defs" if "$defs" in node else "definitions"
+            if keyword in node:
+                maps.append(keyword)
+            else:
+                definitions = {}
         for keyword in maps:
             values = node.get(keyword)
             if isinstance(values, dict):
@@ -486,7 +490,11 @@ def lint_schema(schema: object) -> list[dict[str, Any]]:
                 and any(key in node for key in _SCHEMA_FIELDS | {"type", "anyOf", "oneOf", "allOf"})
             ):
                 issue("schema_ref_siblings", "$ref", ["use a standalone $ref or inline the schema"])
-            elif definitions is not None and isinstance(ref, str) and not in_any_of:
+            elif (
+                definitions is not None
+                and isinstance(ref, str)
+                and (not in_any_of or (direct_branch and len(node) == 1))
+            ):
                 target = re.fullmatch(r"#/(?:\$defs|definitions)/([A-Za-z0-9_.-]{1,256})", ref)
                 if target and target[1] not in definitions:
                     issue("schema_missing_definition", "$ref", ["define the target in the active root map"])

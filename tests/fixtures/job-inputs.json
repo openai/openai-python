@@ -1849,6 +1849,51 @@
     },
     {
       "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rows": { "type": "array", "items": { "$ref": "#/$defs/secret" } }
+        },
+        "required": ["rows"]
+      },
+      "codes": ["schema_missing_definition"],
+      "paths": ["/schema/properties/@0/items/$ref"]
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/node",
+        "$defs": {
+          "node": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next": { "anyOf": [{ "$ref": "#/$defs/secret" }, { "type": "null" }] }
+            },
+            "required": ["next"]
+          }
+        }
+      },
+      "codes": ["schema_missing_definition"],
+      "paths": ["/schema/$defs/@0/properties/@0/anyOf/0/$ref"]
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/node",
+        "$defs": {
+          "node": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next": { "anyOf": [{ "$ref": "#/$defs/node" }, { "type": "null" }] }
+            },
+            "required": ["next"]
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "value": {
         "$ref": "#/$defs/secret",
         "$defs": {
           "secret": {
