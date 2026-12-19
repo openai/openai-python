@@ -190,10 +190,15 @@ class Pool:
             # A cancelled worker can leave siblings running. Stop them before releasing unsent jobs.
             for task in tasks:
                 task.cancel()
-            await asyncio.gather(group, *tasks, return_exceptions=True)
-            for job in pending:
-                if job.state == "waiting":
-                    job.state = "unsent"
+            try:
+                # An enclosing AnyIO scope can cancel each await during cleanup.
+                with anyio.CancelScope(shield=True):
+                    await asyncio.gather(group, *tasks, return_exceptions=True)
+            finally:
+                # A second direct Task.cancel() can still interrupt the drain.
+                for job in pending:
+                    if job.state == "waiting":
+                        job.state = "unsent"
 
 
 async def main() -> None:

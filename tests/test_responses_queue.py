@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import asyncio
 
+import anyio
 import httpx2
 import pytest
 
@@ -236,6 +237,52 @@ async def test_cancelled_worker_cannot_send_a_job_reported_as_unsent() -> None:
 
     assert sorted(sends) == ["active", "cancelled", "later"]
     assert jobs[-1].state == "completed" and jobs[-1].response and jobs[-1].response.output_text == "later"
+
+
+@pytest.mark.parametrize("stop", ["scope", "task"])
+async def test_repeated_cancellation_releases_only_untouched_jobs(stop: str) -> None:
+    jobs = [Job(name, 4, 16) for name in ("first", "active", "later")]
+    sends: list[str] = []
+    drained = asyncio.Event()
+
+    async def reply(request: httpx2.Request) -> httpx2.Response:
+        prompt = json.loads(request.content)["input"]
+        sends.append(prompt)
+        if prompt == "active":
+            if stop == "scope":
+                scope.cancel()
+            else:
+                run.cancel()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                if stop == "task":
+                    run.cancel()
+                await asyncio.sleep(0)
+                drained.set()
+        return answer(prompt)
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        pool = Pool(requests=3, tokens=60)
+        if stop == "scope":
+            with anyio.CancelScope() as scope:
+                await pool.run(sdk, "synthetic", jobs, workers=1, timeout=3)
+            assert drained.is_set()
+        else:
+            run = asyncio.create_task(pool.run(sdk, "synthetic", jobs, workers=1, timeout=3))
+            with pytest.raises(asyncio.CancelledError):
+                await run
+
+        assert [(j.state, j.attempts) for j in jobs] == [("completed", 1), ("unknown", 1), ("unsent", 0)]
+        await pool.run(sdk, "synthetic", jobs, timeout=3)
+
+    assert sends == ["first", "active", "later"]
+    assert jobs[1].state == "unknown"
+    assert [j.response.output_text for j in jobs if j.state == "completed" and j.response] == ["first", "later"]
 
 
 @pytest.mark.parametrize("stop", ["reply", "late", "observer", "deadline"])
