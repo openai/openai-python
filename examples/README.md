@@ -14,8 +14,8 @@ contains its own code and fixtures and can be copied independently after install
 the SDK. Helpers and guest build assets are components, not separate applications.
 No example needs imports from another example folder.
 
-The [embedding queue](#queue-embeddings-offline) and its offline test
-require SDK 3.69.0 or later.
+The [Embeddings](#queue-embeddings-offline) and [Responses](#pace-responses-workers-offline)
+queues require SDK 3.69.0 or later.
 
 From the checkout root, install into a virtual environment:
 
@@ -86,6 +86,48 @@ Keep audio, transcripts, credentials, and raw exceptions out of logs.
 ## Recover from failed requests
 
 Run these commands from `examples/`.
+
+### Pace Responses workers offline
+
+From the checkout root, run `python -m examples.responses_queue`. The
+[example](responses_queue.py) simulates one rate-limit 429 and prints
+`3 starts, 3 sends, 2 text results, 1 blocked`. It needs no API key. If you
+copy it, install `openai>=3.69.0`. Keep `embedding_queue.py` and
+`stateless_responses.py` beside it in the `examples` folder and run the
+command from the parent folder.
+
+- Share one `Pool` across workers on the same event loop. Submit competing
+  jobs in one `run()` call. Each worker takes the first pending job that
+  fits. Set the pool's request and token allowances for the window. Leave
+  room for other traffic and shorter server limits. Separate processes must
+  divide the allowance or send through one dispatcher. A pool in each
+  process cannot coordinate them.
+- Submit independent plain-text prompts as separate `Job` objects. Supply an
+  [input estimate](https://developers.openai.com/api/docs/guides/token-counting)
+  that includes message framing. The pool reserves one request and that
+  estimate plus `max_output_tokens` before each attempt. This local budget
+  can differ from the server's charge. Allow for reasoning in the output cap.
+  An oversized job stays intact and blocked. Review the input and output
+  cap or use a larger allowance. Splitting a conversation can change the answer.
+- Use a fixed API key and a transport with retries and redirects disabled.
+  The queue disables SDK retries and shares the delay after a recognized
+  throttle. Each job gets at most three attempts by default. Set `timeout`
+  in seconds for the entire submission. Retry only work you can safely resend.
+  Another attempt can cost money. For other 429s, follow the
+  [429 guide](https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries).
+  Check [model availability](https://developers.openai.com/api/docs/guides/rate-limits#model-availability) if the model is inaccessible.
+- Keep the original jobs, including their responses and errors. If the
+  deadline expires, you can submit `unsent` jobs again. A completed job has
+  final text. Check that your application received the result it needs.
+  If a throttle also reports a response ID, output, usage or insufficient
+  quota, the outcome stays `unknown`. Inspect the original `job.error`.
+  Never replay completed or unknown work automatically.
+
+For SDK-managed retries, [observe the planned waits](../README.md#observing-retries).
+The queue manages its own waits, so they don't trigger `on_retry`. A planned
+retry can be cancelled before a send. The queue records the reply before
+calling `on_call_finished`. Cancellation or the deadline can interrupt the
+callback. Retest after SDK upgrades because the queue uses private callback code.
 
 ### Queue embeddings offline
 

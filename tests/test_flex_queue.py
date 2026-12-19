@@ -91,6 +91,24 @@ async def test_attempt_budget(queue: Any) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("status", "code", "directive"),
+    [(429, "flex_unavailable", "invalid"), (503, "server_is_overloaded", "")],
+)
+async def test_unrecognized_directive_keeps_safe_capacity_retry(
+    queue: Any, status: int, code: str, directive: str
+) -> None:
+    run, records = queue
+    headers = {"x-should-retry": directive}
+    denial = error(status, code, **headers)
+    mixed = httpx2.Response(status, headers=headers, json={**denial.json(), "id": "resp_synthetic"})
+    recovered, uncertain = await run({"a": [denial, success()], "b": [mixed, success()]}, max_attempts=2)
+    assert (recovered.state, recovered.attempts) == ("completed", 2)
+    assert (uncertain.state, uncertain.attempts) == ("unknown", 1)
+    assert [r["input"] for r in records] == ["a", "b", "a"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "denial",
     [
         error(**{"retry-after": "900"}),
@@ -181,10 +199,13 @@ async def test_billing_stops_only_this_queue(queue: Any) -> None:
     "response",
     [
         error(**{"x-should-retry": "false", "retry-after": "0"}),
+        error(**{"x-should-retry": " FALSE "}),
+        error(**{"x-should-retry": "true, false"}),
         error(**{"x-should-retry": "false", "retry-after-ms": "-1", "retry-after": "Tue Dec  1 00:02:00 2026"}),
         error(code="rate_limit_exceeded"),
         error(503, "unknown"),
         error(code="credit_balance_exhausted"),
+        error(code="credit_balance_exhausted", **{"x-should-retry": "invalid"}),
         success("incomplete"),
         httpx2.Response(200, json={**success().json(), "error": {"code": "server_error", "message": "Synthetic"}}),
         httpx2.Response(200, json={**success().json(), "incomplete_details": {"reason": "max_output_tokens"}}),
@@ -235,6 +256,34 @@ async def test_uncertain_disconnect(queue: Any) -> None:
     [result] = await run({"a": [httpx2.ReadError("Synthetic disconnect")]})
     assert (result.state, result.attempts, len(records)) == ("unknown", 1, 1)
     assert isinstance(result.error, APIConnectionError)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reply", "response_id"),
+    [
+        (httpx2.Response(200, content=b"{", headers={"content-type": "application/json"}), None),
+        (httpx2.Response(200, content=b"\xff", headers={"content-type": "application/json"}), None),
+        (httpx2.Response(200, content=b"null", headers={"content-type": "application/json"}), None),
+        (httpx2.Response(200, text="Unexpected reply"), None),
+        (httpx2.Response(200, json={"id": "resp_partial"}), "resp_partial"),
+    ],
+)
+async def test_uncertain_reply_does_not_interrupt_capacity_recovery(
+    queue: Any, reply: httpx2.Response, response_id: str | None
+) -> None:
+    run, records = queue
+    results = await run(
+        {
+            "a": [success()],
+            "b": [error(**{"retry-after": "0"}), reply],
+            "c": [error(503, "server_is_overloaded", **{"retry-after": "0"}), success()],
+        }
+    )
+    assert [(r.state, r.attempts) for r in results] == [("completed", 1), ("unknown", 2), ("completed", 2)]
+    assert [r["input"] for r in records] == ["a", "b", "c", "b", "c"]
+    assert results[0].response.id == results[2].response.id == "resp_synthetic"
+    assert (results[1].response.id if results[1].response is not None else None) == response_id
 
 
 @pytest.mark.asyncio
