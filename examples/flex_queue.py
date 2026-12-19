@@ -40,7 +40,7 @@ class Result:
     )
 
 
-def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response) -> bool:
+def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response, organization_name: str | None) -> bool:
     # A supplier can rotate keys or return a denial from its own credential service.
     if (
         not client.api_key
@@ -56,7 +56,17 @@ def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response) -> bool:
         or reply.history
     ):
         return False
-    for name, expected in (("openai-organization", client.organization), ("openai-project", client.project)):
+    org, project = client.organization, client.project
+    if reply.headers.get("openai-organization", org) != org:
+        # A name alone is ambiguous. Require both sent IDs and the exact project echo.
+        return (
+            all(v and v.isprintable() and v == v.strip() for v in (org, project, organization_name))
+            and reply.request.headers.get_list("openai-organization") == [org]
+            and reply.request.headers.get_list("openai-project") == [project]
+            and reply.headers.get_list("openai-organization") == [organization_name]
+            and reply.headers.get_list("openai-project") == [project]
+        )
+    for name, expected in (("openai-organization", org), ("openai-project", project)):
         if reply.request.headers.get(name) != expected or reply.headers.get(name, expected) != expected:
             return False
     return True
@@ -102,10 +112,13 @@ async def run_flex(
     budget_seconds: float = 60,
     progress: list[Result] | None = None,
     verified_funding: bool = False,
+    verified_organization_name: str | None = None,
 ) -> list[Result]:
     """Use one client, one model and one total time budget. No price-tier fallback.
 
     A funding or spend-limit stop can pause this run only with a fixed key and matching route.
+    If the API returns a name instead of an ID, pass verified_organization_name
+    only after verifying the name for the client's organization and project IDs.
     For credit or inactive billing, set verified_funding=True only if you've
     verified every job uses the same payer and funding source throughout the run.
     Otherwise the next job may send and get its own denial. Check the error code
@@ -169,7 +182,8 @@ async def run_flex(
                     raise  # Keep the original error and unknown outcome. Don't pause or replay.
                 funding = error.code in ("billing_not_active", "credit_balance_exhausted")
                 if directives == ["false"] and (
-                    (funding and verified_funding is not True) or not _fixed_profile(sdk, error.response)
+                    (funding and verified_funding is not True)
+                    or not _fixed_profile(sdk, error.response, verified_organization_name)
                 ):
                     result.state = "failed"
                     raise

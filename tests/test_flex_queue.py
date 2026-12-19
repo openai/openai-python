@@ -217,6 +217,46 @@ async def test_only_share_a_funding_stop_after_verification(queue: Any, code: st
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "projects", "funding", "code", "paused"),
+    [
+        ("Team", ["proj"], True, "credit_balance_exhausted", True),
+        ("Team", ["proj"], False, "credit_balance_exhausted", False),
+        ("Team", ["proj"], False, "project_spend_limit_exceeded", True),
+        (None, ["proj"], True, "credit_balance_exhausted", False),
+        ("Team", [], True, "credit_balance_exhausted", False),
+        ("Team", ["other"], True, "credit_balance_exhausted", False),
+        ("Team", ["proj", "proj"], True, "credit_balance_exhausted", False),
+    ],
+)
+async def test_billing_stop_with_an_organization_name_needs_the_exact_project(
+    queue: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str | None,
+    projects: list[str],
+    funding: bool,
+    code: str,
+    paused: bool,
+) -> None:
+    run, records = queue
+    monkeypatch.setenv("OPENAI_ORG_ID", "org")
+    monkeypatch.setenv("OPENAI_PROJECT_ID", "proj")
+    headers = [("x-should-retry", "false"), ("openai-organization", "Team")]
+    headers.extend(("openai-project", project) for project in projects)
+    denial = httpx2.Response(429, headers=headers, json=error(code=code).json())
+    first, peer = await run(
+        {"a": [denial], "b": [success()]}, verified_funding=funding, verified_organization_name=name
+    )
+    assert isinstance(first.error, APIStatusError) and first.error.code == code
+    if paused:
+        assert first.state == peer.state == "paused" and peer.attempts == 0
+        assert [r["input"] for r in records] == ["a"]
+    else:
+        assert first.state == "failed" and peer.response.id == "resp_synthetic"
+        assert [r["input"] for r in records] == ["a", "b"]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("conflict", ["id", "output", "usage", "type"])
 async def test_mixed_billing_reply_needs_reconciliation(queue: Any, conflict: str) -> None:
     run, records = queue
