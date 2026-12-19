@@ -10,7 +10,7 @@ import pytest
 from openai import RetryEvent, AsyncOpenAI, RateLimitError, CallFinishedEvent
 from examples.embedding_queue import Result
 from examples.responses_queue import Job, Pool
-from tests.test_embedding_queue import run_with_jitter
+from tests.test_embedding_queue import advance_time as advance_time, run_with_jitter
 
 
 def answer(text: str, status: str = "completed") -> httpx2.Response:
@@ -162,21 +162,27 @@ async def test_conflicting_throttle_keeps_the_original_reply_without_replaying_o
     assert peer.state == "completed" and peer.response and peer.response.output_text == "peer"
 
 
-@pytest.mark.parametrize("veto", ["false", " FALSE ", "true, false"])
-async def test_only_explicit_throttles_are_retried_and_only_final_text_counts(veto: str) -> None:
+@pytest.mark.usefixtures("advance_time")
+@pytest.mark.parametrize("veto,wait", [("false", True), (" FALSE ", False), ("true, false", True)])
+async def test_only_explicit_throttles_are_retried_and_only_final_text_counts(
+    monkeypatch: pytest.MonkeyPatch, veto: str, wait: bool
+) -> None:
+    monkeypatch.setattr("examples.responses_queue.random.uniform", lambda _a, _b: 0.009)
     jobs = [Job(name, 4, 16) for name in ("veto", "billing", "flex", "lost", "partial", "malformed", "peer")]
-    sends: list[str] = []
+    sends: list[tuple[str, float]] = []
 
     def reply(request: httpx2.Request) -> httpx2.Response:
         prompt = json.loads(request.content)["input"]
-        sends.append(prompt)
+        sends.append((prompt, asyncio.get_running_loop().time()))
         if prompt == "lost":
             raise httpx2.ReadError("lost synthetic reply")
         codes = {"veto": "rate_limit_exceeded", "billing": "credit_balance_exhausted", "flex": "flex_unavailable"}
         if prompt in codes:
             headers = {"retry-after": "120"}
             if prompt == "veto":
-                headers["x-should-retry"] = veto
+                headers = {"x-should-retry": veto}
+                if wait:
+                    headers["retry-after-ms"] = "300"
             return httpx2.Response(429, headers=headers, json={"error": {"code": codes[prompt]}})
         if prompt == "partial":
             return answer("partial", status="incomplete")
@@ -190,10 +196,12 @@ async def test_only_explicit_throttles_are_retried_and_only_final_text_counts(ve
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
     ) as sdk:
         pool = Pool(requests=10, tokens=200)
-        await pool.run(sdk, "synthetic", jobs, timeout=3)
+        await pool.run(sdk, "synthetic", jobs, workers=1, timeout=3)
         await pool.run(sdk, "synthetic", jobs, timeout=3)
 
-    assert sorted(sends) == sorted(job.prompt for job in jobs)
+    assert [prompt for prompt, _ in sends] == [job.prompt for job in jobs]
+    assert sends[1][1] - sends[0][1] == pytest.approx(0.309 if wait else 0)
+    assert jobs[0].attempts == 1 and isinstance(jobs[0].error, RateLimitError)
     assert [job.state for job in jobs] == [
         "rejected",
         "rejected",

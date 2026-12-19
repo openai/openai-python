@@ -19,7 +19,7 @@ import httpx2
 
 from openai import AsyncOpenAI, OpenAIError, RateLimitError, CallFinishedEvent, _retry
 from openai.types.responses import Response
-from examples.embedding_queue import Budget, duration
+from examples.embedding_queue import Budget, duration, throttle_veto
 from examples.stateless_responses import completed_output
 
 
@@ -54,7 +54,7 @@ class Job:
                         self.state = "completed"
 
 
-def retry_delay(headers: httpx2.Headers, attempt: int) -> float:
+def retry_delay(headers: httpx2.Headers, attempt: int, *, vetoed: bool = False) -> float:
     try:
         ms = float(headers.get("retry-after-ms", ""))
         if math.isfinite(ms) and ms >= 0:
@@ -67,7 +67,7 @@ def retry_delay(headers: httpx2.Headers, attempt: int) -> float:
     # A retry can fit before the full reset. Use reset hints only as a fallback.
     limits = ("requests", "tokens", "project-requests", "project-tokens")
     reset = max(duration(headers.get(f"x-ratelimit-reset-{limit}", "")) or 0 for limit in limits)
-    return reset or 0.5 * 2 ** min(attempt - 1, 4)
+    return reset if reset or vetoed else 0.5 * 2 ** min(attempt - 1, 4)
 
 
 @dataclass
@@ -156,14 +156,14 @@ class Pool:
                         continue
                     job.state = "rejected"
                     headers = error.response.headers
-                    # Repeated headers are comma-joined. Stop on a veto or multiple directives.
-                    directive = headers.get("x-should-retry", "")
-                    if directive.strip().lower() == "false" or "," in directive:
+                    vetoed = throttle_veto(headers)
+                    delay = retry_delay(headers, job.attempts, vetoed=vetoed)
+                    if vetoed and not delay:
                         continue
-                    # Share the wait even when this job has no attempts left.
-                    delay = retry_delay(headers, job.attempts) + random.uniform(0, 0.01)
+                    # A server wait still applies to peers when this job can't retry.
+                    delay += random.uniform(0, 0.01)
                     self.used.blocked_until = max(self.used.blocked_until, clock() + delay)
-                    if job.attempts < attempts:
+                    if not vetoed and job.attempts < attempts:
                         pending.append(job)
                 except (OpenAIError, TimeoutError) as error:
                     job.error = error

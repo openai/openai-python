@@ -443,6 +443,39 @@ async def test_exact_billing_cause_and_trusted_stop(code: str, stop: str, attemp
         assert isinstance(result.error, APIStatusError) and result.error.status_code == 429
 
 
+@pytest.mark.usefixtures("advance_time")
+@pytest.mark.parametrize("veto,wait", [("false", True), (" FALSE ", False), ("true, false", True)])
+async def test_vetoed_throttle_shares_only_a_server_wait(
+    monkeypatch: pytest.MonkeyPatch, veto: str, wait: bool
+) -> None:
+    monkeypatch.setattr("examples.embedding_queue.random.uniform", lambda _a, _b: 0.009)
+    sends: list[tuple[int, float]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append((number, asyncio.get_running_loop().time()))
+        if number == 1:
+            headers = {"x-should-retry": veto}
+            if wait:
+                headers["x-ratelimit-reset-project-tokens"] = "300ms"
+            return response(429, **headers)
+        return response()
+
+    async with client(handler) as sdk:
+        runner = QueueRunner("synthetic")
+        results = await runner.run([job(sdk, "1"), job(sdk, "2")], workers=1)
+
+    first, peer = results["1"], results["2"]
+    assert [number for number, _ in sends] == [1, 2]
+    if wait:
+        assert sends[1][1] >= sends[0][1] + 0.309
+    else:
+        assert sends[1][1] == sends[0][1]
+    assert first.state == "failed" and first.attempts == 1 and isinstance(first.error, APIStatusError)
+    assert peer.state == "completed" and peer.output and peer.output.data[0].embedding == [0.5]
+    assert not runner.paused
+
+
 @pytest.mark.parametrize("conflict", ["data", "usage", "quota", "late"])
 async def test_conflicting_throttle_stays_unknown_and_a_peer_recovers(conflict: str) -> None:
     kind = "insufficient_quota" if conflict == "quota" else "tokens"

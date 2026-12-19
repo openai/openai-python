@@ -275,6 +275,12 @@ def prepare_jobs(drafts: list[Job], token_limit: int) -> tuple[dict[str, list[Jo
     return parts, blocked
 
 
+def throttle_veto(headers: httpx2.Headers) -> bool:
+    """Don't replay a throttle with a stop or multiple retry directives."""
+    directive = headers.get("x-should-retry", "")
+    return directive.strip().lower() == "false" or "," in directive
+
+
 def duration(value: str) -> float | None:
     """Parse Retry-After seconds/dates and compact reset hints such as 1m2s."""
     try:
@@ -749,6 +755,10 @@ class QueueRunner:
                 ):
                     pending.error = error
                     return pending
+                if throttle_veto(error.response.headers):
+                    # Stop this job, but share any server wait with its peers.
+                    pace_pool(error, vetoed=True)
+                    return Result("failed", attempts, error)
             headers = error.response.headers
             stop = headers.get("x-should-retry") == "false"
             kind = BILLING_SCOPES.get(str(error.code))
@@ -799,7 +809,7 @@ class QueueRunner:
                 result._billing_denial = (self.billing, item.dispatch[scope], str(error.code))
             return result
 
-        def pace_pool(error: APIStatusError, *, require_retry_after: bool = False) -> float:
+        def pace_pool(error: APIStatusError, *, require_retry_after: bool = False, vetoed: bool = False) -> float:
             headers = error.response.headers
             try:
                 milliseconds = float(headers.get("retry-after-ms", ""))
@@ -813,12 +823,14 @@ class QueueRunner:
             hinted = delay is not None
             if delay is None:
                 # A retry can fit before the entire pool refills. Use reset times only as a fallback.
-                delay = 0.05 * 2 ** (attempts - 1)
+                delay = 0 if vetoed else 0.05 * 2 ** (attempts - 1)
                 for limit in ("requests", "tokens", "project-requests", "project-tokens"):
                     reset = duration(headers.get(f"x-ratelimit-reset-{limit}", ""))
                     if reset is not None:
                         hinted = True
                         delay = max(delay, reset)
+            if vetoed and not delay:
+                return loop.time()
             delay += random.uniform(0, 0.01)
             now = loop.time()
             # Share the cooldown, even when another worker owns the next job.
