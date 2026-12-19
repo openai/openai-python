@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import json
+import asyncio
+
+import httpx2
+import pytest
+
+from openai import RetryEvent, AsyncOpenAI
+from examples.responses_queue import Job, Pool
+
+
+def answer(text: str, status: str = "completed") -> httpx2.Response:
+    return httpx2.Response(
+        200,
+        json={
+            "status": status,
+            "output": [
+                {
+                    "id": "msg_demo",
+                    "type": "message",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": text, "annotations": []}],
+                }
+            ],
+        },
+    )
+
+
+@pytest.mark.parametrize("requests,tokens", [(2, 100), (5, 40)])
+async def test_workers_reserve_both_limits_and_deliver_independent_prompts(requests: int, tokens: int) -> None:
+    pool = Pool(requests, tokens, window=0.05)
+    jobs = [Job(prompt, 4, 16) for prompt in ["a", "b", "c"]] + [Job("intact", 100, 16)]
+    sends: list[tuple[str, float]] = []
+    two_in_flight = asyncio.Event()
+    clock = asyncio.get_running_loop().time
+
+    async def reply(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        assert request.url.path == "/v1/responses" and body["max_output_tokens"] == 16
+        sends.append((body["input"], clock()))
+        if len(sends) == 2:
+            two_in_flight.set()
+        await two_in_flight.wait()
+        return answer(body["input"])
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        start = clock()
+        await pool.run(sdk, "synthetic", jobs, timeout=3)
+
+    assert sorted(prompt for prompt, _ in sends) == ["a", "b", "c"]
+    assert sends[-1][1] >= start + pool.window
+    assert jobs[-1].state == "blocked" and jobs[-1].prompt == "intact" and jobs[-1].attempts == 0
+    assert [j.response.output_text for j in jobs if j.state == "completed" and j.response] == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"retry-after-ms": "140", "x-ratelimit-reset-tokens": "1m"},
+        {"retry-after-ms": "NaN", "retry-after": "0.14", "x-ratelimit-reset-requests": "1m"},
+        {"x-ratelimit-reset-project-tokens": "140ms"},
+    ],
+)
+async def test_cooldown_outlives_a_job_and_retries_reenter_the_pool(
+    monkeypatch: pytest.MonkeyPatch, headers: dict[str, str]
+) -> None:
+    monkeypatch.setattr("examples.responses_queue.random.uniform", lambda _a, _b: 0.009)
+    pool = Pool(requests=1, tokens=20, window=0.1)
+    first, peer = Job("first", 4, 16), Job("peer", 4, 16)
+    clock = asyncio.get_running_loop().time
+    sends: list[float] = []
+    notices: list[RetryEvent] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        assert request.headers["x-stainless-retry-count"] == "0"
+        sends.append(clock())
+        if len(sends) <= 2:
+            hints = headers if len(sends) == 1 else {"retry-after-ms": "0"}
+            return httpx2.Response(429, headers=hints, json={"error": {"code": "rate_limit_exceeded"}})
+        return answer("peer")
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        on_retry=notices.append,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        start = clock()
+        await pool.run(sdk, "synthetic", [first], timeout=3, attempts=1)
+        await pool.run(sdk, "synthetic", [peer], timeout=3)
+
+    assert len(sends) == 3 and not notices
+    assert sends[1] >= sends[0] + 0.149
+    assert sends[2] >= start + 2 * pool.window
+    assert first.state == "rejected" and first.attempts == 1
+    assert peer.state == "completed" and peer.attempts == 2 and peer.response and peer.response.output_text == "peer"
+
+
+async def test_only_explicit_throttles_are_retried_and_only_final_text_counts() -> None:
+    jobs = [Job(name, 4, 16) for name in ("veto", "billing", "flex", "lost", "partial", "malformed", "peer")]
+    sends: list[str] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        prompt = json.loads(request.content)["input"]
+        sends.append(prompt)
+        if prompt == "lost":
+            raise httpx2.ReadError("lost synthetic reply")
+        codes = {"veto": "rate_limit_exceeded", "billing": "credit_balance_exhausted", "flex": "flex_unavailable"}
+        if prompt in codes:
+            headers = {"retry-after": "120"}
+            if prompt == "veto":
+                headers["x-should-retry"] = "false"
+            return httpx2.Response(429, headers=headers, json={"error": {"code": codes[prompt]}})
+        if prompt == "partial":
+            return answer("partial", status="incomplete")
+        if prompt == "malformed":
+            return httpx2.Response(200, json={"status": "completed", "output": [None]})
+        return answer(prompt)
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        pool = Pool(requests=10, tokens=200)
+        await pool.run(sdk, "synthetic", jobs, timeout=3)
+        await pool.run(sdk, "synthetic", jobs, timeout=3)
+
+    assert sorted(sends) == sorted(job.prompt for job in jobs)
+    assert [job.state for job in jobs] == [
+        "rejected",
+        "rejected",
+        "rejected",
+        "unknown",
+        "incomplete",
+        "unknown",
+        "completed",
+    ]
+    assert jobs[-1].response and jobs[-1].response.output_text == "peer"

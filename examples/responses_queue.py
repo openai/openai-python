@@ -1,0 +1,195 @@
+"""Run offline from the checkout root with python -m examples.responses_queue.
+
+One Pool coordinates independent, foreground text requests in one event loop.
+Each Job is one intact prompt. No streams, tools, background work or tier changes.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import asyncio
+from dataclasses import field, dataclass
+
+import httpx2
+
+from openai import AsyncOpenAI, OpenAIError, RateLimitError
+from openai.types.responses import Response
+from examples.embedding_queue import Budget, duration
+from examples.stateless_responses import completed_output
+
+
+@dataclass
+class Job:
+    prompt: str = field(repr=False)
+    input_estimate: int
+    max_output_tokens: int
+    state: str = "unsent"
+    attempts: int = 0
+    response: Response | None = field(default=None, repr=False)
+    error: Exception | None = field(default=None, repr=False)
+
+    def receive(self, response: Response, body: object) -> None:
+        self.response = response
+        if response.status in ("failed", "cancelled", "incomplete"):
+            self.state = response.status
+        if completed_output(body) is None:
+            return
+        for item in response.output:
+            if item.type == "message" and item.phase in (None, "final_answer"):
+                for part in item.content:
+                    if part.type == "refusal":
+                        self.state = "refused"
+                        return
+                    if part.type == "output_text" and part.text.strip():
+                        self.state = "completed"
+
+
+def retry_delay(headers: httpx2.Headers, attempt: int) -> float:
+    try:
+        ms = float(headers.get("retry-after-ms", ""))
+        if math.isfinite(ms) and ms >= 0:
+            return ms / 1000
+    except ValueError:
+        pass
+    delay = duration(headers.get("retry-after", ""))
+    if delay is not None:
+        return delay
+    # A retry can fit before the full reset. Use reset hints only as a fallback.
+    limits = ("requests", "tokens", "project-requests", "project-tokens")
+    reset = max(duration(headers.get(f"x-ratelimit-reset-{limit}", "")) or 0 for limit in limits)
+    return reset or 0.5 * 2 ** min(attempt - 1, 4)
+
+
+@dataclass
+class Pool:
+    requests: int
+    tokens: int
+    window: float = 60
+    used: Budget = field(default_factory=Budget, init=False)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False)
+
+    async def reserve(self, tokens: int, end: float) -> bool:
+        # Keep admission in order so a large job gets its turn after a refill.
+        # Release the lock before sending so admitted calls can run concurrently.
+        async with self.lock:
+            while (now := asyncio.get_running_loop().time()) < end:
+                if now >= self.used.reset_at:
+                    self.used.requests = self.used.tokens = 0
+                ready = self.used.blocked_until
+                if self.used.requests >= self.requests or self.used.tokens + tokens > self.tokens:
+                    ready = max(ready, self.used.reset_at)
+                if ready <= now:
+                    if self.used.requests == 0:
+                        self.used.reset_at = now + self.window
+                    self.used.requests += 1
+                    self.used.tokens += tokens
+                    return True
+                if ready >= end:
+                    break
+                await asyncio.sleep(ready - now)
+            return False
+
+    async def run(
+        self, client: AsyncOpenAI, model: str, jobs: list[Job], *, timeout: float, workers: int = 3, attempts: int = 3
+    ) -> None:
+        if min(self.requests, self.tokens, workers, attempts) < 1 or not 0 < self.window < math.inf:
+            raise ValueError("Use positive limits, workers and attempts and a finite positive window")
+        if not 0 < timeout < math.inf:
+            raise ValueError("Set a finite positive deadline for this submission")
+        clock = asyncio.get_running_loop().time
+        end = clock() + timeout
+        create = client.with_options(max_retries=0).responses.with_raw_response.create
+        pending = iter(jobs)
+
+        async def send(job: Job, cost: int) -> None:
+            while job.attempts < attempts and await self.reserve(cost, end):
+                job.attempts += 1
+                job.state, job.error = "unknown", None
+                try:
+                    reply = await create(
+                        model=model, input=job.prompt, max_output_tokens=job.max_output_tokens, store=False
+                    )
+                except RateLimitError as error:
+                    job.state, job.error = "rejected", error
+                    headers = error.response.headers
+                    if error.code != "rate_limit_exceeded" or headers.get("x-should-retry", "true") != "true":
+                        return
+                    # Share the wait even when this job has no attempts left.
+                    delay = retry_delay(headers, job.attempts) + random.uniform(0, 0.01)
+                    self.used.blocked_until = max(self.used.blocked_until, clock() + delay)
+                except OpenAIError as error:
+                    job.error = error
+                    return
+                else:
+                    try:
+                        body = reply.http_response.json()
+                        if isinstance(body, dict):
+                            job.receive(reply.parse(to=Response), body)
+                    except (ValueError, OpenAIError) as error:
+                        job.error = error  # A send with no usable reply stays unknown.
+                    return
+
+        async def worker() -> None:
+            for job in pending:
+                if job.state != "unsent":
+                    continue
+                # Include framing in the input estimate and reasoning in the output cap.
+                cost = job.input_estimate + job.max_output_tokens
+                if min(job.input_estimate, job.max_output_tokens) < 1 or cost > self.tokens:
+                    job.state = "blocked"
+                    job.error = ValueError("Check the input estimate and output cap against the full token allowance")
+                    continue
+                job.state = "waiting"
+                try:
+                    await asyncio.wait_for(send(job, cost), timeout=end - clock())
+                except asyncio.TimeoutError as error:
+                    if job.error is None:
+                        job.error = error
+                finally:
+                    if job.state == "waiting":
+                        job.state = "unsent"
+
+        await asyncio.gather(*(worker() for _ in range(min(workers, len(jobs)))))
+
+
+async def main() -> None:
+    jobs = [Job("first", 6, 16), Job("second", 12, 16), Job("too big", 40, 16)]
+    sends = 0
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 1:
+            # Another client used some of this pool's capacity.
+            return httpx2.Response(
+                429, headers={"x-ratelimit-reset-tokens": "80ms"}, json={"error": {"code": "rate_limit_exceeded"}}
+            )
+        text = json.loads(request.content)["input"]
+        message = {
+            "id": "msg_synthetic",
+            "type": "message",
+            "role": "assistant",
+            "status": "completed",
+            "content": [{"type": "output_text", "text": text, "annotations": []}],
+        }
+        return httpx2.Response(200, json={"status": "completed", "output": [message]})
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as client:
+        pool = Pool(requests=2, tokens=40, window=0.05)
+        await pool.run(client, "synthetic", jobs, timeout=5)
+    received = sum(
+        j.state == "completed" and j.response is not None and j.response.output_text == j.prompt for j in jobs
+    )
+    print(
+        f"{len(jobs)} starts, {sends} sends, {received} text results, {sum(j.state == 'blocked' for j in jobs)} blocked"
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
