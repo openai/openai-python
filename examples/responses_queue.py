@@ -10,6 +10,7 @@ import json
 import math
 import random
 import asyncio
+from collections import deque
 from dataclasses import field, dataclass
 
 import httpx2
@@ -29,6 +30,11 @@ class Job:
     attempts: int = 0
     response: Response | None = field(default=None, repr=False)
     error: Exception | None = field(default=None, repr=False)
+
+    @property
+    def tokens(self) -> int:
+        # Include framing in the input estimate and reasoning in the output cap.
+        return self.input_estimate + self.max_output_tokens
 
     def receive(self, response: Response, body: object) -> None:
         self.response = response
@@ -69,25 +75,27 @@ class Pool:
     window: float = 60
     used: Budget = field(default_factory=Budget, init=False)
 
-    async def reserve(self, tokens: int, end: float) -> bool:
-        # On one event loop the check and charge are atomic because neither awaits.
-        # While a large job waits for a refill, smaller peers can use spare capacity.
-        while (now := asyncio.get_running_loop().time()) < end:
-            if now >= self.used.reset_at:
-                self.used.requests = self.used.tokens = 0
+    async def reserve(self, pending: deque[Job], end: float) -> Job | None:
+        while pending and (now := asyncio.get_running_loop().time()) < end:
             ready = self.used.blocked_until
-            if self.used.requests >= self.requests or self.used.tokens + tokens > self.tokens:
-                ready = max(ready, self.used.reset_at + random.uniform(0, 0.01))
             if ready <= now:
-                if self.used.requests == 0:
-                    self.used.reset_at = now + self.window
-                self.used.requests += 1
-                self.used.tokens += tokens
-                return True
+                if now >= self.used.reset_at:
+                    self.used.requests = self.used.tokens = 0
+                if self.used.requests < self.requests and self.used.tokens < self.tokens:
+                    # Pick and charge the oldest job that fits without yielding to another worker.
+                    for i, job in enumerate(pending):
+                        if self.used.tokens + job.tokens <= self.tokens:
+                            del pending[i]
+                            if self.used.requests == 0:
+                                self.used.reset_at = now + self.window
+                            self.used.requests += 1
+                            self.used.tokens += job.tokens
+                            return job
+                ready = self.used.reset_at + random.uniform(0, 0.01)
             if ready >= end:
                 break
             await asyncio.sleep(ready - now)
-        return False
+        return None
 
     async def run(
         self, client: AsyncOpenAI, model: str, jobs: list[Job], *, timeout: float, workers: int = 3, attempts: int = 3
@@ -99,27 +107,38 @@ class Pool:
         clock = asyncio.get_running_loop().time
         end = clock() + timeout
         create = client.with_options(max_retries=0).responses.with_raw_response.create
-        pending = iter(jobs)
+        pending: deque[Job] = deque()
+        for job in jobs:
+            if job.state != "unsent":
+                continue
+            if min(job.input_estimate, job.max_output_tokens) < 1 or job.tokens > self.tokens:
+                job.state = "blocked"
+                job.error = ValueError("Check the input estimate and output cap against the full token allowance")
+            else:
+                job.state = "waiting"
+                pending.append(job)
 
-        async def send(job: Job, cost: int) -> None:
-            while job.attempts < attempts and await self.reserve(cost, end):
+        async def worker() -> None:
+            while (job := await self.reserve(pending, end)) is not None:
                 job.attempts += 1
                 job.state, job.error = "unknown", None
                 try:
-                    reply = await create(
-                        model=model, input=job.prompt, max_output_tokens=job.max_output_tokens, store=False
+                    reply = await asyncio.wait_for(
+                        create(model=model, input=job.prompt, max_output_tokens=job.max_output_tokens, store=False),
+                        timeout=end - clock(),
                     )
                 except RateLimitError as error:
                     job.state, job.error = "rejected", error
                     headers = error.response.headers
                     if error.code != "rate_limit_exceeded" or headers.get("x-should-retry", "true") != "true":
-                        return
+                        continue
                     # Share the wait even when this job has no attempts left.
                     delay = retry_delay(headers, job.attempts) + random.uniform(0, 0.01)
                     self.used.blocked_until = max(self.used.blocked_until, clock() + delay)
-                except OpenAIError as error:
+                    if job.attempts < attempts:
+                        pending.append(job)
+                except (OpenAIError, asyncio.TimeoutError) as error:
                     job.error = error
-                    return
                 else:
                     try:
                         body = reply.http_response.json()
@@ -127,29 +146,13 @@ class Pool:
                             job.receive(reply.parse(to=Response), body)
                     except (ValueError, OpenAIError) as error:
                         job.error = error  # A send with no usable reply stays unknown.
-                    return
 
-        async def worker() -> None:
+        try:
+            await asyncio.gather(*(worker() for _ in range(min(workers, len(pending)))))
+        finally:
             for job in pending:
-                if job.state != "unsent":
-                    continue
-                # Include framing in the input estimate and reasoning in the output cap.
-                cost = job.input_estimate + job.max_output_tokens
-                if min(job.input_estimate, job.max_output_tokens) < 1 or cost > self.tokens:
-                    job.state = "blocked"
-                    job.error = ValueError("Check the input estimate and output cap against the full token allowance")
-                    continue
-                job.state = "waiting"
-                try:
-                    await asyncio.wait_for(send(job, cost), timeout=end - clock())
-                except asyncio.TimeoutError as error:
-                    if job.error is None:
-                        job.error = error
-                finally:
-                    if job.state == "waiting":
-                        job.state = "unsent"
-
-        await asyncio.gather(*(worker() for _ in range(min(workers, len(jobs)))))
+                if job.state == "waiting":
+                    job.state = "unsent"
 
 
 async def main() -> None:

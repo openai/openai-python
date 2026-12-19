@@ -92,13 +92,16 @@ Run these commands from `examples/`.
 From the checkout root, run `python -m examples.responses_queue`. The
 [example](responses_queue.py) simulates one rate-limit 429 and prints
 `3 starts, 3 sends, 2 text results, 1 blocked`. It needs no API key. If you
-copy it, keep `embedding_queue.py` and `stateless_responses.py` beside it in
-the `examples` folder and run the command from the parent folder.
+copy it, install `openai>=3.69.0`. Keep `embedding_queue.py` and
+`stateless_responses.py` beside it in the `examples` folder and run the
+command from the parent folder.
 
-- Share one `Pool` across workers on the same event loop. Set its request
-  and token allowances for the window. Leave room for other traffic and
-  shorter server limits. Separate processes must divide the allowance or
-  send through one dispatcher. A pool in each process cannot coordinate them.
+- Share one `Pool` across workers on the same event loop. Submit competing
+  jobs in one `run()` call. Each worker takes the first pending job that
+  fits. Set the pool's request and token allowances for the window. Leave
+  room for other traffic and shorter server limits. Separate processes must
+  divide the allowance or send through one dispatcher. A pool in each
+  process cannot coordinate them.
 - Submit independent plain-text prompts as separate `Job` objects. Supply an
   [input estimate](https://developers.openai.com/api/docs/guides/token-counting)
   that includes message framing. The pool reserves one request and that
@@ -113,9 +116,10 @@ the `examples` folder and run the command from the parent folder.
   Another attempt can cost money. For other 429s, follow the
   [429 guide](https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries).
   Check [model availability](https://developers.openai.com/api/docs/guides/rate-limits#model-availability) if the model is inaccessible.
-- Keep the original jobs, including their responses and errors. A completed
-  job has final text. Check that your application received the result it
-  needs. Never replay completed or unknown work automatically.
+- Keep the original jobs, including their responses and errors. If the
+  deadline expires, you can submit `unsent` jobs again. A completed job has
+  final text. Check that your application received the result it needs.
+  Never replay completed or unknown work automatically.
 
 For SDK-managed retries, [observe the planned waits](../README.md#observing-retries).
 The queue manages its own waits, so they don't trigger `on_retry`. A planned

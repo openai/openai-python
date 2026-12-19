@@ -34,7 +34,9 @@ async def test_workers_reserve_both_limits_and_deliver_independent_prompts(
 ) -> None:
     monkeypatch.setattr("examples.responses_queue.random.uniform", lambda _a, _b: 0.009)
     pool = Pool(requests, tokens, window=0.2)
-    jobs = [Job("a", 4, 16), Job("b", middle, 16), Job("c", 4, 16), Job("intact", 100, 16)]
+    # Put more full-window jobs ahead of c than there are free workers.
+    between = [Job(name, middle, 16) for name in (["b1", "b2", "b3"] if middle == 24 else ["b"])]
+    jobs = [Job("a", 4, 16), *between, Job("c", 4, 16), Job("intact", 100, 16)]
     sends: list[tuple[str, float]] = []
     two_in_flight = asyncio.Event()
     clock = asyncio.get_running_loop().time
@@ -56,13 +58,15 @@ async def test_workers_reserve_both_limits_and_deliver_independent_prompts(
         start = clock()
         await pool.run(sdk, "synthetic", jobs, timeout=3)
 
-    assert sorted(prompt for prompt, _ in sends) == ["a", "b", "c"]
+    expected = [job.prompt for job in jobs[:-1]]
+    assert sorted(prompt for prompt, _ in sends) == expected
     assert sends[-1][1] >= start + pool.window + 0.009
     if middle == 24:
-        # c fits beside a. Waiting for b to take an entire refill would strand c.
         assert {prompt for prompt, _ in sends[:2]} == {"a", "c"}
+        for refill, (_, sent_at) in enumerate(sends[2:], 1):
+            assert sent_at >= start + refill * (pool.window + 0.009)
     assert jobs[-1].state == "blocked" and jobs[-1].prompt == "intact" and jobs[-1].attempts == 0
-    assert [j.response.output_text for j in jobs if j.state == "completed" and j.response] == ["a", "b", "c"]
+    assert [j.response.output_text for j in jobs if j.state == "completed" and j.response] == expected
 
 
 @pytest.mark.parametrize(
