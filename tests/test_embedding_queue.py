@@ -17,7 +17,7 @@ from tests import respx2
 from openai import AsyncOpenAI, OpenAIError, APIStatusError, CallFinishedEvent
 from openai.auth import azure_managed_identity_token_provider
 from openai._exceptions import SubjectTokenProviderError
-from examples.embedding_queue import Job, Scope, Budget, Result, Profile, QueueRunner, batches, duration
+from examples.embedding_queue import Job, Scope, Budget, Result, Profile, QueueRunner, batches, duration, prepare_jobs
 
 ORG = Scope("organization", "org-a")
 PAYER = Scope("payer", "payer-a", ORG.name)
@@ -656,6 +656,42 @@ def test_split_between_inputs_without_mutation() -> None:
     assert inputs == [[1, 2], [3], [4, 5]]
     with pytest.raises(ValueError, match="individual input"):
         batches([[1, 2, 3, 4]], 3)
+
+
+async def test_independent_jobs_keep_all_vectors_when_one_input_cannot_fit() -> None:
+    sends: list[list[list[int]]] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        inputs = json.loads(request.content)["input"]
+        sends.append(inputs)
+        data = [{**embedding(i), "embedding": [float(tokens[0])]} for i, tokens in enumerate(inputs)]
+        return httpx2.Response(200, json={**response().json(), "data": data[::-1]})
+
+    async with client(reply) as sdk:
+        runner = QueueRunner("synthetic", token_limit=3, window=0.05)
+        profile = Profile(sdk, ORG.name, PROJECT.name, "key-a")
+        batch = Job("a", [[1, 1], [2], [3, 3], [8, 8]], profile, "pool-a")
+        peer = Job("a/1", [[4]], profile, "other")
+        # Even the inputs that fit must wait for correction of this draft.
+        too_large = Job("a/2", [[5, 5, 5], [6], [7] * 4], profile, "pool-a")
+        parts, blocked = prepare_jobs([batch, too_large, peer], runner.token_limit)
+        assert prepare_jobs([peer, too_large, batch], runner.token_limit) == (parts, blocked)
+        assert list(blocked) == ["a/2"] and "individual input" in blocked["a/2"]
+        assert too_large.inputs == [[5, 5, 5], [6], [7] * 4]
+
+        jobs = [part for group in parts.values() for part in group]
+        results = await runner.run(jobs)
+        assert "a/2" not in results
+        assert sorted(sends) == [[[1, 1], [2]], [[3, 3]], [[4]], [[8, 8]]]
+        received: dict[str, list[list[float]]] = {}
+        for name, group in parts.items():
+            received[name] = []
+            for part in group:
+                result = results[part.name]
+                assert result.state == "completed" and result.output is not None
+                rows = sorted(result.output.data, key=lambda row: row.index)
+                received[name].extend(row.embedding for row in rows)
+        assert received == {"a": [[1.0], [2.0], [3.0], [8.0]], "a/1": [[4.0]]}
 
 
 async def test_key_pause_leaves_other_keys_in_same_project_running() -> None:
