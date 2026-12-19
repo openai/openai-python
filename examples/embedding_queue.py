@@ -132,11 +132,11 @@ class Profile:
         ):
             raise _NoSend("Use trusted aliases, a fixed OpenAI API key and no redirects or routing overrides")
 
-    def _matches(self, response: httpx2.Response) -> bool:
+    def _matches(self, response: httpx2.Response, *, endpoint: str = "embeddings") -> bool:
         request = response.request
         if (
             request.method != "POST"
-            or str(request.url.copy_with(query=None)) != "https://api.openai.com/v1/embeddings"
+            or str(request.url.copy_with(query=None)) != f"https://api.openai.com/v1/{endpoint}"
             or response.history
         ):
             return False
@@ -168,6 +168,13 @@ class BillingState:
     generation: int = 0
     code: str | None = None
     probed: bool = False
+
+    @staticmethod
+    def for_profile(profile: Profile) -> Iterable[BillingState]:
+        aliases = (profile.organization, profile.project, profile.key)
+        for depth, scope in enumerate(profile.scopes, 1):
+            path = (profile.organization, scope.name) if scope.kind == "payer" else aliases[:depth]
+            yield BillingState(scope, path)
 
     @property
     def _id(self) -> str:
@@ -392,12 +399,9 @@ class SharedBilling:
     @staticmethod
     def _read(db: sqlite3.Connection, profile: Profile) -> dict[Scope, BillingState]:
         states = {}
-        aliases = (profile.organization, profile.project, profile.key)
-        for depth, scope in enumerate(profile.scopes, 1):
-            path = (profile.organization, scope.name) if scope.kind == "payer" else aliases[:depth]
-            state = BillingState(scope, path)
+        for state in BillingState.for_profile(profile):
             row = db.execute("SELECT generation, code, probed FROM scopes WHERE path = ?", (state._id,)).fetchone()
-            states[scope] = BillingState(scope, path, *row) if row else state
+            states[state.scope] = BillingState(state.scope, state.path, *row) if row else state
         return states
 
     def snapshot(self, profile: Profile) -> dict[Scope, BillingState]:
