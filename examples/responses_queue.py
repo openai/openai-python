@@ -52,7 +52,7 @@ def retry_delay(headers: httpx2.Headers, attempt: int) -> float:
         if math.isfinite(ms) and ms >= 0:
             return ms / 1000
     except ValueError:
-        pass
+        pass  # A missing or malformed millisecond hint must not hide Retry-After.
     delay = duration(headers.get("retry-after", ""))
     if delay is not None:
         return delay
@@ -77,7 +77,7 @@ class Pool:
                 self.used.requests = self.used.tokens = 0
             ready = self.used.blocked_until
             if self.used.requests >= self.requests or self.used.tokens + tokens > self.tokens:
-                ready = max(ready, self.used.reset_at)
+                ready = max(ready, self.used.reset_at + random.uniform(0, 0.01))
             if ready <= now:
                 if self.used.requests == 0:
                     self.used.reset_at = now + self.window
