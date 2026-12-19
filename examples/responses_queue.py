@@ -68,28 +68,26 @@ class Pool:
     tokens: int
     window: float = 60
     used: Budget = field(default_factory=Budget, init=False)
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False)
 
     async def reserve(self, tokens: int, end: float) -> bool:
-        # Keep admission in order so a large job gets its turn after a refill.
-        # Release the lock before sending so admitted calls can run concurrently.
-        async with self.lock:
-            while (now := asyncio.get_running_loop().time()) < end:
-                if now >= self.used.reset_at:
-                    self.used.requests = self.used.tokens = 0
-                ready = self.used.blocked_until
-                if self.used.requests >= self.requests or self.used.tokens + tokens > self.tokens:
-                    ready = max(ready, self.used.reset_at)
-                if ready <= now:
-                    if self.used.requests == 0:
-                        self.used.reset_at = now + self.window
-                    self.used.requests += 1
-                    self.used.tokens += tokens
-                    return True
-                if ready >= end:
-                    break
-                await asyncio.sleep(ready - now)
-            return False
+        # On one event loop the check and charge are atomic because neither awaits.
+        # While a large job waits for a refill, smaller peers can use spare capacity.
+        while (now := asyncio.get_running_loop().time()) < end:
+            if now >= self.used.reset_at:
+                self.used.requests = self.used.tokens = 0
+            ready = self.used.blocked_until
+            if self.used.requests >= self.requests or self.used.tokens + tokens > self.tokens:
+                ready = max(ready, self.used.reset_at)
+            if ready <= now:
+                if self.used.requests == 0:
+                    self.used.reset_at = now + self.window
+                self.used.requests += 1
+                self.used.tokens += tokens
+                return True
+            if ready >= end:
+                break
+            await asyncio.sleep(ready - now)
+        return False
 
     async def run(
         self, client: AsyncOpenAI, model: str, jobs: list[Job], *, timeout: float, workers: int = 3, attempts: int = 3

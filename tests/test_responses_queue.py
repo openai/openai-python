@@ -28,10 +28,12 @@ def answer(text: str, status: str = "completed") -> httpx2.Response:
     )
 
 
-@pytest.mark.parametrize("requests,tokens", [(2, 100), (5, 40)])
-async def test_workers_reserve_both_limits_and_deliver_independent_prompts(requests: int, tokens: int) -> None:
-    pool = Pool(requests, tokens, window=0.05)
-    jobs = [Job(prompt, 4, 16) for prompt in ["a", "b", "c"]] + [Job("intact", 100, 16)]
+@pytest.mark.parametrize("requests,tokens,middle", [(2, 100, 4), (5, 40, 4), (5, 40, 24)])
+async def test_workers_reserve_both_limits_and_deliver_independent_prompts(
+    requests: int, tokens: int, middle: int
+) -> None:
+    pool = Pool(requests, tokens, window=0.2)
+    jobs = [Job("a", 4, 16), Job("b", middle, 16), Job("c", 4, 16), Job("intact", 100, 16)]
     sends: list[tuple[str, float]] = []
     two_in_flight = asyncio.Event()
     clock = asyncio.get_running_loop().time
@@ -55,6 +57,9 @@ async def test_workers_reserve_both_limits_and_deliver_independent_prompts(reque
 
     assert sorted(prompt for prompt, _ in sends) == ["a", "b", "c"]
     assert sends[-1][1] >= start + pool.window
+    if middle == 24:
+        # c fits beside a. Waiting for b to take an entire refill would strand c.
+        assert {prompt for prompt, _ in sends[:2]} == {"a", "c"}
     assert jobs[-1].state == "blocked" and jobs[-1].prompt == "intact" and jobs[-1].attempts == 0
     assert [j.response.output_text for j in jobs if j.state == "completed" and j.response] == ["a", "b", "c"]
 
