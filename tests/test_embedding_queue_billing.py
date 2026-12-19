@@ -953,8 +953,10 @@ async def test_overlap_and_reused_names_do_not_cross_tenants(
         assert [line.split()[-1] for line in notice.splitlines()] == [
             "https://platform.openai.com/api-keys",
             "https://platform.openai.com/settings/",
-            "https://platform.openai.com/settings/organization/limits",
+            "https://developers.openai.com/api/docs/guides/spend-limits",
         ]
+        assert "Confirm which API organization this request used" in notice
+        assert "owner of that organization" in notice
         assert "private" not in notice and "synthetic failure" not in notice
         other = job(sdk, 4, org="other")
         assert (await two.run([other], probe=key))["4"].attempts == 0
