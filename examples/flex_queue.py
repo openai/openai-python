@@ -77,7 +77,10 @@ async def run_flex(
     budget_seconds: float = 60,
     progress: list[Result] | None = None,
 ) -> list[Result]:
-    """Use one client, one model and one total time budget. No price-tier fallback."""
+    """Use one client, one model and one total time budget. No price-tier fallback.
+
+    If you reschedule a deferred job, keep its original deadline, earliest retry time, and remaining attempts.
+    """
     if type(max_attempts) is not int or max_attempts < 1:
         raise ValueError("max_attempts must be a positive integer")
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
@@ -126,8 +129,15 @@ async def run_flex(
                 for other in results:
                     if other.state == "deferred":
                         other.state = "paused"
-            elif directives in ([], ["true"]) and (error.status_code, error.code) in CAPACITY:
-                result.state = "deferred"
+            elif (error.status_code, error.code) in CAPACITY:
+                # error.body can omit result fields outside the nested error.
+                reply = json.loads(error.response.text.strip())
+                if error.type == "insufficient_quota" or any(
+                    reply.get(key) is not None for key in ("id", "output", "usage")
+                ):
+                    result.state = "unknown"
+                else:
+                    result.state = "deferred" if directives in ([], ["true"]) else "failed"
             else:
                 result.state = "failed"
             raise
