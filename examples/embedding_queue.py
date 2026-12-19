@@ -734,6 +734,22 @@ class QueueRunner:
             timer = loop.call_at(end, settle, waiter)
 
         def rejection(error: APIStatusError) -> Result:
+            billing = error.status_code == 429 and str(error.code) in _CONFIRMABLE_SCOPES
+            if billing:
+                # A nested billing error can hide evidence that the request was processed.
+                try:
+                    body = error.response.json()
+                except ValueError:
+                    body = None
+                expected = "billing_not_active" if error.code == "billing_not_active" else "insufficient_quota"
+                if (
+                    not isinstance(body, dict)
+                    or body.get("data") is not None
+                    or body.get("usage") is not None
+                    or error.type not in (None, expected)
+                ):
+                    pending.error = error
+                    return pending
             if error.status_code == 429 and error.code == "rate_limit_exceeded":
                 # error.body can omit vectors or usage outside the nested error.
                 # Leave ambiguous sends claimed and don't delay other jobs.
@@ -761,7 +777,8 @@ class QueueRunner:
                     if self.billing is not None
                     else job.profile._matches_scope(error.response, allow_defaults=True)
                 )
-                if not matches:
+                # The next send from a supplier can use a different key or project.
+                if not matches or (billing and job.profile.client._api_key_provider is not None):
                     return Result("failed", attempts, error)
                 if scope is None:
                     print("Payer unverified. No jobs paused.", _funding_help(str(error.code)))
@@ -790,9 +807,8 @@ class QueueRunner:
             if (
                 self.billing is not None
                 and not item.probe
-                and error.status_code == 429
+                and billing
                 and scope is not None
-                and str(error.code) in _CONFIRMABLE_SCOPES
                 and not any(h in headers for h in ("x-should-retry", "retry-after", "retry-after-ms"))
                 and job.profile._matches(error.response)
             ):

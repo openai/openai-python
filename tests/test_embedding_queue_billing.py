@@ -468,6 +468,61 @@ async def test_ambiguous_gateway_reply_stays_claimed_after_restart(tmp_path: Pat
         assert first.state == "unknown" and first.error is not None
 
 
+@pytest.mark.parametrize("stop", [False, True])
+@pytest.mark.parametrize("conflict", ["data", "usage", "type"])
+async def test_ambiguous_billing_reply_stays_claimed_without_pausing_peers(
+    tmp_path: Path, stop: bool, conflict: str
+) -> None:
+    code = "credit_balance_exhausted"
+    kind = "tokens" if conflict == "type" else "insufficient_quota"
+    body = {"error": {"code": code, "type": kind}}
+    if conflict != "type":
+        body[conflict] = response().json()[conflict]
+    calls = []
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        if len(calls) == 1:
+            return httpx2.Response(429, headers={"x-should-retry": "false"} if stop else {}, json=body)
+        return response()
+
+    billing = SharedBilling(tmp_path / "billing.db")
+    async with client(reply) as sdk:
+        first = job(sdk, 1)
+        runner = QueueRunner("synthetic", billing=billing)
+        result = (await runner.run([first]))["1"]
+        assert result.state == "unknown" and result.attempts == 1
+        assert isinstance(result.error, RateLimitError) and result.error.response.json() == body
+        before = billing.snapshot(first.profile)[Scope("payer", "b", "a")]
+        assert billing.confirm_billing_issue(result, before=before, code=code) is None
+        worker = QueueRunner("synthetic", billing=SharedBilling(billing.path))
+        results = await worker.run([first, job(sdk, 2)], workers=1)
+        assert results["1"].attempts == 0
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+        assert calls == [1, 2]
+
+
+async def test_rotating_key_denial_does_not_pause_the_next_key() -> None:
+    keys = iter(["synthetic-capped", "synthetic-funded"])
+    calls = []
+
+    async def supply_key() -> str:
+        return next(keys)
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        calls.append(json.loads(req.content)["input"][0][0])
+        return denial("key") if req.headers["authorization"] == "Bearer synthetic-capped" else response()
+
+    async with client(reply) as sdk:
+        routed = sdk.with_options(api_key=supply_key, organization="a", project="b")
+        profile = Profile(routed, "a", "b", "c")
+        jobs = [Job(str(n), [[n]], profile, "pool") for n in (1, 2)]
+        results = await QueueRunner("synthetic").run(jobs, workers=1)
+        assert results["1"].state == "failed" and isinstance(results["1"].error, RateLimitError)
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+        assert calls == [1, 2]
+
+
 @pytest.mark.parametrize("late", [False, True])
 async def test_deadline_or_observer_cannot_hide_failed_pause_write(tmp_path: Path, late: bool) -> None:
     async def reply(_req: httpx2.Request) -> httpx2.Response:
