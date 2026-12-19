@@ -139,8 +139,13 @@ async def run_flex(
                     reply.get(key) is not None for key in ("id", "output", "usage")
                 ):
                     result.state = "unknown"
+                elif len(directives) > 1 or any(
+                    "," in value or value.strip().lower() == "false" for value in directives
+                ):
+                    result.state = "failed"
                 else:
-                    result.state = "deferred" if directives in ([], ["true"]) else "failed"
+                    # A missing or unrecognized directive doesn't veto a known capacity retry.
+                    result.state = "deferred"
             else:
                 result.state = "failed"
             raise
