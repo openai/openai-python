@@ -115,7 +115,7 @@ the queue uses private SDK code.
 For `credit_balance_exhausted` and `billing_not_active`, set `Profile.payer`
 only after you verify who pays and which funding source each job uses.
 Within the API organization, give jobs the same payer alias only if both
-match. Omit it if either is unknown or can change. A funding pause also
+match. Omit it if either is unknown or can change. An automatic funding pause
 requires a trusted 429 with `x-should-retry: false`. Without that signal,
 the queue can retry. If the payer is unknown or the organization or project
 headers conflict with the profile, a funding stop ends only that job.
@@ -158,19 +158,38 @@ to try two processes offline. Each runner uses `billing=SharedBilling(path)`
 with the same private SQLite file. Rate budgets stay local. See
 [`SharedBilling`](embedding_queue.py) for the routing and storage requirements.
 
-For a paused `job`, get `result = results[job.name]`. Use `result.billing.path`
-to identify the affected scope privately. Keep the job names, progress and
-completed vectors. Choose one way to resume.
+For an automatic pause, use `pause = results[job.name].billing`.
 
-- Read `before = billing.snapshot(job.profile)[result.scope]`. Then verify
+If a job fails with `credit_balance_exhausted` or `billing_not_active` and
+no retry directive, you can pause its funding source manually. First check
+with whoever manages billing for the project. Verify that all jobs sharing
+the alias still use the same payer and funding source and are affected by
+the reported problem. If you can't verify this, leave the other jobs running.
+
+Only after verification, pass the original failed result to the same
+`SharedBilling` instance. Use the independently verified local aliases and
+error code.
+
+```python
+scope = Scope("payer", verified_payer_alias, api_organization_alias)
+pause = billing.confirm_funding_issue(results[job.name], scope=scope, code=verified_code)
+```
+
+`None` means this call didn't pause any jobs. The queue rejects mismatches
+and changes recorded since the attempt. It can't detect unrecorded changes or
+recall requests already sent. Keep the original job, progress and vectors.
+If you have a pause, use `pause.path` to identify its scope privately.
+Choose one way to resume.
+
+- Read `before = billing.snapshot(job.profile)[pause.scope]`. Then verify
   a balance or cap change for that scope. Call `billing.confirm_change(before)`.
   If it returns `False`, read a new snapshot and verify again.
 - Without a verified change, try one paused job with
-  `trial = await runner.run([job], probe=result.billing)`. A complete result
+  `trial = await runner.run([job], probe=pause)`. A complete result
   lifts the pause. Keep `trial[job.name].output` and don't send that job
   again. A failed or uncertain probe requires a verified change.
 
-Requeue only the remaining paused jobs within their original deadlines.
+Requeue only known rejections or unsent jobs within their original deadlines.
 Before marking a job `unsent`, make sure no worker can still send it and
 no earlier attempt reached the service.
 

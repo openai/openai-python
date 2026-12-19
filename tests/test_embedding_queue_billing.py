@@ -101,6 +101,92 @@ def peer(path: Path, probe: BillingState | None = None, *, race: bool = False) -
             process.join(5)
 
 
+@pytest.mark.parametrize("code", ["credit_balance_exhausted", "billing_not_active"])
+@pytest.mark.parametrize("probe", [True, False])
+async def test_confirmed_funding_issue_without_a_stop_header(tmp_path: Path, code: str, probe: bool) -> None:
+    calls = []
+    funded = False
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append(number)
+        return response(429, code) if number in (1, 2) and not funded else response()
+
+    billing = SharedBilling(tmp_path / "billing.db")
+    first = QueueRunner("synthetic", billing=billing, max_attempts=1)
+    second = QueueRunner("synthetic", billing=SharedBilling(billing.path))
+    async with client(reply) as sdk:
+        denied = job(sdk, 1)
+        sibling = job(sdk, 2, project="another")
+        other = job(sdk, 3, key="other", payer="other")
+        failed = (await first.run([denied]))["1"]
+        assert failed.state == "failed" and failed.billing is None
+        scope = Scope("payer", "b", "a")
+        assert billing.snapshot(denied.profile)[scope].code is None
+        pause = billing.confirm_funding_issue(failed, scope=scope, code=code)
+        assert pause and pause.scope == scope and pause.code == code
+        results = await second.run([sibling, other], workers=1)
+        assert results["2"].billing == pause and results["2"].attempts == 0
+        assert results["3"].output and results["3"].output.data[0].embedding == [0.5]
+        assert calls == [1, 3]
+        funded = True
+        if not probe:
+            assert billing.confirm_change(pause)
+        resumed = (await second.run([sibling], probe=pause if probe else None))["2"]
+        assert resumed.output and resumed.output.data[0].embedding == [0.5]
+        assert billing.confirm_funding_issue(failed, scope=scope, code=code) is None
+        saved = (await first.run([denied]))["1"]
+        assert saved.output and saved.output.data[0].embedding == [0.5]
+        assert calls == [1, 3, 2, 1]
+
+
+async def test_funding_confirmation_cannot_switch_scope_or_undo_a_change(tmp_path: Path) -> None:
+    code = "credit_balance_exhausted"
+    scope = Scope("payer", "b", "a")
+    billing = SharedBilling(tmp_path / "billing.db")
+    replies = iter([response(429, code), response()])
+    async with client(lambda _: next(replies)) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, max_attempts=1)
+        denied = job(sdk, 1)
+        failed = (await runner.run([denied]))["1"]
+        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "other"), code=code) is None
+        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "other", "a"), code=code) is None
+        assert billing.confirm_funding_issue(failed, scope=scope, code="billing_not_active") is None
+        other = SharedBilling(tmp_path / "other.db")
+        assert other.confirm_funding_issue(failed, scope=scope, code=code) is None
+        peer_billing = SharedBilling(billing.path)
+        assert peer_billing.confirm_change(peer_billing.snapshot(denied.profile)[scope])
+        assert billing.confirm_funding_issue(failed, scope=scope, code=code) is None
+        peer_result = (await runner.run([job(sdk, 2)]))["2"]
+        assert peer_result.output and peer_result.output.data[0].embedding == [0.5]
+
+
+@pytest.mark.parametrize(
+    "code,payer,headers",
+    [
+        ("credit_balance_exhausted", None, {}),
+        ("credit_balance_exhausted", "b", {"openai-project": "other"}),
+        ("billing_not_active", "b", {"openai-organization": "other"}),
+        ("credit_balance_exhausted", "b", {"x-should-retry": "true"}),
+        ("billing_not_active", "b", {"retry-after": "0"}),
+        ("insufficient_quota", "b", {}),
+        ("rate_limit_exceeded", "b", {}),
+    ],
+)
+async def test_ineligible_denial_cannot_be_confirmed_as_a_funding_issue(
+    tmp_path: Path, code: str, payer: str | None, headers: dict[str, str]
+) -> None:
+    replies = iter([response(429, code, **headers), response()])
+    billing = SharedBilling(tmp_path / "billing.db")
+    async with client(lambda _: next(replies)) as sdk:
+        runner = QueueRunner("synthetic", billing=billing, max_attempts=1)
+        failed = (await runner.run([job(sdk, 1, payer=payer)]))["1"]
+        assert failed.state == "failed"
+        assert billing.confirm_funding_issue(failed, scope=Scope("payer", "b", "a"), code=code) is None
+        received = (await runner.run([job(sdk, 2)]))["2"]
+        assert received.output and received.output.data[0].embedding == [0.5]
+
+
 @pytest.mark.parametrize("already_paused", [True, False])
 @pytest.mark.parametrize("scope", [Scope("key", "c"), Scope("payer", "b", "a")])
 async def test_old_reply_after_funding_cannot_pause_new_work(

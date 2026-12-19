@@ -203,6 +203,9 @@ class Result:
     output: CreateEmbeddingResponse | None = None
     billing: BillingState | None = field(default=None, repr=False)
     _claim: object | None = field(default=None, init=False, repr=False, compare=False)
+    _funding_denial: tuple[SharedBilling, BillingState, str] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
 
 def has_all_embeddings(body: object, count: int) -> bool:
@@ -306,15 +309,19 @@ class SharedBilling:
     Only share Profile.payer across projects if you verified that they use
     the same payer and funding source. Omit it if unsure or if either can change.
     A funding denial then fails the job without pausing other jobs.
-    For a payer pause, result.billing.path contains the API organization
-    and the verified payer. Keep these aliases private.
-    Use show_billing_notice(result.billing.code) to show the fixed link again.
+    For an automatic pause, use pause = result.billing. If a final funding
+    denial has no retry directive, use confirm_funding_issue(result, scope=...,
+    code=...) only after verifying that the same issue still affects this
+    funding source. It returns a pause or None.
+    For a payer pause, pause.path contains the API organization and the
+    verified payer. Keep these aliases private.
+    Use show_billing_notice(pause.code) to show the fixed link again.
     Read snapshot(profile)[scope] before you independently verify a balance
     or limit change for that exact scope.
     Then pass the snapshot to confirm_change(). If it returns False, check
     again. Local generations cannot tell you how current a remote balance is.
 
-    Without a verified change, run([job], probe=paused_result.billing) allows
+    Without a verified change, run([job], probe=pause) allows
     one attempt on a paused job. Only a complete result lifts that pause.
     A failed or uncertain probe requires a verified change.
 
@@ -387,6 +394,19 @@ class SharedBilling:
     def confirm_change(self, before: BillingState) -> bool:
         """Call only after verifying a balance or cap change for this scope. False means verify again."""
         return self._change(before, None) is not None
+
+    def confirm_funding_issue(self, result: Result, *, scope: Scope, code: str) -> BillingState | None:
+        """Pause only after independently verifying this funding source still has this issue."""
+        if result.state != "failed" or result._funding_denial is None:
+            return None
+        store, before, denied = result._funding_denial
+        if store is not self or scope != before.scope or code != denied:
+            return None
+        # A change recorded since dispatch must win over a late confirmation.
+        pause = self._change(before, code)
+        if pause:
+            show_billing_notice(code)
+        return pause
 
     def _deadline(self, job: Job, end: float, *, start: bool) -> float:
         with self._transaction(end, write=start) as db:
@@ -722,7 +742,18 @@ class QueueRunner:
                 return Result("failed", attempts, error)
             retry_at = pace_pool(error)
             if item.probe or retry_at >= end or attempts == self.max_attempts:
-                return Result("failed", attempts, error)
+                failed = Result("failed", attempts, error)
+                if (
+                    self.billing is not None
+                    and not item.probe
+                    and error.status_code == 429
+                    and scope is not None
+                    and scope.kind == "payer"
+                    and not any(h in headers for h in ("x-should-retry", "retry-after", "retry-after-ms"))
+                    and job.profile._matches(error.response)
+                ):
+                    failed._funding_denial = (self.billing, item.dispatch[scope], str(error.code))
+                return failed
             return Result("deferred", attempts, error)
 
         def pace_pool(error: APIStatusError, *, require_retry_after: bool = False) -> float:
