@@ -55,10 +55,19 @@ BILLING_SCOPES = {
     "project_spend_limit_exceeded": "project",
     "api_key_spend_limit_exceeded": "key",
 }
-FUNDING_HELP = (
-    "Confirm which organization pays for this project before selecting it. "
-    "See https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries"
-)
+
+
+def _funding_help(code: str) -> str:
+    confirm = "Confirm which organization pays for this request and which funding source it uses. "
+    if code == "billing_not_active":
+        return (
+            confirm + "Select that organization and review payment details in Billing settings. "
+            "If billing stays inactive, contact support at https://help.openai.com/en/articles/6614161-how-can-i-contact-support"
+        )
+    return (
+        confirm + "If that balance is depleted, add credits in that organization's Billing settings. "
+        "See https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries"
+    )
 
 
 def show_billing_notice(code: str) -> None:
@@ -68,7 +77,7 @@ def show_billing_notice(code: str) -> None:
     elif code == "project_spend_limit_exceeded":
         print("Paused project jobs. Select the project and review its limits at https://platform.openai.com/settings/")
     elif BILLING_SCOPES.get(code) == "payer":
-        print("Paused jobs for this payer in the API organization.", FUNDING_HELP)
+        print("Paused jobs using this funding source in the API organization.", _funding_help(code))
     else:
         print(
             "Paused organization jobs. Select the API organization and review its limits at "
@@ -134,12 +143,15 @@ class Profile:
         # The SDK removes credentials from errors. Check successful probes against the fixed key.
         if response.is_success and request.headers.get("authorization") != f"Bearer {self.client.api_key}":
             return False
+        return self._matches_scope(response)
+
+    def _matches_scope(self, response: httpx2.Response) -> bool:
         for name, expected, alias in (
             ("openai-organization", self.client.organization, self.organization),
             ("openai-project", self.client.project, self.project),
         ):
             identity = expected or alias
-            if request.headers.get(name) != expected or response.headers.get(name, identity) != identity:
+            if response.request.headers.get(name) != expected or response.headers.get(name, identity) != identity:
                 return False
         return True
 
@@ -676,10 +688,11 @@ class QueueRunner:
             # Trust this signal only from your configured OpenAI endpoint.
             # A code/type alone, especially insufficient_quota, is ambiguous.
             if error.status_code == 429 and stop and kind is not None:
-                if self.billing is not None and not job.profile._matches(error.response):
+                matches = job.profile._matches if self.billing is not None else job.profile._matches_scope
+                if not matches(error.response):
                     return Result("failed", attempts, error)
                 if scope is None:
-                    print("Payer unverified. No jobs paused.", FUNDING_HELP)
+                    print("Payer unverified. No jobs paused.", _funding_help(str(error.code)))
                     return Result("failed", attempts, error)
                 if self.billing is not None:
                     progress[job.name] = Result("failed", attempts, error)

@@ -369,6 +369,8 @@ async def test_unknown_payer_does_not_stop_other_projects(
         assert results["1"].state == "failed" and results["1"].error
         notice = capsys.readouterr().out
         assert "Paused" not in notice and "Confirm which organization pays" in notice
+        assert "review payment details" in notice
+        assert "https://help.openai.com/en/articles/6614161-how-can-i-contact-support" in notice
         assert "platform.openai.com" not in notice
 
 
@@ -839,6 +841,43 @@ async def test_unconfirmed_or_mismatched_denial_cannot_pause(
         results = await runner.run([job(sdk, 1), job(sdk, 2)], workers=1)
         assert results["1"].state == "failed" and results["1"].error
         assert results["2"].state == "completed"
+
+
+@pytest.mark.parametrize("header", ["openai-project", "openai-organization"])
+@pytest.mark.parametrize("code", ["credit_balance_exhausted", "billing_not_active", "project_spend_limit_exceeded"])
+async def test_local_billing_denial_for_another_scope_leaves_peers_running(
+    header: str, code: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    replies = iter([response(429, code, **{"x-should-retry": "false", header: "other"}), response()])
+    async with client(lambda _: next(replies)) as sdk:
+        results = await QueueRunner("synthetic").run([job(sdk, 1), job(sdk, 2)], workers=1)
+        assert results["1"].state == "failed" and results["1"].attempts == 1
+        assert isinstance(results["1"].error, RateLimitError)
+        assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+        assert not capsys.readouterr().out
+
+
+async def test_local_billing_pause_uses_client_ids_and_only_the_matching_funding_source() -> None:
+    replies = iter(
+        [
+            response(
+                429,
+                "credit_balance_exhausted",
+                **{"x-should-retry": "false", "openai-organization": "a", "openai-project": "b"},
+            ),
+            response(),
+        ]
+    )
+    async with client(lambda _: next(replies)) as sdk:
+        sdk = sdk.with_options(base_url="https://queue.test/v1")
+        jobs = [
+            replace(item, profile=replace(item.profile, organization="org-alias", project="project-alias"))
+            for item in (job(sdk, 1), job(sdk, 2), job(sdk, 3, key="d", payer="other"))
+        ]
+        results = await QueueRunner("synthetic").run(jobs, workers=1)
+        assert results["1"].scope == results["2"].scope == Scope("payer", "b", "org-alias")
+        assert results["2"].state == "paused" and results["2"].attempts == 0
+        assert results["3"].output and results["3"].output.data[0].embedding == [0.5]
 
 
 @pytest.mark.parametrize("config", ["other endpoint", "credential alias", "override", "hook"])
