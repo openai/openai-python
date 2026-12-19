@@ -145,9 +145,11 @@ class Profile:
         # The SDK removes credentials from errors. Check successful probes against the fixed key.
         if response.is_success and request.headers.get("authorization") != f"Bearer {self.client.api_key}":
             return False
-        return self._matches_scope(response)
+        return self._matches_scope(response, endpoint=endpoint)
 
-    def _matches_scope(self, response: httpx2.Response, *, allow_defaults: bool = False) -> bool:
+    def _matches_scope(
+        self, response: httpx2.Response, *, allow_defaults: bool = False, endpoint: str = "embeddings"
+    ) -> bool:
         for name, expected, alias in (
             ("openai-organization", self.client.organization, self.organization),
             ("openai-project", self.client.project, self.project),
@@ -161,12 +163,12 @@ class Profile:
                 return False
             if response.headers.get(name, identity) == identity:
                 continue
-            if name != "openai-organization" or not self._matches_organization_name(response):
+            if name != "openai-organization" or not self._matches_organization_name(response, endpoint):
                 return False
         return True
 
-    def _matches_organization_name(self, response: httpx2.Response) -> bool:
-        # Embeddings can echo a name instead of the requested organization ID.
+    def _matches_organization_name(self, response: httpx2.Response, endpoint: str) -> bool:
+        # The API can echo a name instead of the requested organization ID.
         # A name is not unique. Require both configured IDs and the exact project echo.
         org, project, name = self.client.organization, self.client.project, self.organization_name
         if (
@@ -181,7 +183,7 @@ class Profile:
             (response.is_success or response.status_code == 429)
             and not response.history
             and request.method == "POST"
-            and str(request.url.copy_with(query=None)) == "https://api.openai.com/v1/embeddings"
+            and str(request.url.copy_with(query=None)) == f"https://api.openai.com/v1/{endpoint}"
             and request.headers.get_list("openai-organization") == [org]
             and request.headers.get_list("openai-project") == [project]
             and response.headers.get_list("openai-organization") == [name]

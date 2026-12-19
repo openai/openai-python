@@ -240,3 +240,30 @@ async def test_in_flight_result_survives_and_a_late_denial_cannot_undo_a_change(
         await pool.run(sdk, "mock", [accepted, stale, later], workers=1, profile=profile, timeout=2)
         assert accepted.attempts == 1 and stale.state == "rejected"
         assert later.response and later.response.output_text == "later"
+
+
+@pytest.mark.parametrize("named_denial", [True, False])
+async def test_verified_organization_name_and_project_match_denials_and_probe_text(named_denial: bool) -> None:
+    first, probe, held = [Job(name, 1, 16) for name in ("first", "probe", "held")]
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        text = json.loads(request.content)["input"]
+        if text == "first":
+            result = httpx2.Response(
+                429, headers={"x-should-retry": "false"}, json={"error": {"code": "credit_balance_exhausted"}}
+            )
+        else:
+            result = answer(text)
+        result.headers["openai-organization"] = "name" if named_denial or text != "first" else "org"
+        result.headers["openai-project"] = "project"
+        return result
+
+    async with client(httpx2.MockTransport(reply)) as sdk:
+        pool = Pool(3, 60)
+        profile = Profile(sdk, "org", "project", "key", payer="source", organization_name="name")
+        await pool.run(sdk, "mock", [first, held], profile=profile, workers=1, timeout=2)
+        assert first.billing and held.attempts == 0
+        await pool.run(sdk, "mock", [probe], profile=profile, probe=first.billing, timeout=2)
+        assert probe.response and probe.response.output_text == "probe"
+        await pool.run(sdk, "mock", [held], profile=profile, timeout=2)
+        assert held.response and held.response.output_text == "held"
