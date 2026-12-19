@@ -109,6 +109,8 @@ class Profile:
     # Share this alias only across projects with the same verified payer and funding source.
     # Omit if unsure. The API organization alone does not identify who pays.
     payer: str | None = field(default=None, repr=False)
+    # Optional, independently verified organization name returned by the API.
+    organization_name: str | None = field(default=None, repr=False)
 
     @property
     def scopes(self) -> tuple[Scope, ...]:
@@ -138,20 +140,22 @@ class Profile:
         ):
             raise _NoSend("Use trusted aliases, a fixed OpenAI API key and no redirects or routing overrides")
 
-    def _matches(self, response: httpx2.Response) -> bool:
+    def _matches(self, response: httpx2.Response, *, endpoint: str = "embeddings") -> bool:
         request = response.request
         if (
             request.method != "POST"
-            or str(request.url.copy_with(query=None)) != "https://api.openai.com/v1/embeddings"
+            or str(request.url.copy_with(query=None)) != f"https://api.openai.com/v1/{endpoint}"
             or response.history
         ):
             return False
         # The SDK removes credentials from errors. Check successful probes against the fixed key.
         if response.is_success and request.headers.get("authorization") != f"Bearer {self.client.api_key}":
             return False
-        return self._matches_scope(response)
+        return self._matches_scope(response, endpoint=endpoint)
 
-    def _matches_scope(self, response: httpx2.Response, *, allow_defaults: bool = False) -> bool:
+    def _matches_scope(
+        self, response: httpx2.Response, *, allow_defaults: bool = False, endpoint: str = "embeddings"
+    ) -> bool:
         for name, expected, alias in (
             ("openai-organization", self.client.organization, self.organization),
             ("openai-project", self.client.project, self.project),
@@ -161,9 +165,36 @@ class Profile:
             if allow_defaults and expected is None and sent is not None and alias.strip():
                 expected = alias
             identity = expected or alias
-            if sent != expected or response.headers.get(name, identity) != identity:
+            if sent != expected:
+                return False
+            if response.headers.get(name, identity) == identity:
+                continue
+            if name != "openai-organization" or not self._matches_organization_name(response, endpoint):
                 return False
         return True
+
+    def _matches_organization_name(self, response: httpx2.Response, endpoint: str) -> bool:
+        # The API can echo a name instead of the requested organization ID.
+        # A name is not unique. Require both configured IDs and the exact project echo.
+        org, project, name = self.client.organization, self.client.project, self.organization_name
+        if (
+            not org
+            or not project
+            or not name
+            or not all(v.isprintable() and v == v.strip() for v in (org, project, name))
+        ):
+            return False
+        request = response.request
+        return (
+            (response.is_success or response.status_code == 429)
+            and not response.history
+            and request.method == "POST"
+            and str(request.url.copy_with(query=None)) == f"https://api.openai.com/v1/{endpoint}"
+            and request.headers.get_list("openai-organization") == [org]
+            and request.headers.get_list("openai-project") == [project]
+            and response.headers.get_list("openai-organization") == [name]
+            and response.headers.get_list("openai-project") == [project]
+        )
 
 
 @dataclass(frozen=True)
@@ -174,6 +205,13 @@ class BillingState:
     generation: int = 0
     code: str | None = None
     probed: bool = False
+
+    @staticmethod
+    def for_profile(profile: Profile) -> Iterable[BillingState]:
+        aliases = (profile.organization, profile.project, profile.key)
+        for depth, scope in enumerate(profile.scopes, 1):
+            path = (profile.organization, scope.name) if scope.kind == "payer" else aliases[:depth]
+            yield BillingState(scope, path)
 
     @property
     def _id(self) -> str:
@@ -346,6 +384,11 @@ class SharedBilling:
     differ from account IDs, set organization and project on the client. Use
     a trusted transport without retries, redirects or HTTP hooks.
 
+    If the API returns an organization name, set Profile.organization_name only
+    after independently verifying it for the client's organization and project
+    IDs. Keep the name private. Reverify after a name, routing or funding change.
+    A returned name never establishes who pays or which jobs share a scope.
+
     Only share Profile.payer across projects if you verified that they use
     the same payer and funding source. Omit it if unsure or if either can change.
     A funding denial then fails the job without pausing other jobs.
@@ -404,12 +447,9 @@ class SharedBilling:
     @staticmethod
     def _read(db: sqlite3.Connection, profile: Profile) -> dict[Scope, BillingState]:
         states = {}
-        aliases = (profile.organization, profile.project, profile.key)
-        for depth, scope in enumerate(profile.scopes, 1):
-            path = (profile.organization, scope.name) if scope.kind == "payer" else aliases[:depth]
-            state = BillingState(scope, path)
+        for state in BillingState.for_profile(profile):
             row = db.execute("SELECT generation, code, probed FROM scopes WHERE path = ?", (state._id,)).fetchone()
-            states[scope] = BillingState(scope, path, *row) if row else state
+            states[state.scope] = BillingState(state.scope, state.path, *row) if row else state
         return states
 
     def snapshot(self, profile: Profile) -> dict[Scope, BillingState]:
