@@ -125,7 +125,9 @@ command from the parent folder.
 
 For SDK-managed retries, [observe the planned waits](../README.md#observing-retries).
 The queue manages its own waits, so they don't trigger `on_retry`. A planned
-retry can be cancelled before a send.
+retry can be cancelled before a send. The queue records the reply before
+calling `on_call_finished`. Cancellation or the deadline can interrupt the
+callback. Retest after SDK upgrades because the queue uses private callback code.
 
 ### Queue embeddings offline
 

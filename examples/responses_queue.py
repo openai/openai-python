@@ -12,10 +12,12 @@ import random
 import asyncio
 from collections import deque
 from dataclasses import field, dataclass
+from collections.abc import Callable
 
+import anyio
 import httpx2
 
-from openai import AsyncOpenAI, OpenAIError, RateLimitError
+from openai import AsyncOpenAI, OpenAIError, RateLimitError, CallFinishedEvent, _retry
 from openai.types.responses import Response
 from examples.embedding_queue import Budget, duration
 from examples.stateless_responses import completed_output
@@ -75,8 +77,8 @@ class Pool:
     window: float = 60
     used: Budget = field(default_factory=Budget, init=False)
 
-    async def reserve(self, pending: deque[Job], end: float) -> Job | None:
-        while pending and (now := asyncio.get_running_loop().time()) < end:
+    async def reserve(self, pending: deque[Job], end: float, stopped: Callable[[], bool]) -> Job | None:
+        while pending and not stopped() and (now := asyncio.get_running_loop().time()) < end:
             ready = self.used.blocked_until
             if ready <= now:
                 if now >= self.used.reset_at:
@@ -106,7 +108,7 @@ class Pool:
             raise ValueError("Set a finite positive deadline for this submission")
         clock = asyncio.get_running_loop().time
         end = clock() + timeout
-        create = client.with_options(max_retries=0).responses.with_raw_response.create
+        observer = client._on_call_finished
         pending: deque[Job] = deque()
         for job in jobs:
             if job.state != "unsent":
@@ -119,14 +121,22 @@ class Pool:
                 pending.append(job)
 
         async def worker() -> None:
-            while (job := await self.reserve(pending, end)) is not None:
+            events: list[CallFinishedEvent] = []
+            sdk = client.with_options(max_retries=0, on_call_finished=events.append if observer is not None else None)
+            while pending:
+                # Let the caller cancel on a reply before we charge the next job.
+                await asyncio.sleep(0)
+                job = await self.reserve(pending, end, signal.done)
+                if job is None:
+                    return
                 job.attempts += 1
                 job.state, job.error = "unknown", None
                 try:
-                    reply = await asyncio.wait_for(
-                        create(model=model, input=job.prompt, max_output_tokens=job.max_output_tokens, store=False),
-                        timeout=end - clock(),
-                    )
+                    # Receive the reply in this task so cancellation can't race a finished child task.
+                    with anyio.fail_after(end - clock()):
+                        reply = await sdk.responses.with_raw_response.create(
+                            model=model, input=job.prompt, max_output_tokens=job.max_output_tokens, store=False
+                        )
                 except RateLimitError as error:
                     job.error = error
                     if error.code != "rate_limit_exceeded":
@@ -153,7 +163,7 @@ class Pool:
                     self.used.blocked_until = max(self.used.blocked_until, clock() + delay)
                     if job.attempts < attempts:
                         pending.append(job)
-                except (OpenAIError, asyncio.TimeoutError) as error:
+                except (OpenAIError, TimeoutError) as error:
                     job.error = error
                 else:
                     try:
@@ -162,15 +172,25 @@ class Pool:
                             job.receive(reply.parse(to=Response), body)
                     except (ValueError, OpenAIError) as error:
                         job.error = error  # A send with no usable reply stays unknown.
+                finally:
+                    # Record the result before a slow observer can exhaust the deadline.
+                    if observer is not None and events:
+                        event = events.pop()
+                        stopping = signal.done() or event.outcome == "cancelled"
+                        with anyio.move_on_after(0 if stopping else end - clock()):
+                            await _retry.notify_async(observer, event)
 
         tasks = [asyncio.create_task(worker()) for _ in range(min(workers, len(pending)))]
+        group = asyncio.gather(*tasks)
+        # Stop admission before cancelling workers. A transport may still return a reply.
+        signal = asyncio.shield(group)
         try:
-            await asyncio.gather(*tasks)
+            await signal
         finally:
             # A cancelled worker can leave siblings running. Stop them before releasing unsent jobs.
             for task in tasks:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(group, *tasks, return_exceptions=True)
             for job in pending:
                 if job.state == "waiting":
                     job.state = "unsent"

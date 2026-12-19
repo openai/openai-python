@@ -6,8 +6,10 @@ import asyncio
 import httpx2
 import pytest
 
-from openai import RetryEvent, AsyncOpenAI, RateLimitError
+from openai import RetryEvent, AsyncOpenAI, RateLimitError, CallFinishedEvent
+from examples.embedding_queue import Result
 from examples.responses_queue import Job, Pool
+from tests.test_embedding_queue import run_with_jitter
 
 
 def answer(text: str, status: str = "completed") -> httpx2.Response:
@@ -32,19 +34,18 @@ def answer(text: str, status: str = "completed") -> httpx2.Response:
 async def test_workers_reserve_both_limits_and_deliver_independent_prompts(
     monkeypatch: pytest.MonkeyPatch, requests: int, tokens: int, middle: int
 ) -> None:
-    monkeypatch.setattr("examples.responses_queue.random.uniform", lambda _a, _b: 0.009)
     pool = Pool(requests, tokens, window=0.2)
     # Put more full-window jobs ahead of c than there are free workers.
     between = [Job(name, middle, 16) for name in (["b1", "b2", "b3"] if middle == 24 else ["b"])]
     jobs = [Job("a", 4, 16), *between, Job("c", 4, 16), Job("intact", 100, 16)]
     sends: list[tuple[str, float]] = []
     two_in_flight = asyncio.Event()
-    clock = asyncio.get_running_loop().time
+    loop = asyncio.get_running_loop()
 
     async def reply(request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         assert request.url.path == "/v1/responses" and body["max_output_tokens"] == 16
-        sends.append((body["input"], clock()))
+        sends.append((body["input"], loop.time()))
         if len(sends) == 2:
             two_in_flight.set()
         await two_in_flight.wait()
@@ -55,10 +56,15 @@ async def test_workers_reserve_both_limits_and_deliver_independent_prompts(
         base_url="https://queue.test/v1",
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
     ) as sdk:
-        start = clock()
-        await pool.run(sdk, "synthetic", jobs, timeout=3)
+
+        async def run() -> dict[str, Result]:
+            await pool.run(sdk, "synthetic", jobs, timeout=3)
+            return {}  # The Responses queue keeps its results on the jobs.
+
+        await run_with_jitter(monkeypatch, run(), jitter=(0.009,))
 
     expected = [job.prompt for job in jobs[:-1]]
+    start = sends[0][1]
     assert sorted(prompt for prompt, _ in sends) == expected
     assert sends[-1][1] >= start + pool.window + 0.009
     if middle == 24:
@@ -230,3 +236,51 @@ async def test_cancelled_worker_cannot_send_a_job_reported_as_unsent() -> None:
 
     assert sorted(sends) == ["active", "cancelled", "later"]
     assert jobs[-1].state == "completed" and jobs[-1].response and jobs[-1].response.output_text == "later"
+
+
+@pytest.mark.parametrize("stop", ["reply", "late", "observer", "deadline"])
+async def test_stop_keeps_received_text_without_starting_another_prompt(stop: str) -> None:
+    jobs = [Job(name, 4, 16) for name in ("first", "later")]
+    ready = asyncio.Event()
+    sends: list[str] = []
+    observed: list[CallFinishedEvent] = []
+
+    async def reply(request: httpx2.Request) -> httpx2.Response:
+        prompt = json.loads(request.content)["input"]
+        sends.append(prompt)
+        if prompt == "first" and stop in ("reply", "late"):
+            ready.set()
+            if stop == "late":
+                with pytest.raises(asyncio.CancelledError):
+                    await asyncio.Event().wait()
+        return answer(prompt)
+
+    async def finished(event: CallFinishedEvent) -> None:
+        observed.append(event)
+        if stop in ("observer", "deadline") and len(observed) == 1:
+            ready.set()
+            await asyncio.Event().wait()
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        on_call_finished=finished,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        pool = Pool(requests=2, tokens=40)
+        run = asyncio.create_task(pool.run(sdk, "synthetic", jobs, workers=1, timeout=0.5 if stop == "deadline" else 3))
+        if stop == "deadline":
+            await run
+        else:
+            await ready.wait()
+            run.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await run
+        assert sends == ["first"]
+        assert jobs[0].state == "completed" and jobs[0].response and jobs[0].response.output_text == "first"
+        assert jobs[1].state == "unsent" and jobs[1].attempts == 0
+        await pool.run(sdk, "synthetic", jobs, timeout=3)
+
+    assert sends == ["first", "later"]
+    assert jobs[1].response and jobs[1].response.output_text == "later"
+    assert [(event.outcome, event.attempts_sent) for event in observed] == [("success", 1), ("success", 1)]
