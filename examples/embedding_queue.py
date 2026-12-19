@@ -145,13 +145,17 @@ class Profile:
             return False
         return self._matches_scope(response)
 
-    def _matches_scope(self, response: httpx2.Response) -> bool:
+    def _matches_scope(self, response: httpx2.Response, *, allow_defaults: bool = False) -> bool:
         for name, expected, alias in (
             ("openai-organization", self.client.organization, self.organization),
             ("openai-project", self.client.project, self.project),
         ):
+            sent = response.request.headers.get(name)
+            # Local default headers must match an independently configured ID.
+            if allow_defaults and expected is None and sent is not None and alias.strip():
+                expected = alias
             identity = expected or alias
-            if response.request.headers.get(name) != expected or response.headers.get(name, identity) != identity:
+            if sent != expected or response.headers.get(name, identity) != identity:
                 return False
         return True
 
@@ -688,8 +692,12 @@ class QueueRunner:
             # Trust this signal only from your configured OpenAI endpoint.
             # A code/type alone, especially insufficient_quota, is ambiguous.
             if error.status_code == 429 and stop and kind is not None:
-                matches = job.profile._matches if self.billing is not None else job.profile._matches_scope
-                if not matches(error.response):
+                matches = (
+                    job.profile._matches(error.response)
+                    if self.billing is not None
+                    else job.profile._matches_scope(error.response, allow_defaults=True)
+                )
+                if not matches:
                     return Result("failed", attempts, error)
                 if scope is None:
                     print("Payer unverified. No jobs paused.", _funding_help(str(error.code)))

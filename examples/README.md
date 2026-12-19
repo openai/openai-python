@@ -107,8 +107,10 @@ job starts. Tokenize inputs for the runner's model. Set the runner's
 
 Use consistent local names for the organization, project, and key in each
 `Profile`. If those names differ from the account IDs, set `organization`
-and `project` on the client. Keep credentials out of names. Retest after
-SDK upgrades because the queue uses private SDK code.
+and `project` on the client. Without shared billing, routing headers in
+`default_headers` must match those IDs. Shared billing prohibits these
+overrides. Keep credentials out of names. Retest after SDK upgrades because
+the queue uses private SDK code.
 
 For `credit_balance_exhausted` and `billing_not_active`, set `Profile.payer`
 only after you verify who pays and which funding source each job uses.

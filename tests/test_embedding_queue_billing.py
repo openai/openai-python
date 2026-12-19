@@ -880,7 +880,41 @@ async def test_local_billing_pause_uses_client_ids_and_only_the_matching_funding
         assert results["3"].output and results["3"].output.data[0].embedding == [0.5]
 
 
-@pytest.mark.parametrize("config", ["other endpoint", "credential alias", "override", "hook"])
+@pytest.mark.parametrize(
+    "sent,echo,project,payer,paused",
+    [
+        ("b", "b", None, "verified", True),
+        ("b", None, None, "verified", True),
+        ("other", "b", None, "verified", False),
+        ("b", "other", None, "verified", False),
+        ("other", "other", None, "verified", False),
+        ("b", "b", "other", "verified", False),
+        ("b", "b", None, None, False),
+    ],
+)
+async def test_local_default_headers_cannot_choose_the_billing_scope(
+    sent: str, echo: str | None, project: str | None, payer: str | None, paused: bool
+) -> None:
+    headers = {"x-should-retry": "false"}
+    if echo is not None:
+        headers.update({"openai-organization": "a", "openai-project": echo})
+    rejection = response(429, "credit_balance_exhausted", **headers)
+    replies = iter([rejection, response()])
+    async with client(lambda _: next(replies)) as sdk:
+        sdk = sdk.with_options(project=project, default_headers={"OpenAI-Organization": "a", "OpenAI-Project": sent})
+        profile = Profile(sdk, "a", "b", "c", payer=payer)
+        jobs = [Job(str(i), [[i]], profile, "pool") for i in (1, 2)]
+        results = await QueueRunner("synthetic").run(jobs, workers=1)
+        assert results["1"].attempts == 1
+        if paused:
+            assert results["1"].scope == results["2"].scope == Scope("payer", "verified", "a")
+            assert results["2"].state == "paused" and results["2"].attempts == 0
+        else:
+            assert results["1"].state == "failed" and isinstance(results["1"].error, RateLimitError)
+            assert results["2"].output and results["2"].output.data[0].embedding == [0.5]
+
+
+@pytest.mark.parametrize("config", ["other endpoint", "credential alias", "override", "matching project", "hook"])
 async def test_require_trusted_profile_before_any_send(tmp_path: Path, config: str) -> None:
     calls = []
 
@@ -894,6 +928,8 @@ async def test_require_trusted_profile_before_any_send(tmp_path: Path, config: s
             sdk = sdk.with_options(base_url="https://untrusted.test/v1")
         elif config == "override":
             sdk = sdk.with_options(default_headers={"Authorization": "Bearer synthetic-other"})
+        elif config == "matching project":
+            sdk = sdk.with_options(default_headers={"OpenAI-Project": "b"})
         elif config == "hook":
 
             async def swap_key(request: httpx2.Request) -> None:
