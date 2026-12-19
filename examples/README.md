@@ -465,16 +465,22 @@ credentials or network access. Both set `max_retries=0`.
 Pass `run_flex` one `AsyncOpenAI` client, one Flex model, and nonempty text
 inputs you can safely resend. Use a separate queue for each billing profile.
 The queue stays on Flex and retries only known capacity errors. It honors
-server delays and adds jitter. Each job gets three attempts by default.
-The queue has 60 seconds in total.
+server delays and adds jitter. By default, each job gets up to three SDK
+calls and all jobs share a 60-second deadline. `attempts` counts SDK calls.
+A credential refresh or a transport retry can send another HTTP request.
 
 To keep results after cancellation, pass a fresh empty list as `progress`.
-Save it before exiting. The queue runs in memory.
+Save it before exiting. The queue runs in memory. Calling `run_flex` again
+resets the deadline and attempt count. If you requeue a job, track its
+original deadline, remaining attempts and earliest retry time outside the
+queue. If you receive `Retry-After: 300` with 60 seconds left, don't retry
+that job. Other ready jobs can still run.
 
 | State | What to do |
 | --- | --- |
+| `completed` | Check `result.response` for the expected result or a refusal. Confirm receipt before counting the job as complete. |
 | `paused` | Fix billing before resubmitting. |
-| `deferred` | Reschedule if needed. |
+| `deferred` | Retry only if attempts remain and the full wait and next call fit before the original deadline. |
 | `failed` | Inspect the error or incomplete reply. |
 | `unknown` | Check whether the request succeeded before retrying, even after cancellation. |
 
