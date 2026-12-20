@@ -1251,6 +1251,52 @@ async def test_ambient_credential_cannot_take_a_probe(tmp_path: Path, monkeypatc
         assert matched == [True, True]
 
 
+@pytest.mark.parametrize(
+    "code,scope",
+    [("credit_balance_exhausted", Scope("payer", "b", "a")), ("project_spend_limit_exceeded", Scope("project", "b"))],
+)
+async def test_headerless_probe_can_confirm_a_different_scope(tmp_path: Path, code: str, scope: Scope) -> None:
+    calls: list[int] = []
+    cap = "api_key_spend_limit_exceeded"
+
+    def reply(req: httpx2.Request) -> httpx2.Response:
+        number = json.loads(req.content)["input"][0][0]
+        calls.append(number)
+        if len(calls) == 1:
+            return response(429, code)
+        if len(calls) == 2:
+            return response(429, cap)
+        return httpx2.Response(200, json={"data": [{"index": 0, "object": "embedding", "embedding": [float(number)]}]})
+
+    billing = SharedBilling(tmp_path / "billing.db")
+    sender = QueueRunner("synthetic", billing=billing, max_attempts=1)
+    other = QueueRunner("synthetic", billing=SharedBilling(billing.path))
+    async with client(reply) as sdk:
+        first, probe, peer = job(sdk, 1), job(sdk, 2), job(sdk, 3, key="other")
+        failed = (await sender.run([first]))["1"]
+        pause = billing.confirm_billing_issue(failed, before=billing.snapshot(first.profile)[scope], code=code)
+        assert pause
+        denied = (await sender.run([probe], probe=pause))["2"]
+        assert denied.state == "failed" and isinstance(denied.error, RateLimitError) and denied.error.code == cap
+        states = billing.snapshot(probe.profile)
+        spent, key = states[scope], states[Scope("key", "c")]
+        assert spent.probed and spent.code == code and key.code is None
+        assert (await other.run([peer], probe=spent))["3"].attempts == 0
+
+        key_pause = billing.confirm_billing_issue(denied, before=key, code=cap)
+        assert key_pause and billing.confirm_change(spent)
+        results = await other.run([first, peer], workers=1)
+        assert results["1"].billing == key_pause and results["1"].attempts == 0
+        assert results["3"].output and results["3"].output.data[0].embedding == [3.0]
+        assert billing.confirm_change(key_pause)
+        assert billing.confirm_billing_issue(denied, before=key, code=cap) is None
+        results = await other.run([first, probe], workers=1)
+        for name in ("1", "2"):
+            output = results[name].output
+            assert output and output.data[0].embedding == [float(name)]
+        assert calls == [1, 2, 3, 1, 2]
+
+
 @pytest.mark.parametrize("outcome", ["denied", "different scope", "503", "invalid", "wrong tenant", "wrong key"])
 async def test_failed_probe_neither_retries_nor_unlocks(tmp_path: Path, outcome: str) -> None:
     wrong = response()

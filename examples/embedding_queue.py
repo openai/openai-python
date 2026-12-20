@@ -879,9 +879,9 @@ class QueueRunner:
             result = Result("failed" if terminal else "deferred", attempts, error)
             if (
                 self.billing is not None
-                and not item.probe
                 and billing
                 and scope is not None
+                and (item.probe is None or item.probe.scope != scope)
                 and not any(h in headers for h in ("x-should-retry", "retry-after", "retry-after-ms"))
                 and job.profile._matches(error.response)
             ):
