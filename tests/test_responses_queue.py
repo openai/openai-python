@@ -121,6 +121,38 @@ async def test_cooldown_outlives_a_job_and_retries_reenter_the_pool(
     assert peer.state == "completed" and peer.attempts == 2 and peer.response and peer.response.output_text == "peer"
 
 
+@pytest.mark.usefixtures("advance_time")
+@pytest.mark.parametrize("header", ["retry-after", "retry-after-ms", "x-ratelimit-reset-tokens"])
+@pytest.mark.parametrize("long_wait", [True, False], ids=["decimal", "exponent"])
+async def test_large_delay_hints_pace_the_pool(header: str, long_wait: bool) -> None:
+    sends: list[tuple[str, float]] = []
+    jobs = [Job(name, 4, 16) for name in ("done", "denied", "peer")]
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        prompt = json.loads(request.content)["input"]
+        sends.append((prompt, asyncio.get_running_loop().time()))
+        if len(sends) == 2:
+            headers = {header: "9" * 400 if long_wait else "1e300", "x-ratelimit-reset-requests": "200ms"}
+            return httpx2.Response(429, headers=headers, json={"error": {"code": "rate_limit_exceeded"}})
+        return answer(prompt)
+
+    async with AsyncOpenAI(
+        api_key="synthetic",
+        base_url="https://queue.test/v1",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(reply), trust_env=False),
+    ) as sdk:
+        await Pool(5, 100).run(sdk, "synthetic", jobs, timeout=2, workers=1)
+
+    assert sends[:2] == [("done", 0), ("denied", 0)]
+    if long_wait:
+        assert len(sends) == 2 and jobs[2].state == "unsent" and jobs[2].attempts == 0
+        assert jobs[1].state == "rejected" and isinstance(jobs[1].error, RateLimitError)
+    else:
+        assert sorted(sends[2:]) == [("denied", 0.2), ("peer", 0.2)]
+    for job in jobs[:1] if long_wait else jobs:
+        assert job.state == "completed" and job.response and job.response.output_text == job.prompt
+
+
 @pytest.mark.parametrize(
     "extra,kind",
     [

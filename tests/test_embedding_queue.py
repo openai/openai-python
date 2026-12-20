@@ -551,6 +551,35 @@ async def test_hint_longer_than_deadline_retains_original_error(headers: dict[st
         assert isinstance(result.error, APIStatusError) and result.error.status_code == 429
 
 
+@pytest.mark.usefixtures("advance_time")
+@pytest.mark.parametrize("header", ["retry-after", "retry-after-ms", "x-ratelimit-reset-tokens"])
+@pytest.mark.parametrize("long_wait", [True, False], ids=["decimal", "exponent"])
+async def test_large_delay_hints_pace_the_pool(header: str, long_wait: bool) -> None:
+    sends: list[tuple[int, float]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        number = json.loads(request.content)["input"][0][0]
+        sends.append((number, asyncio.get_running_loop().time()))
+        if len(sends) == 2:
+            return response(429, **{header: "9" * 400 if long_wait else "1e300", "x-ratelimit-reset-requests": "200ms"})
+        return response()
+
+    async with client(handler) as sdk:
+        jobs = [job(sdk, name) for name in ("1", "2", "3")]
+        results = await QueueRunner("synthetic", deadline=2).run(jobs, workers=1)
+
+    assert sends[:2] == [(1, 0), (2, 0)]
+    if long_wait:
+        assert len(sends) == 2 and results["3"].attempts == 0
+        error = results["2"].error
+        assert isinstance(error, APIStatusError) and error.status_code == 429
+    else:
+        assert sorted(sends[2:]) == [(2, 0.2), (3, 0.2)]
+    for name in ["1"] if long_wait else ["1", "2", "3"]:
+        result = results[name]
+        assert result.state == "completed" and result.output and result.output.data[0].embedding == [0.5]
+
+
 @pytest.mark.parametrize("request_limit,token_limit", [(1, 100), (10, 2)])
 async def test_shared_request_and_token_reservations_before_dispatch(request_limit: int, token_limit: int) -> None:
     reservations: list[tuple[int, int]] = []

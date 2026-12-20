@@ -20,7 +20,7 @@ import httpx2
 from openai import AsyncOpenAI, OpenAIError, RateLimitError, CallFinishedEvent, _retry
 from examples import embedding_queue as shared
 from openai.types.responses import Response
-from examples.embedding_queue import Budget, duration, throttle_veto
+from examples.embedding_queue import Budget, duration, retry_after, throttle_veto
 from examples.stateless_responses import completed_output
 
 
@@ -58,13 +58,7 @@ class Job:
 
 
 def retry_delay(headers: httpx2.Headers, attempt: int, *, vetoed: bool = False) -> float:
-    try:
-        ms = float(headers.get("retry-after-ms", ""))
-        if math.isfinite(ms) and ms >= 0:
-            return ms / 1000
-    except ValueError:
-        pass  # A missing or malformed millisecond hint must not hide Retry-After.
-    delay = duration(headers.get("retry-after", ""))
+    delay = retry_after(headers)
     if delay is not None:
         return delay
     # A retry can fit before the full reset. Use reset hints only as a fallback.
