@@ -325,11 +325,19 @@ def throttle_veto(headers: httpx2.Headers) -> bool:
     return directive.strip().lower() == "false" or "," in directive
 
 
+def _numeric_delay(value: str) -> float | None:
+    value = value.strip(" \t")
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]*)?|\.[0-9]+", value):
+        return None
+    delay = float(value)
+    # A digit-only wait that overflows to infinity exceeds every finite queue deadline.
+    return delay if math.isfinite(delay) or value.isdigit() else None
+
+
 def duration(value: str) -> float | None:
     """Parse Retry-After seconds/dates and compact reset hints such as 1m2s."""
-    try:
-        seconds = float(value)
-    except ValueError:
+    seconds = _numeric_delay(value)
+    if seconds is None:
         try:
             date = parsedate_to_datetime(value)
         except (ValueError, TypeError, OverflowError):
@@ -349,7 +357,16 @@ def duration(value: str) -> float | None:
         if not parts or not any(parts.groups()):
             return None
         seconds = sum(float(n or 0) * scale for n, scale in zip(parts.groups(), (3600, 60, 1, 0.001), strict=True))
-    return seconds if math.isfinite(seconds) and seconds >= 0 else None
+        if not math.isfinite(seconds):
+            return None
+    return seconds
+
+
+def retry_after(headers: httpx2.Headers) -> float | None:
+    milliseconds = _numeric_delay(headers.get("retry-after-ms", ""))
+    if milliseconds is not None:
+        return milliseconds / 1000
+    return duration(headers.get("retry-after", ""))
 
 
 class _Requeue(Exception):
@@ -873,13 +890,7 @@ class QueueRunner:
 
         def pace_pool(error: APIStatusError, *, require_retry_after: bool = False, vetoed: bool = False) -> float:
             headers = error.response.headers
-            try:
-                milliseconds = float(headers.get("retry-after-ms", ""))
-            except ValueError:
-                milliseconds = None
-            if milliseconds is not None and (not math.isfinite(milliseconds) or milliseconds < 0):
-                milliseconds = None
-            delay = milliseconds / 1000 if milliseconds is not None else duration(headers.get("retry-after", ""))
+            delay = retry_after(headers)
             if require_retry_after and (delay is None or delay <= 0):
                 return loop.time()
             hinted = delay is not None
