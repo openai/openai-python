@@ -483,3 +483,34 @@ async def test_changed_binding_protects_previous_source_and_preserves_vectors(la
             await worker.create(input="stale", timeout=2)
         result = await peer.create(input="old source", timeout=2)
         assert isinstance(result, BillingIssue) == (late == "probe")
+
+
+async def test_cancelled_observer_cannot_log_private_exception_text() -> None:
+    import gc
+    import concurrent.futures
+
+    from openai import CallFinishedEvent
+
+    notified = asyncio.Event()
+    unhandled: list[object] = []
+
+    def observe(_event: CallFinishedEvent) -> None:
+        notified.set()
+        raise concurrent.futures.CancelledError("synthetic private marker")
+
+    loop = asyncio.get_running_loop()
+    previous = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _, ctx: unhandled.append(ctx.get("exception")))
+    try:
+        async with client(httpx2.MockTransport(lambda _: answer())) as sdk:
+            worker = AsyncEmbeddingBilling(model="demo").bind(
+                sdk.with_options(on_call_finished=observe), key_alias="one"
+            )
+            received = await worker.create(input="job", timeout=2)
+            assert not isinstance(received, BillingIssue) and received.data[0].embedding == [0.5]
+            await asyncio.wait_for(notified.wait(), 1)
+            await asyncio.sleep(0)
+            gc.collect()
+            assert not unhandled
+    finally:
+        loop.set_exception_handler(previous)

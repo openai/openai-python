@@ -139,9 +139,15 @@ class AsyncEmbeddingBilling:
             with anyio.move_on_after(max(0.0, end - self._loop.time())):
                 await _retry.notify_async(observer, event)
 
+        def finished(task: asyncio.Task[None]) -> None:
+            self._notifications.discard(task)
+            if not task.cancelled():
+                # asyncio would otherwise log unhandled observer exceptions.
+                task.exception()
+
         task = self._loop.create_task(run())
         self._notifications.add(task)
-        task.add_done_callback(self._notifications.discard)
+        task.add_done_callback(finished)
 
     def _check_loop(self) -> None:
         if asyncio.get_running_loop() is not self._loop:
