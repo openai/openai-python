@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+import builtins as _path_id_builtins
+import collections.abc as _query_array_abc
+from typing import List, Union, Optional
 from typing_extensions import Literal
 
 import httpx2
@@ -315,6 +317,7 @@ class Usage(SyncAPIResource):
         *,
         start_time: int,
         api_key_ids: SequenceNotStr[str] | Omit = omit,
+        api_source: Literal["agents_api", "unlabeled"] | Omit = omit,
         batch: bool | Omit = omit,
         bucket_width: Literal["1m", "1h", "1d"] | Omit = omit,
         end_time: int | Omit = omit,
@@ -350,6 +353,11 @@ class Usage(SyncAPIResource):
           start_time: Start time (Unix seconds) of the query time range, inclusive.
 
           api_key_ids: Return only usage for these API keys.
+
+          api_source: Filter by product attribution. agents_api selects activity attributed to Agents;
+              unlabeled selects all other activity this endpoint reports, including missing or
+              unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit
+              to include all eligible sources.
 
           batch: If `true`, return batch jobs only. If `false`, return non-batch jobs only. By
               default, return both.
@@ -406,6 +414,7 @@ class Usage(SyncAPIResource):
                     {
                         "start_time": start_time,
                         "api_key_ids": api_key_ids,
+                        "api_source": api_source,
                         "batch": batch,
                         "bucket_width": bucket_width,
                         "end_time": end_time,
@@ -428,12 +437,18 @@ class Usage(SyncAPIResource):
         *,
         start_time: int,
         api_key_ids: SequenceNotStr[str] | Omit = omit,
+        api_source: Literal["agents_api", "unlabeled"] | Omit = omit,
         bucket_width: Literal["1d"] | Omit = omit,
         end_time: int | Omit = omit,
-        group_by: List[Literal["project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window"]]
+        group_by: List[
+            Literal[
+                "project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window", "model_family"
+            ]
+        ]
         | Omit = omit,
         limit: int | Omit = omit,
         line_items: SequenceNotStr[str] | Omit = omit,
+        model_families: Union[str, SequenceNotStr[str]] | Omit = omit,
         page: str | Omit = omit,
         project_ids: SequenceNotStr[str] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -451,30 +466,46 @@ class Usage(SyncAPIResource):
 
           api_key_ids: Return only costs for these API keys.
 
+          api_source: Filter by product attribution. agents_api selects activity attributed to Agents;
+              unlabeled selects all other activity this endpoint reports, including missing or
+              unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit
+              to include all eligible sources.
+
           bucket_width: Width of each time bucket in response. Currently only `1d` is supported, default
               to `1d`.
 
           end_time: End time (Unix seconds) of the query time range, exclusive.
 
           group_by: Group the costs by the specified fields. Supported fields include `project_id`,
-              `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`.
-              Support for combining `user_id` with `project_id` grouping or the `project_ids`
-              filter depends on the organization and requested time range. Unsupported
-              combinations return HTTP 400. When grouped by `api_source`, results use
-              `agents_api` for attributed Agents API activity and `unlabeled` for all other
-              activity. Without source grouping, `api_source` is null. When grouped by
-              `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or
-              applicable window is available. Without window grouping, `completion_window` is
-              null. Unlabeled does not imply Standard traffic. The field may be omitted when
-              completion-window reporting is unavailable. Batch's 24h window and legacy Flex
-              scheduling are not included. Existing line item names and exact-name filters are
-              unchanged. Keep the same grouping and filters when following `next_page`.
+              `user_id`, `line_item`, `api_key_id`, `model_family`, `api_source`, and
+              `completion_window`. Support for combining `user_id` with `project_id` grouping
+              or the `project_ids` filter depends on the organization and requested time
+              range. Unsupported combinations return HTTP 400. When grouped by `api_source`,
+              results use `agents_api` for attributed Agents API activity and `unlabeled` for
+              all other activity. Without source grouping, `api_source` is null. When grouped
+              by `model_family`, results include the billing reporting-family label. Charges
+              without a mapping remain in the null family group so totals still reconcile.
+              Without family grouping, `model_family` is null, including when a family filter
+              is used. Family names may be added over time; clients should accept names they
+              do not recognize. When grouped by `completion_window`, results use `2h`, `8h`,
+              or `unlabeled` when no known or applicable window is available. Without window
+              grouping, `completion_window` is null. Unlabeled does not imply Standard
+              traffic. The field may be omitted when completion-window reporting is
+              unavailable. Batch's 24h window and legacy Flex scheduling are not included.
+              Existing line item names and exact-name filters are unchanged. Keep the same
+              grouping and filters when following `next_page`.
 
           limit: A limit on the number of buckets to be returned. Limit can range between 1 and
               180, and the default is 7.
 
           line_items: Return only costs for these exact line item names. Each value must match the
               complete `line_item` value, for example `gpt-6.3-astra, input_tokens`.
+
+          model_families: Filter by exact billing reporting-family names. Pass one name or repeat
+              model_families[] for multiple names; any listed name may match, and other
+              filters still apply. Unknown nonempty names match no records. Omit for all
+              families. Empty strings, empty arrays, and empty array entries are invalid.
+              Wildcards, aliases, and a selector for the null family are not supported.
 
           page: A cursor for use in pagination. Corresponding to the `next_page` field from the
               previous response.
@@ -489,6 +520,12 @@ class Usage(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
+        if _path_id_builtins.isinstance(model_families, _query_array_abc.Iterable) and not _path_id_builtins.isinstance(
+            model_families, _path_id_builtins.str
+        ):
+            model_families = _path_id_builtins.list(model_families)
+            if _path_id_builtins.len(model_families) < 1:
+                raise _path_id_builtins.ValueError("model_families must contain at least 1 item(s)")
         return self._get(
             "/organization/costs",
             options=make_request_options(
@@ -500,11 +537,13 @@ class Usage(SyncAPIResource):
                     {
                         "start_time": start_time,
                         "api_key_ids": api_key_ids,
+                        "api_source": api_source,
                         "bucket_width": bucket_width,
                         "end_time": end_time,
                         "group_by": group_by,
                         "limit": limit,
                         "line_items": line_items,
+                        "model_families": model_families,
                         "page": page,
                         "project_ids": project_ids,
                     },
@@ -1408,6 +1447,7 @@ class AsyncUsage(AsyncAPIResource):
         *,
         start_time: int,
         api_key_ids: SequenceNotStr[str] | Omit = omit,
+        api_source: Literal["agents_api", "unlabeled"] | Omit = omit,
         batch: bool | Omit = omit,
         bucket_width: Literal["1m", "1h", "1d"] | Omit = omit,
         end_time: int | Omit = omit,
@@ -1443,6 +1483,11 @@ class AsyncUsage(AsyncAPIResource):
           start_time: Start time (Unix seconds) of the query time range, inclusive.
 
           api_key_ids: Return only usage for these API keys.
+
+          api_source: Filter by product attribution. agents_api selects activity attributed to Agents;
+              unlabeled selects all other activity this endpoint reports, including missing or
+              unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit
+              to include all eligible sources.
 
           batch: If `true`, return batch jobs only. If `false`, return non-batch jobs only. By
               default, return both.
@@ -1499,6 +1544,7 @@ class AsyncUsage(AsyncAPIResource):
                     {
                         "start_time": start_time,
                         "api_key_ids": api_key_ids,
+                        "api_source": api_source,
                         "batch": batch,
                         "bucket_width": bucket_width,
                         "end_time": end_time,
@@ -1521,12 +1567,18 @@ class AsyncUsage(AsyncAPIResource):
         *,
         start_time: int,
         api_key_ids: SequenceNotStr[str] | Omit = omit,
+        api_source: Literal["agents_api", "unlabeled"] | Omit = omit,
         bucket_width: Literal["1d"] | Omit = omit,
         end_time: int | Omit = omit,
-        group_by: List[Literal["project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window"]]
+        group_by: List[
+            Literal[
+                "project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window", "model_family"
+            ]
+        ]
         | Omit = omit,
         limit: int | Omit = omit,
         line_items: SequenceNotStr[str] | Omit = omit,
+        model_families: Union[str, SequenceNotStr[str]] | Omit = omit,
         page: str | Omit = omit,
         project_ids: SequenceNotStr[str] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -1544,30 +1596,46 @@ class AsyncUsage(AsyncAPIResource):
 
           api_key_ids: Return only costs for these API keys.
 
+          api_source: Filter by product attribution. agents_api selects activity attributed to Agents;
+              unlabeled selects all other activity this endpoint reports, including missing or
+              unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit
+              to include all eligible sources.
+
           bucket_width: Width of each time bucket in response. Currently only `1d` is supported, default
               to `1d`.
 
           end_time: End time (Unix seconds) of the query time range, exclusive.
 
           group_by: Group the costs by the specified fields. Supported fields include `project_id`,
-              `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`.
-              Support for combining `user_id` with `project_id` grouping or the `project_ids`
-              filter depends on the organization and requested time range. Unsupported
-              combinations return HTTP 400. When grouped by `api_source`, results use
-              `agents_api` for attributed Agents API activity and `unlabeled` for all other
-              activity. Without source grouping, `api_source` is null. When grouped by
-              `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or
-              applicable window is available. Without window grouping, `completion_window` is
-              null. Unlabeled does not imply Standard traffic. The field may be omitted when
-              completion-window reporting is unavailable. Batch's 24h window and legacy Flex
-              scheduling are not included. Existing line item names and exact-name filters are
-              unchanged. Keep the same grouping and filters when following `next_page`.
+              `user_id`, `line_item`, `api_key_id`, `model_family`, `api_source`, and
+              `completion_window`. Support for combining `user_id` with `project_id` grouping
+              or the `project_ids` filter depends on the organization and requested time
+              range. Unsupported combinations return HTTP 400. When grouped by `api_source`,
+              results use `agents_api` for attributed Agents API activity and `unlabeled` for
+              all other activity. Without source grouping, `api_source` is null. When grouped
+              by `model_family`, results include the billing reporting-family label. Charges
+              without a mapping remain in the null family group so totals still reconcile.
+              Without family grouping, `model_family` is null, including when a family filter
+              is used. Family names may be added over time; clients should accept names they
+              do not recognize. When grouped by `completion_window`, results use `2h`, `8h`,
+              or `unlabeled` when no known or applicable window is available. Without window
+              grouping, `completion_window` is null. Unlabeled does not imply Standard
+              traffic. The field may be omitted when completion-window reporting is
+              unavailable. Batch's 24h window and legacy Flex scheduling are not included.
+              Existing line item names and exact-name filters are unchanged. Keep the same
+              grouping and filters when following `next_page`.
 
           limit: A limit on the number of buckets to be returned. Limit can range between 1 and
               180, and the default is 7.
 
           line_items: Return only costs for these exact line item names. Each value must match the
               complete `line_item` value, for example `gpt-6.3-astra, input_tokens`.
+
+          model_families: Filter by exact billing reporting-family names. Pass one name or repeat
+              model_families[] for multiple names; any listed name may match, and other
+              filters still apply. Unknown nonempty names match no records. Omit for all
+              families. Empty strings, empty arrays, and empty array entries are invalid.
+              Wildcards, aliases, and a selector for the null family are not supported.
 
           page: A cursor for use in pagination. Corresponding to the `next_page` field from the
               previous response.
@@ -1582,6 +1650,12 @@ class AsyncUsage(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
+        if _path_id_builtins.isinstance(model_families, _query_array_abc.Iterable) and not _path_id_builtins.isinstance(
+            model_families, _path_id_builtins.str
+        ):
+            model_families = _path_id_builtins.list(model_families)
+            if _path_id_builtins.len(model_families) < 1:
+                raise _path_id_builtins.ValueError("model_families must contain at least 1 item(s)")
         return await self._get(
             "/organization/costs",
             options=make_request_options(
@@ -1593,11 +1667,13 @@ class AsyncUsage(AsyncAPIResource):
                     {
                         "start_time": start_time,
                         "api_key_ids": api_key_ids,
+                        "api_source": api_source,
                         "bucket_width": bucket_width,
                         "end_time": end_time,
                         "group_by": group_by,
                         "limit": limit,
                         "line_items": line_items,
+                        "model_families": model_families,
                         "page": page,
                         "project_ids": project_ids,
                     },
