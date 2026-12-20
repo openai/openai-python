@@ -2430,6 +2430,14 @@
   "content": [
     {
       "value": [
+        { "type": "image_url", "image_url": "https://example.test/image.png?sig=secret%2Ftest%2Bvalue" },
+        { "type": "image_url", "image_url": "" }
+      ],
+      "codes": ["image_url_syntax"],
+      "paths": ["/content/1/image_url"]
+    },
+    {
+      "value": [
         {
           "type": "text",
           "text": "secret"
