@@ -123,27 +123,46 @@ def _normalize_discriminated_unions(root: dict[str, object]) -> None:
     if not is_dict(defs) or len(defs) < 2:
         return
 
-    pending: list[object] = [root, *defs.values()]
+    # Inlining a reference can make the same nested field appear more than once.
+    unions: dict[int, dict[str, object]] = {}
+    pending: list[object] = [root]
     while pending:
         schema = pending.pop()
         if not is_dict(schema):
             continue
-        if schema is not root:
-            if "$id" in schema:
-                # References in this subtree need not point to the root definitions.
-                continue
-            if "oneOf" in schema and _has_disjoint_tags(schema, defs):
-                # Structured Outputs supports anyOf. Distinct required tags make the two unions equivalent.
-                schema["anyOf"] = schema.pop("oneOf")
+        # Custom references can point into a oneOf branch. Check before moving any branches.
+        ref = schema.get("$ref")
+        if isinstance(ref, str) and ref != "#" and _definition_key(ref) is None:
+            return
+        if "$id" in schema or "$dynamicRef" in schema:
+            return
+        if schema is not root and "oneOf" in schema and _has_disjoint_tags(schema, defs):
+            unions[id(schema)] = schema
 
-        properties = schema.get("properties")
-        if is_dict(properties):
-            pending.extend(properties.values())
-        if "items" in schema:
-            pending.append(schema["items"])
-        any_of = schema.get("anyOf")
-        if is_list(any_of):
-            pending.extend(any_of)
+        for keyword, value in schema.items():
+            if keyword in ("$defs", "properties") and is_dict(value):
+                pending.extend(value.values())
+            elif keyword == "items" and is_dict(value):
+                pending.append(value)
+            elif keyword in ("anyOf", "oneOf") and is_list(value):
+                pending.extend(value)
+            elif is_dict(value) or is_list(value):
+                # Don't interpret instance data as schemas or guess where custom schemas contain references.
+                if keyword not in ("const", "default", "discriminator", "enum", "examples", "required", "type"):
+                    return
+
+    for union in unions.values():
+        # Distinct required tags make the two unions equivalent.
+        union["anyOf"] = union.pop("oneOf")
+
+
+def _definition_key(ref: str) -> str | None:
+    if not ref.startswith("#/$defs/"):
+        return None
+    key = ref.removeprefix("#/$defs/")
+    if not key or "/" in key or "~" in key or "%" in key:
+        return None
+    return key
 
 
 def _has_disjoint_tags(schema: dict[str, object], defs: dict[str, object]) -> bool:
@@ -161,10 +180,7 @@ def _has_disjoint_tags(schema: dict[str, object], defs: dict[str, object]) -> bo
         if not is_dict(branch) or len(branch) != 1:
             return False
         ref = branch.get("$ref")
-        if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
-            return False
-        key = ref.removeprefix("#/$defs/")
-        if not key or "/" in key or "~" in key or "%" in key:
+        if not isinstance(ref, str) or (key := _definition_key(ref)) is None:
             return False
         variant = defs.get(key)
         if not is_dict(variant) or variant.get("type") != "object" or "$ref" in variant:

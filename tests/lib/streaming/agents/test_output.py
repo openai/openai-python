@@ -214,6 +214,23 @@ def test_discriminated_union_matches_responses() -> None:
     assert schema["properties"]["pet"].keys() & {"anyOf", "oneOf"} == {"anyOf" if typed_tag else "oneOf"}
 
 
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 schema override")
+def test_custom_reference_to_union_branch() -> None:
+    class WithCat(BaseModel):
+        cat: Cat
+        pet: Cat | Dog = Field(discriminator="kind")
+
+        @classmethod
+        def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            schema = super().model_json_schema(*args, **kwargs)
+            schema["properties"]["cat"] = {"$ref": "#/properties/pet/oneOf/0"}
+            return schema
+
+    schema = _assert_matches_responses(WithCat)
+    assert schema["properties"]["cat"]["$ref"] == "#/properties/pet/oneOf/0"
+    assert schema["properties"]["pet"]["oneOf"][0] == {"$ref": "#/$defs/Cat"}
+
+
 def test_fixed_tuple_matches_responses() -> None:
     class TupleReport(BaseModel):
         coordinates: tuple[int, int]
