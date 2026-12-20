@@ -514,3 +514,29 @@ async def test_cancelled_observer_cannot_log_private_exception_text() -> None:
             assert not unhandled
     finally:
         loop.set_exception_handler(previous)
+
+
+async def test_queue_can_retry_a_temporary_throttle_without_a_billing_pause() -> None:
+    sent: list[str] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content)["input"])
+        if len(sent) == 1:
+            return httpx2.Response(
+                429,
+                headers={"retry-after-ms": "1"},
+                json={"error": {"type": "requests", "code": "rate_limit_exceeded"}},
+            )
+        return answer()
+
+    async with client(httpx2.MockTransport(respond)) as sdk:
+        worker = AsyncEmbeddingBilling(model="demo").bind(sdk, key_alias="one", verified_funding_source="balance")
+        with pytest.raises(RateLimitError) as rejected:
+            await worker.create(input="job", timeout=2)
+        assert sent == ["job"]
+        assert rejected.value.code == "rate_limit_exceeded"
+        # This known rejection has no output. The queue owns the retry and its delay.
+        await asyncio.sleep(float(rejected.value.response.headers["retry-after-ms"]) / 1000)
+        received = await worker.create(input="job", timeout=2)
+        assert not isinstance(received, BillingIssue) and received.data[0].embedding == [0.5]
+        assert sent == ["job", "job"]

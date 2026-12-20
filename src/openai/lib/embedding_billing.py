@@ -1,9 +1,12 @@
 """Share billing pauses across tasks that use the same Embeddings model.
 
-Create one pool in a running asyncio event loop. Keep it across jobs. Use a
-direct AsyncOpenAI client with a fixed API key, organization and project.
+Use this helper only if your queue handles temporary failures and retry
+delays. Create one pool in a running asyncio event loop. Keep it across jobs.
+Use a direct AsyncOpenAI client with a fixed API key, organization and project.
 Pass `http_client=DefaultAsyncHttpx2Client(follow_redirects=False)` when
 creating the client. The transport must send each request at most once.
+
+    from openai.lib.embedding_billing import AsyncEmbeddingBilling, BillingIssue
 
     pool = AsyncEmbeddingBilling(model="text-embedding-3-small")
     worker = pool.bind(client, key_alias="search-key", verified_funding_source="search-balance")
