@@ -756,6 +756,14 @@ up to 120 seconds. For longer delays, it raises the original error without retry
 If you [manage retries yourself](https://developers.openai.com/api/docs/guides/rate-limits#when-to-manage-retries-yourself),
 wait for the full delay before retrying a temporary failure.
 
+If your async Embeddings queue **already manages retries**, its workers can
+[share a billing pause](src/openai/lib/embedding_billing.py) on one event loop.
+Import `AsyncEmbeddingBilling` and `BillingIssue` from `openai.lib.embedding_billing`.
+Workers hold unsent jobs that share a verified funding source or spend limit.
+The helper makes one attempt even for a temporary failure. Your queue must
+honor retry delays and check uncertain outcomes before sending a job again.
+Other SDK calls keep their usual retry settings.
+
 You can use the `max_retries` option to configure or disable retry settings:
 
 ```python
