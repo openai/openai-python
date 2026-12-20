@@ -217,7 +217,8 @@ async def test_change_during_send_wins_over_old_signals(late: str) -> None:
         assert not pool.confirm_change(before)
 
 
-async def test_competing_probes_make_only_one_send() -> None:
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_competing_probes_make_only_one_send(cancel: bool) -> None:
     started, resume = asyncio.Event(), asyncio.Event()
     sends = 0
 
@@ -242,11 +243,18 @@ async def test_competing_probes_make_only_one_send() -> None:
             await b.create(input="other probe", timeout=2, probe=first.state)
         other = await b.create(input="other probe", timeout=2, probe=b.snapshot()["funding"])
         assert isinstance(other, BillingIssue) and other.error is None
-        resume.set()
-        reply = await running
-        assert not isinstance(reply, BillingIssue) and reply.data[0].embedding == [0.5]
+        if cancel:
+            running.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await running
+            assert isinstance(await b.create(input="later", timeout=2), BillingIssue)
+            assert b.snapshot()["funding"].probed
+        else:
+            resume.set()
+            reply = await running
+            assert not isinstance(reply, BillingIssue) and reply.data[0].embedding == [0.5]
+            assert not b.snapshot()["funding"].code
         assert sends == 2
-        assert not b.snapshot()["funding"].code
 
 
 @pytest.mark.parametrize("outcome", ["billing", "lost", "timeout", "partial", "unverified", "contradiction"])
@@ -341,10 +349,11 @@ async def test_new_source_and_unrelated_pool_ignore_previous_pause() -> None:
         assert pool.confirm_issue(candidate) is None
 
 
-async def test_slow_observer_cannot_lose_completed_probe() -> None:
+async def test_cancellation_during_observation_cannot_lose_completed_probe() -> None:
     from openai import CallFinishedEvent
 
     events: list[CallFinishedEvent] = []
+    started, finish = asyncio.Event(), asyncio.Event()
 
     def respond(request: httpx2.Request) -> httpx2.Response:
         return denial() if json.loads(request.content)["input"] == "denied" else answer()
@@ -352,14 +361,19 @@ async def test_slow_observer_cannot_lose_completed_probe() -> None:
     async def observe(event: CallFinishedEvent) -> None:
         events.append(event)
         if event.status_code == 200:
-            await asyncio.Event().wait()
+            started.set()
+            await finish.wait()
 
     async with client(httpx2.MockTransport(respond)) as sdk:
         pool = AsyncEmbeddingBilling(model="demo")
         worker = pool.bind(sdk.with_options(on_call_finished=observe), key_alias="one", verified_funding_source="a")
         held = await worker.create(input="denied", timeout=2)
         assert isinstance(held, BillingIssue)
-        received = await worker.create(input="probe", timeout=0.1, probe=held.state)
+        task = asyncio.create_task(worker.create(input="probe", timeout=2, probe=held.state))
+        await started.wait()
+        assert not task.cancel()
+        finish.set()
+        received = await task
         assert not isinstance(received, BillingIssue) and received.data[0].embedding == [0.5]
         assert [(event.status_code, event.attempts_sent) for event in events] == [(429, 1), (200, 1)]
         assert not worker.snapshot()["funding"].code

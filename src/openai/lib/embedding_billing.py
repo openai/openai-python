@@ -32,7 +32,10 @@ Keep its result. The probe is a real, potentially billable call. An uncertain
 outcome leaves the pause in place. The application owns delivery and requeueing.
 
 The pool lives in memory. It cannot coordinate separate processes or survive
-a restart. It never changes the client's normal retry settings.
+a restart. It never changes the client's normal retry settings. To avoid
+losing a received vector to cancellation, the helper schedules the client's
+`on_call_finished` callback separately. It may run after `create` returns
+and has only the remainder of the request timeout. Record receipts yourself.
 """
 
 from __future__ import annotations
@@ -129,6 +132,16 @@ class AsyncEmbeddingBilling:
         self._states: dict[tuple[str, ...], BillingState] = {}
         self._candidates: WeakKeyDictionary[BillingIssue, _Worker] = WeakKeyDictionary()
         self._bindings: dict[tuple[str, ...], _Worker] = {}
+        self._notifications: set[asyncio.Task[None]] = set()
+
+    def _notify(self, observer: _retry.AsyncCallFinishedCallback, event: CallFinishedEvent, end: float) -> None:
+        async def run() -> None:
+            with anyio.move_on_after(max(0.0, end - self._loop.time())):
+                await _retry.notify_async(observer, event)
+
+        task = self._loop.create_task(run())
+        self._notifications.add(task)
+        task.add_done_callback(self._notifications.discard)
 
     def _check_loop(self) -> None:
         if asyncio.get_running_loop() is not self._loop:
@@ -350,7 +363,6 @@ class _Worker:
                     self._pool._change(dispatch[probe.kind], None)
             return output
         finally:
-            # An observer timing out after receipt must not turn a paid vector into a lost reply.
+            # No cancellation point between receiving a vector and returning it.
             if observer and events:
-                with anyio.move_on_after(max(0.0, end - self._pool._loop.time())):
-                    await _retry.notify_async(observer, events[0])
+                self._pool._notify(observer, events[0], end)
