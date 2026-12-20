@@ -523,6 +523,19 @@ def lint_schema(schema: object) -> list[dict[str, Any]]:
             continue
         if not root and kind is None and node.keys() <= _SCHEMA_FIELDS | _SCHEMA_ANNOTATIONS:
             issue("schema_missing_type", "type", ["set the intended schema type"])
+        if plain and not root and (not in_any_of or direct_branch):
+            if "string" in types and node.get("format") == "uri":
+                issue(
+                    "schema_uri_format",
+                    "format",
+                    ["omit format and check the returned string against your URI rules before use"],
+                )
+            if is_array and node.get("uniqueItems") is True:
+                issue(
+                    "schema_unique_items",
+                    "uniqueItems",
+                    ["omit uniqueItems and check for duplicates before using the array or converting it to a set"],
+                )
         if is_array and not isinstance(node.get("items"), dict):
             issue("schema_items", "items", ["object schema"])
         for keyword, enabled in (("items", is_array), ("additionalProperties", is_object)):
