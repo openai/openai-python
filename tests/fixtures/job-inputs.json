@@ -1129,6 +1129,39 @@
         "type": "object",
         "properties": {
           "secret": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "anyOf": [{ "type": "string", "format": "uri" }, { "type": "null" }] }
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_unique_items", "schema_uri_format"],
+      "paths": ["/schema/properties/@0/uniqueItems", "/schema/properties/@0/items/anyOf/0/format"],
+      "allowed": [
+        ["omit uniqueItems and check for duplicates before using the array or converting it to a set"],
+        ["omit format and check the returned string against your URI rules before use"]
+      ]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "links": { "type": "array", "items": { "type": "string" } },
+          "fixed": { "type": "string", "format": "uri", "enum": ["https://example.test"] }
+        },
+        "required": ["id", "links", "fixed"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
             "type": null,
             "anyOf": [
               {
