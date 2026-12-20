@@ -77,7 +77,9 @@ def _complete(body: object, count: int, dimensions: int | Omit) -> bool:
         index, vector = row.get("index"), row.get("embedding")
         if type(index) is not int or index not in missing or not isinstance(vector, list) or not vector:
             return False
-        if isinstance(dimensions, int) and len(vector) != dimensions:
+        if not isinstance(dimensions, int):
+            dimensions = len(vector)
+        if len(vector) != dimensions:
             return False
         if not all(type(v) in (float, int) and math.isfinite(v) for v in vector):
             return False
@@ -183,10 +185,10 @@ class AsyncEmbeddingBilling:
         if verified_funding_source is not None:
             paths["funding"] = (org, verified_funding_source)
         worker = _Worker(self, client, paths, verified_organization_name)
-        worker._check_route()
+        worker._check_route(client)
         previous = self._bindings.get(paths["key"])
         if previous is not None:
-            if previous._sender.api_key != client.api_key:
+            if previous._api_key != client.api_key:
                 raise ValueError("Use a different key alias for each credential")
             if previous._paths == paths and previous._organization_name == verified_organization_name:
                 worker._binding = previous._binding
@@ -228,17 +230,16 @@ class _Worker:
         self._binding = object()
         self._pool = pool
         self._client = client
-        self._sender = client.with_options(max_retries=0)
+        self._api_key = client.api_key
         self._paths = paths
         self._organization_name = organization_name
 
-    def _check_route(self) -> None:
-        client = self._client
+    def _check_route(self, client: AsyncOpenAI) -> None:
         if (
             str(client.base_url) != "https://api.openai.com/v1/"
             or not client.api_key
             or (client.organization, client.project) != self._paths["project"]
-            or client.api_key != self._sender.api_key
+            or client.api_key != self._api_key
             or client._api_key_provider is not None
             or client.workload_identity is not None
             or client._provider is not None
@@ -254,7 +255,7 @@ class _Worker:
 
     def _current(self) -> bool:
         try:
-            self._check_route()
+            self._check_route(self._client)
         except ValueError:
             return False
         return self._pool._bindings[self._paths["key"]]._binding is self._binding
@@ -266,13 +267,13 @@ class _Worker:
             not self._current()
             or response.history
             or request.method != "POST"
-            or str(request.url) != "https://api.openai.com/v1/embeddings"
+            or str(request.url.copy_with(query=None)) != "https://api.openai.com/v1/embeddings"
             or request.headers.get_list("openai-organization") != [org]
             or request.headers.get_list("openai-project") != [project]
         ):
             return False
         # The SDK removes Authorization from errors.
-        if response.is_success and request.headers.get_list("authorization") != [f"Bearer {self._sender.api_key}"]:
+        if response.is_success and request.headers.get_list("authorization") != [f"Bearer {self._api_key}"]:
             return False
         projects = response.headers.get_list("openai-project")
         organizations = response.headers.get_list("openai-organization")
@@ -313,13 +314,15 @@ class _Worker:
         for state in dispatch.values():
             if state.code and (state is not probe or state.probed):
                 return BillingIssue(state, state.code, None)
+        events: list[CallFinishedEvent] = []
+        observer = self._client._on_call_finished
+        sender = self._client.with_options(max_retries=0, on_call_finished=events.append)
+        # A client copy can pick up new environment headers. Check before claiming the probe.
+        self._check_route(sender)
         if probe:
             # No await between checking all scopes and claiming the one probe.
             claimed = replace(probe, probed=True)
             self._pool._states[(probe.kind, *probe.path)] = dispatch[probe.kind] = claimed
-        events: list[CallFinishedEvent] = []
-        observer = self._sender._on_call_finished
-        sender = self._sender.with_options(on_call_finished=events.append)
         end = self._pool._loop.time() + timeout
         try:
             with anyio.fail_after(timeout):

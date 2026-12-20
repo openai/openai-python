@@ -379,9 +379,12 @@ async def test_cancellation_during_observation_cannot_lose_completed_probe() -> 
         assert not worker.snapshot()["funding"].code
 
 
-@pytest.mark.parametrize("valid", [True, False])
-async def test_intact_batch_is_one_probe_and_needs_every_index(valid: bool) -> None:
-    from openai import APIResponseValidationError
+@pytest.mark.parametrize("batch", ["valid", "duplicate", "implicit_width", "mixed_width"])
+async def test_intact_batch_probe_checks_indices_and_dimensions(batch: str) -> None:
+    from openai import APIResponseValidationError, omit
+
+    valid = batch in ("valid", "implicit_width")
+    explicit = batch in ("valid", "duplicate")
 
     sends = 0
 
@@ -392,16 +395,27 @@ async def test_intact_batch_is_one_probe_and_needs_every_index(valid: bool) -> N
             return denial()
         payload = json.loads(request.content)
         assert payload["input"] == [[10], [20, 30]]
-        assert payload["dimensions"] == 1 and payload["user"] == "demo"
+        assert payload.get("dimensions") == (1 if explicit else None) and payload["user"] == "demo"
         return httpx2.Response(
-            200, json={"data": [{"index": 1, "embedding": [1.5]}, {"index": 0 if valid else 1, "embedding": [0.5]}]}
+            200,
+            json={
+                "data": [
+                    {"index": 1, "embedding": [1.5]},
+                    {
+                        "index": 1 if batch == "duplicate" else 0,
+                        "embedding": [0.5, 0.7] if batch == "mixed_width" else [0.5],
+                    },
+                ]
+            },
         )
 
     async with client(httpx2.MockTransport(respond)) as sdk:
         worker = AsyncEmbeddingBilling(model="demo").bind(sdk, key_alias="one", verified_funding_source="balance")
         first = await worker.create(input="denied", timeout=2)
         assert isinstance(first, BillingIssue)
-        probe = worker.create(input=[[10], [20, 30]], timeout=2, dimensions=1, user="demo", probe=first.state)
+        probe = worker.create(
+            input=[[10], [20, 30]], timeout=2, dimensions=1 if explicit else omit, user="demo", probe=first.state
+        )
         if valid:
             output = await probe
             assert not isinstance(output, BillingIssue) and len(output.data) == 2
@@ -409,6 +423,7 @@ async def test_intact_batch_is_one_probe_and_needs_every_index(valid: bool) -> N
             with pytest.raises(APIResponseValidationError) as unknown:
                 await probe
             assert len(unknown.value.response.json()["data"]) == 2
+            assert worker.snapshot()["funding"].probed
         assert bool(worker.snapshot()["funding"].code) != valid
         assert sends == 2
 
@@ -540,3 +555,57 @@ async def test_queue_can_retry_a_temporary_throttle_without_a_billing_pause() ->
         received = await worker.create(input="job", timeout=2)
         assert not isinstance(received, BillingIssue) and received.data[0].embedding == [0.5]
         assert sent == ["job", "job"]
+
+
+@pytest.mark.parametrize("probe", [False, True])
+async def test_final_sender_cannot_override_the_bound_credential(monkeypatch: pytest.MonkeyPatch, probe: bool) -> None:
+    sent: list[str] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        job = json.loads(request.content)["input"]
+        sent.append(job)
+        if job == "denied" or request.headers["authorization"] != "Bearer synthetic-secret":
+            return denial("api_key_spend_limit_exceeded")
+        return answer()
+
+    async with client(httpx2.MockTransport(respond)) as sdk:
+        worker = AsyncEmbeddingBilling(model="demo").bind(sdk, key_alias="key")
+        if probe:
+            first = await worker.create(input="denied", timeout=2)
+            assert isinstance(first, BillingIssue)
+        before = worker.snapshot()["key"]
+        with monkeypatch.context() as patch:
+            patch.setenv("OPENAI_CUSTOM_HEADERS", "Authorization: Bearer synthetic-other")
+            with pytest.raises(ValueError, match="routing"):
+                await worker.create(input="unsent", timeout=2, probe=before if probe else None)
+        assert "unsent" not in sent
+        assert worker.snapshot()["key"] is before and not before.probed
+        paid = await worker.create(input="unsent", timeout=2, probe=before if probe else None)
+        assert not isinstance(paid, BillingIssue) and paid.data[0].embedding == [0.5]
+        assert not worker.snapshot()["key"].code
+
+
+@pytest.mark.parametrize("source", ["sdk", "http"])
+async def test_query_defaults_preserve_a_matching_stop_and_probe(source: str) -> None:
+    sent: list[str] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.params["tag"] == "worker"
+        sent.append(json.loads(request.content)["input"])
+        return denial() if len(sent) == 1 else answer()
+
+    async with client(httpx2.MockTransport(respond)) as sdk:
+        if source == "sdk":
+            sdk = sdk.with_options(default_query={"tag": "worker"})
+        else:
+            sdk._client.params = httpx2.QueryParams(tag="worker")
+        pool = AsyncEmbeddingBilling(model="demo")
+        worker = pool.bind(sdk, key_alias="key", verified_funding_source="shared")
+        peer = pool.bind(sdk.with_options(project="b"), key_alias="key", verified_funding_source="shared")
+        held = await worker.create(input="denied", timeout=2)
+        assert isinstance(held, BillingIssue)
+        parked = await peer.create(input="unsent", timeout=2)
+        assert isinstance(parked, BillingIssue) and parked.error is None
+        paid = await peer.create(input="unsent", timeout=2, probe=held.state)
+        assert not isinstance(paid, BillingIssue) and paid.data[0].embedding == [0.5]
+        assert not worker.snapshot()["funding"].code and sent == ["denied", "unsent"]
