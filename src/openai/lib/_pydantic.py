@@ -112,7 +112,75 @@ def _ensure_strict_json_schema(
         # we call `_ensure_strict_json_schema` again to fix the inlined schema and ensure it's valid.
         return _ensure_strict_json_schema(json_schema, path=path, root=root)
 
+    if not path and not PYDANTIC_V1:
+        _normalize_discriminated_unions(json_schema)
     return json_schema
+
+
+def _normalize_discriminated_unions(root: dict[str, object]) -> None:
+    # Wait until $ref and allOf expansion can no longer change the tags or the definitions.
+    defs = root.get("$defs")
+    if not is_dict(defs) or len(defs) < 2:
+        return
+
+    pending: list[object] = [root, *defs.values()]
+    while pending:
+        schema = pending.pop()
+        if not is_dict(schema):
+            continue
+        if schema is not root:
+            if "$id" in schema:
+                # References in this subtree need not point to the root definitions.
+                continue
+            if "oneOf" in schema and _has_disjoint_tags(schema, defs):
+                # Structured Outputs supports anyOf. Distinct required tags make the two unions equivalent.
+                schema["anyOf"] = schema.pop("oneOf")
+
+        properties = schema.get("properties")
+        if is_dict(properties):
+            pending.extend(properties.values())
+        if "items" in schema:
+            pending.append(schema["items"])
+        any_of = schema.get("anyOf")
+        if is_list(any_of):
+            pending.extend(any_of)
+
+
+def _has_disjoint_tags(schema: dict[str, object], defs: dict[str, object]) -> bool:
+    branches = schema["oneOf"]
+    discriminator = schema.get("discriminator")
+    if "anyOf" in schema or not is_list(branches) or len(branches) < 2 or not is_dict(discriminator):
+        return False
+    name = discriminator.get("propertyName")
+    if not isinstance(name, str):
+        return False
+
+    # Field schema overrides can contradict the discriminator mapping.
+    tags: dict[str, str] = {}
+    for branch in branches:
+        if not is_dict(branch) or len(branch) != 1:
+            return False
+        ref = branch.get("$ref")
+        if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
+            return False
+        key = ref.removeprefix("#/$defs/")
+        if not key or "/" in key or "~" in key or "%" in key:
+            return False
+        variant = defs.get(key)
+        if not is_dict(variant) or variant.get("type") != "object" or "$ref" in variant:
+            return False
+        required = variant.get("required")
+        properties = variant.get("properties")
+        if not is_list(required) or name not in required or not is_dict(properties):
+            return False
+        tag = properties.get(name)
+        if not is_dict(tag) or tag.get("type") != "string" or "$ref" in tag:
+            return False
+        value = tag.get("const")
+        if not isinstance(value, str) or value in tags or ("enum" in tag and tag["enum"] != [value]):
+            return False
+        tags[value] = ref
+    return tags == discriminator.get("mapping")
 
 
 def resolve_ref(*, root: dict[str, object], ref: str) -> object:

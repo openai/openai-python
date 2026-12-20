@@ -210,7 +210,8 @@ class PetReport(BaseModel):
 
 def test_discriminated_union_matches_responses() -> None:
     schema = _assert_matches_responses(PetReport)
-    assert "oneOf" in schema["properties"]["pet"]
+    typed_tag = not PYDANTIC_V1 and Cat.model_json_schema()["properties"]["kind"].get("type") == "string"
+    assert schema["properties"]["pet"].keys() & {"anyOf", "oneOf"} == {"anyOf" if typed_tag else "oneOf"}
 
 
 def test_fixed_tuple_matches_responses() -> None:
