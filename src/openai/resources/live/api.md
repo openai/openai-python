@@ -75,6 +75,7 @@ from openai.types.live import (
     SessionUpdatedEvent,
     SessionUsage,
     SessionUsageUpdatedEvent,
+    SpeechEagerness,
     ThinkingAppendEvent,
     ThinkingAppendedEvent,
     LiveCreateResponse,

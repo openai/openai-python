@@ -1322,7 +1322,7 @@ async def test_accumulates_final_items_and_multipart_output_without_mutating_eve
     def script(socket: ServerConnection) -> None:
         socket.recv(timeout=5)
         frames: list[dict[str, Any]] = [
-            response_event("created"),
+            response_event("created", metadata={"stage": "initial"}),
             {"type": "response.output_item.done", "output_index": 0, "sequence_number": 2, "item": message},
             {"type": "response.output_item.done", "output_index": 1, "sequence_number": 3, "item": tool},
             response_event("completed"),
@@ -1335,11 +1335,16 @@ async def test_accumulates_final_items_and_multipart_output_without_mutating_eve
         async with session_for(mode, url) as driver:
             lane = driver.session.default
             await driver.call(lane, "send", {"type": "response.create"})
-            for _ in range(3):
-                await driver.call(lane, "recv")
+            created = await driver.call(lane, "recv")
+            assert created.response.metadata == {"stage": "initial"}
+            created.response.id = "edited_by_caller"
+            message_event = await driver.call(lane, "recv")
+            message_event.item.content[0].text = "edited_by_caller"
+            await driver.call(lane, "recv")
             terminal = await driver.call(lane, "recv")
             assert "output" not in terminal.response.to_dict(exclude_unset=True)
             final = await driver.call(lane, "get_final_response")
+            assert final.id == "resp_default"
             assert final.output[0].content[0].text == "one"
             assert final.output[0].content[1].text == "two"
             assert final.output[1].arguments == '{"x":1}'

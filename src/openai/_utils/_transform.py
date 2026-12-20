@@ -148,8 +148,62 @@ def _maybe_transform_key(key: str, type_: type) -> str:
     return key
 
 
+def _is_json_scalar(data: object) -> bool:
+    # Subclasses can implement additional behavior, such as reading a file.
+    typ = type(data)
+    return typ is str or typ is int or typ is float or typ is bool or data is None
+
+
+@lru_cache(maxsize=256)
+def _plain_typeddict_union(typ: type) -> bool:
+    """Whether every variant is a TypedDict without field-level metadata."""
+    for variant in get_args(typ):
+        if not is_typeddict(variant):
+            return False
+        for annotation in get_type_hints(variant, include_extras=True).values():
+            try:
+                if _get_annotated_type(annotation) is not None:
+                    return False
+            except TypeError:
+                # An unused field can have unhashable metadata.
+                return False
+    return True
+
+
+def _remaining_union_variants(typ: type, data: object) -> tuple[type, ...]:
+    variants = get_args(typ)[1:]
+    if type(data) is not dict or not _plain_typeddict_union(typ):
+        return variants
+
+    # The first variant has normalized the mapping. Models bypass union dispatch.
+    # Without aliases, only declared non-scalar fields can still change.
+    keys = set()
+    for key, value in data.items():
+        if not _is_json_scalar(value):
+            if not is_given(value):
+                # A nested transform can still produce an omission.
+                return variants
+            keys.add(key)
+    if not keys:
+        return ()
+    return tuple(v for v in variants if not get_type_hints(v, include_extras=True).keys().isdisjoint(keys))
+
+
 def _no_transform_needed(annotation: type) -> bool:
     return annotation == float or annotation == int
+
+
+def _dump_request_model(data: pydantic.BaseModel) -> dict[str, Any]:
+    from .._compat import model_dump
+    from .._models import BaseModel
+
+    return model_dump(
+        data,
+        by_alias=True if isinstance(data, BaseModel) else None,
+        exclude_unset=True,
+        mode="json",
+        exclude=getattr(data, "__api_exclude__", None),
+    )
 
 
 def _transform_recursive(
@@ -170,7 +224,8 @@ def _transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
-    from .._compat import model_dump
+    if _is_json_scalar(data):
+        return data
 
     if inner_type is None:
         inner_type = annotation
@@ -184,6 +239,10 @@ def _transform_recursive(
         args = get_args(stripped_type)
         items_type = args[1] if len(args) > 1 else object
         return {key: _transform_recursive(value, annotation=items_type) for key, value in data.items()}
+
+    # Pydantic models iterate over field pairs, even when the request expects an object.
+    if isinstance(data, pydantic.BaseModel):
+        return _dump_request_model(data)
 
     if (
         # List[T]
@@ -212,16 +271,14 @@ def _transform_recursive(
         return [_transform_recursive(d, annotation=annotation, inner_type=inner_type) for d in data]
 
     if is_union_type(stripped_type):
-        # For union types we run the transformation against all subtypes to ensure that everything is transformed.
+        # Apply every relevant subtype in order. A key may occur in several variants.
 
         # TODO: there may be edge cases where the same normalized field name will transform to two different names
         # in different subtypes.
-        for subtype in get_args(stripped_type):
+        data = _transform_recursive(data, annotation=annotation, inner_type=get_args(stripped_type)[0])
+        for subtype in _remaining_union_variants(stripped_type, data):
             data = _transform_recursive(data, annotation=annotation, inner_type=subtype)
         return data
-
-    if isinstance(data, pydantic.BaseModel):
-        return model_dump(data, exclude_unset=True, mode="json", exclude=getattr(data, "__api_exclude__", None))
 
     annotated_type = _get_annotated_type(annotation)
     if annotated_type is None:
@@ -338,7 +395,8 @@ async def _async_transform_recursive(
 
             Defaults to the same value as the `annotation` argument.
     """
-    from .._compat import model_dump
+    if _is_json_scalar(data):
+        return data
 
     if inner_type is None:
         inner_type = annotation
@@ -352,6 +410,10 @@ async def _async_transform_recursive(
         args = get_args(stripped_type)
         items_type = args[1] if len(args) > 1 else object
         return {key: _transform_recursive(value, annotation=items_type) for key, value in data.items()}
+
+    # Pydantic models iterate over field pairs, even when the request expects an object.
+    if isinstance(data, pydantic.BaseModel):
+        return _dump_request_model(data)
 
     if (
         # List[T]
@@ -380,16 +442,14 @@ async def _async_transform_recursive(
         return [await _async_transform_recursive(d, annotation=annotation, inner_type=inner_type) for d in data]
 
     if is_union_type(stripped_type):
-        # For union types we run the transformation against all subtypes to ensure that everything is transformed.
+        # Apply every relevant subtype in order. A key may occur in several variants.
 
         # TODO: there may be edge cases where the same normalized field name will transform to two different names
         # in different subtypes.
-        for subtype in get_args(stripped_type):
+        data = await _async_transform_recursive(data, annotation=annotation, inner_type=get_args(stripped_type)[0])
+        for subtype in _remaining_union_variants(stripped_type, data):
             data = await _async_transform_recursive(data, annotation=annotation, inner_type=subtype)
         return data
-
-    if isinstance(data, pydantic.BaseModel):
-        return model_dump(data, exclude_unset=True, mode="json", exclude=getattr(data, "__api_exclude__", None))
 
     annotated_type = _get_annotated_type(annotation)
     if annotated_type is None:

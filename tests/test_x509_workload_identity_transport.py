@@ -6,7 +6,7 @@ from typing_extensions import override
 import httpx2
 import pytest
 
-from openai import OpenAI, AsyncOpenAI, OpenAIError
+from openai import OpenAI, AsyncOpenAI, OpenAIError, APIConnectionError
 from openai.auth import X509WorkloadIdentity, x509_workload_identity
 
 _TOKEN_URL = "https://mtls.auth.openai.com/oauth/token"
@@ -28,6 +28,35 @@ def _response(request: httpx2.Request) -> httpx2.Response:
 def _record(requests: list[httpx2.Request], request: httpx2.Request) -> httpx2.Response:
     requests.append(request)
     return _response(request)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_x509_incomplete_stop_does_not_resend_or_refresh(is_async: bool) -> None:
+    urls: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        urls.append(str(request.url))
+        if urls == [_TOKEN_URL, _API_URL]:
+            return httpx2.Response(
+                401,
+                headers={"x-should-retry": "false", "content-encoding": "gzip"},
+                stream=httpx2.ByteStream(b"invalid gzip"),
+            )
+        return _response(request)
+
+    transport = httpx2.MockTransport(handler)
+    with pytest.raises(APIConnectionError) as caught:
+        if is_async:
+            async with AsyncOpenAI(
+                workload_identity=_identity(), http_client=httpx2.AsyncClient(transport=transport)
+            ) as async_client:
+                await async_client.models.list()
+        else:
+            with OpenAI(workload_identity=_identity(), http_client=httpx2.Client(transport=transport)) as client:
+                client.models.list()
+
+    assert isinstance(caught.value.__cause__, httpx2.DecodingError)
+    assert urls == [_TOKEN_URL, _API_URL]
 
 
 @pytest.mark.parametrize("credential_location", ["path", "nested_body"])

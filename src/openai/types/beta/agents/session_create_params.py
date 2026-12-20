@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 from typing import Dict, Union, Iterable, Optional
-from typing_extensions import Literal, Required, Annotated, TypedDict
+from typing_extensions import Literal, Required, Annotated, TypeAlias, TypedDict
 
 from ...._types import SequenceNotStr
 from ...._utils import PropertyInfo
 from ..agent_text_param import AgentTextParam
 from ..agent_tool_param import AgentToolParam
 from ..environment_param import EnvironmentParam
+from ..hosted_skill_param import HostedSkillParam
+from ..hosted_plugin_param import HostedPluginParam
+from ..setup_command_param import SetupCommandParam
 from ..agent_reasoning_param import AgentReasoningParam
-from ..multi_agent_config_param import MultiAgentConfigParam
+from ..agent_session_input_param import AgentSessionInputParam
+from ..hosted_environment_file_param import HostedEnvironmentFileParam
 from ..agent_session_expiration_param import AgentSessionExpirationParam
+from ..multi_agent_config_param_param import MultiAgentConfigParamParam
 from ..agent_session_input_message_param import AgentSessionInputMessageParam
 
 __all__ = [
@@ -20,7 +25,15 @@ __all__ = [
     "AccessPrograms",
     "Agent",
     "AgentCompaction",
+    "AgentDefaultEnvironment",
+    "AgentDefaultEnvironmentEnvironmentParamNone",
+    "AgentDefaultEnvironmentEnvironmentParamOpenAIHosted",
+    "AgentDefaultEnvironmentEnvironmentParamOpenAIHostedDesktop",
+    "AgentDefaultEnvironmentEnvironmentParamOpenAIHostedNetwork",
+    "AgentDefaultEnvironmentEnvironmentParamOpenAIHostedPackages",
     "AgentExperimental",
+    "AgentMultiAgent",
+    "AgentMultiAgentReplay",
     "PromptCacheOptions",
     "SpendControl",
     "StreamOptions",
@@ -30,9 +43,6 @@ __all__ = [
 
 
 class SessionCreateParamsBase(TypedDict, total=False):
-    environment: Required[EnvironmentParam]
-    """An inline execution environment or a reference to an environment template."""
-
     access_programs: AccessPrograms
     """Cyber access program for all turns in this session.
 
@@ -40,16 +50,30 @@ class SessionCreateParamsBase(TypedDict, total=False):
     """
 
     agent: Agent
-    """Agent configuration.
-
-    With `agent_id`, supplied fields override the saved agent for this session.
-    Without `agent_id`, `model` is required.
+    """
+    Pass an inline agent with a model, overrides alongside `agent_id`, or an edited
+    agent returned by GET. Changes apply only to this session.
     """
 
     agent_id: str
-    """The ID of a saved reusable agent.
+    """The ID of an agent saved in your project or published by OpenAI.
 
-    Omit `agent` to use its configuration unchanged.
+    Omit `agent` to use its settings unchanged.
+    """
+
+    environment: EnvironmentParam
+    """An execution environment or template for this session.
+
+    Omit to use the agent's default environment. When overriding that default inline
+    with the same type, omitted or null fields keep their saved values. Each
+    supplied value replaces the whole field. Supply at most one of `environment` and
+    `agent.default_environment`.
+    """
+
+    events: Optional[Iterable[AgentSessionInputParam]]
+    """
+    Initial events may contain a set_outcome command, a message, or both in that
+    order. Supply a message in either input or events, never both.
     """
 
     expires_after: Optional[AgentSessionExpirationParam]
@@ -121,6 +145,119 @@ class AgentCompaction(TypedDict, total=False):
     """Accepted for compatibility and ignored. Context compaction is always blocking."""
 
 
+class AgentDefaultEnvironmentEnvironmentParamNone(TypedDict, total=False):
+    """Run without a sandbox."""
+
+    type: Required[Literal["none"]]
+    """The type of the object. Always `none`."""
+
+
+class AgentDefaultEnvironmentEnvironmentParamOpenAIHostedDesktop(TypedDict, total=False):
+    """Desktop provisioning.
+
+    Omission or null inherits the template setting, or defaults to disabled.
+    """
+
+    enabled: Required[bool]
+    """Whether to provision the desktop and its browser proxy."""
+
+
+class AgentDefaultEnvironmentEnvironmentParamOpenAIHostedNetwork(TypedDict, total=False):
+    """Network access policy for the environment.
+
+    If omitted, the API version determines whether network access is enabled or disabled.
+    """
+
+    access: Required[Literal["enabled", "disabled", "restricted"]]
+    """The environment's network access mode.
+
+    - `enabled` - Allows unrestricted network access.
+    - `disabled` - Disables network access.
+    - `restricted` - Applies the configured domain restrictions.
+    """
+
+    allowed_domains: Optional[SequenceNotStr[str]]
+    """Domains the environment may access when network access is restricted."""
+
+    blocked_domains: Optional[SequenceNotStr[str]]
+    """Domains blocked for both executor and browser when access is restricted.
+
+    A nonempty list requires `access: restricted` and cannot be combined with
+    nonempty `allowed_domains`. Wildcard domains are not supported.
+    """
+
+
+class AgentDefaultEnvironmentEnvironmentParamOpenAIHostedPackages(TypedDict, total=False):
+    """Packages to install in the environment. Defaults to empty package lists."""
+
+    npm: Optional[SequenceNotStr[str]]
+    """npm packages to install globally. Defaults to an empty list."""
+
+    python: Optional[SequenceNotStr[str]]
+    """Python packages to install. Defaults to an empty list."""
+
+    system: Optional[SequenceNotStr[str]]
+    """System packages to install. Defaults to an empty list."""
+
+
+class AgentDefaultEnvironmentEnvironmentParamOpenAIHosted(TypedDict, total=False):
+    """Provision a new OpenAI-hosted sandbox for each session."""
+
+    type: Required[Literal["openai_hosted"]]
+    """The type of the object. Always `openai_hosted`."""
+
+    capability_directories: Optional[SequenceNotStr[str]]
+    """Directories that contain capabilities exposed to the agent.
+
+    Defaults to an empty list.
+    """
+
+    container_size: Optional[Literal["small", "medium", "large"]]
+    """The container size.
+
+    Omit or pass null to inherit the saved size or use the project default.
+    """
+
+    desktop: Optional[AgentDefaultEnvironmentEnvironmentParamOpenAIHostedDesktop]
+    """Desktop provisioning.
+
+    Omission or null inherits the template setting, or defaults to disabled.
+    """
+
+    env: Optional[Dict[str, str]]
+    """Environment variables made available to the agent."""
+
+    files: Optional[Iterable[HostedEnvironmentFileParam]]
+    """Files available before the agent starts. Defaults to an empty list."""
+
+    network: Optional[AgentDefaultEnvironmentEnvironmentParamOpenAIHostedNetwork]
+    """Network access policy for the environment.
+
+    If omitted, the API version determines whether network access is enabled or
+    disabled.
+    """
+
+    packages: Optional[AgentDefaultEnvironmentEnvironmentParamOpenAIHostedPackages]
+    """Packages to install in the environment. Defaults to empty package lists."""
+
+    plugins: Optional[Iterable[HostedPluginParam]]
+    """Plugins provided as inline ZIP archives. Defaults to an empty list."""
+
+    setup_commands: Optional[Iterable[SetupCommandParam]]
+    """Ordered, confidential setup commands. Command bodies are never returned."""
+
+    skills: Optional[Iterable[HostedSkillParam]]
+    """Skills referenced by ID or provided as inline ZIP archives.
+
+    Defaults to an empty list.
+    """
+
+
+AgentDefaultEnvironment: TypeAlias = Union[
+    AgentDefaultEnvironmentEnvironmentParamNone, AgentDefaultEnvironmentEnvironmentParamOpenAIHosted
+]
+
+
 class AgentExperimental(TypedDict, total=False):
     """Experimental settings to merge by key.
 
@@ -134,14 +271,47 @@ class AgentExperimental(TypedDict, total=False):
     """
 
 
-class Agent(TypedDict, total=False):
-    """Agent configuration.
+class AgentMultiAgentReplay(TypedDict, total=False):
+    """The resolved configuration for creating and coordinating subagents."""
 
-    With `agent_id`, supplied fields override the saved agent for this session. Without `agent_id`, `model` is required.
+    enabled: Required[bool]
+    """Whether subagent tools are enabled. Defaults to false."""
+
+    max_concurrent_subagents: Required[Optional[int]]
+    """Maximum number of subagents that may run concurrently, or null when disabled.
+
+    Defaults to 6 when enabled.
+    """
+
+
+AgentMultiAgent: TypeAlias = Union[MultiAgentConfigParamParam, AgentMultiAgentReplay]
+
+
+class Agent(TypedDict, total=False):
+    """
+    Pass an inline agent with a model, overrides alongside `agent_id`, or an edited agent returned by GET. Changes apply only to this session.
+    """
+
+    id: str
+    """The ID returned by GET.
+
+    Include `object` and omit `agent_id` when using this form.
     """
 
     compaction: Optional[AgentCompaction]
     """Context compaction settings."""
+
+    created_at: int
+    """Ignored when passing an agent returned by GET."""
+
+    default_environment: Optional[AgentDefaultEnvironment]
+    """Settings for this session.
+
+    Omit or pass null to use the agent's defaults. With the same environment type,
+    omitted or null fields keep their saved values. Each supplied value replaces the
+    whole field, including all packages or all environment variables. Changing the
+    type replaces the whole environment.
+    """
 
     experimental: AgentExperimental
     """Experimental settings to merge by key.
@@ -155,11 +325,20 @@ class Agent(TypedDict, total=False):
     Omit to leave unchanged.
     """
 
+    metadata: Dict[str, str]
+    """Agent metadata is ignored. Pass session metadata at the top level."""
+
     model: str
     """The model to use for the agent. The requested model name is preserved."""
 
-    multi_agent: Optional[MultiAgentConfigParam]
+    multi_agent: Optional[AgentMultiAgent]
     """Configuration for creating and coordinating subagents."""
+
+    name: Optional[str]
+    """Ignored when passing an agent returned by GET."""
+
+    object: Literal["agent"]
+    """Always `agent` when passing an agent returned by GET."""
 
     reasoning: Optional[AgentReasoningParam]
     """Configuration for model reasoning.
@@ -188,6 +367,9 @@ class Agent(TypedDict, total=False):
     Omit to inherit, or pass null to clear them. The resolved tool list must fit
     within 8 MiB (8,388,608 bytes) of compact UTF-8 JSON.
     """
+
+    updated_at: int
+    """Ignored when passing an agent returned by GET."""
 
 
 class PromptCacheOptions(TypedDict, total=False):

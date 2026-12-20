@@ -19,6 +19,7 @@ from .response_event import ResponseEvent as ResponseEvent
 from .session_config import SessionConfig as SessionConfig
 from .decision_trigger import DecisionTrigger as DecisionTrigger
 from .session_resource import SessionResource as SessionResource
+from .speech_eagerness import SpeechEagerness as SpeechEagerness
 from .client_delegation import ClientDelegation as ClientDelegation
 from .decision_question import DecisionQuestion as DecisionQuestion
 from .fork_client_event import ForkClientEvent as ForkClientEvent

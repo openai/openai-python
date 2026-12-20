@@ -11,6 +11,7 @@ from .initial_item import InitialItem
 from .client_config import ClientConfig
 from .built_in_voice import BuiltInVoice
 from .decision_trigger import DecisionTrigger
+from .speech_eagerness import SpeechEagerness
 from .client_delegation import ClientDelegation
 from .decisions_delegation_config import DecisionsDelegationConfig
 from .responses_delegation_config import ResponsesDelegationConfig
@@ -105,7 +106,7 @@ class SessionConfig(BaseModel):
     Initial configuration for a Live session, including its model, conversation instructions, audio, and delegated task handling.
     """
 
-    model: Union[str, Literal["gpt-live-1", "gpt-live-1.1"]]
+    model: Union[str, Literal["gpt-live-1", "gpt-live-1.1", "gpt-live-1.2"]]
     """The Live model.
 
     Required in the session configuration for every transport; do not pass it as a
@@ -160,6 +161,14 @@ class SessionConfig(BaseModel):
     """
     A stable identifier for your end user, used for safety monitoring and abuse
     detection.
+    """
+
+    speech_eagerness: Optional[SpeechEagerness] = None
+    """How readily the model starts speaking during a pause.
+
+    Defaults to `medium`. With `low`, the model gives the caller more time to
+    continue speaking. With `high`, the model may reply sooner or interrupt a caller
+    who pauses to think. Immutable after startup.
     """
 
     store: Optional[bool] = None

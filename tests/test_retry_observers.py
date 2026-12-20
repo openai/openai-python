@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import json
 import asyncio
+import inspect
+import contextlib
+import email.parser
+import email.policy
+import collections.abc
 import concurrent.futures
-from typing import Callable, get_args, get_type_hints
+from typing import Any, Callable, get_args, get_type_hints
+from functools import wraps
 from dataclasses import FrozenInstanceError
 from unittest.mock import patch
+from collections.abc import Iterator, AsyncIterator
+from typing_extensions import override
 
 import anyio
 import httpx2
@@ -146,6 +155,10 @@ async def test_waits_and_completion(is_async: bool) -> None:
     "headers, budget, reason",
     [
         ({"retry-after": "121"}, 2, "retry_delay_exceeded"),
+        ({"x-should-retry": "true", "retry-after": "121"}, 2, "retry_delay_exceeded"),
+        ({"x-should-retry": "false", "retry-after": "121"}, 2, "non_retryable"),
+        ({"x-should-retry": "false", "retry-after-ms": "120001"}, 0, "non_retryable"),
+        ({"x-should-retry": "false", "retry-after": "1e999"}, 2, "non_retryable"),
         ({"x-should-retry": "false"}, 2, "non_retryable"),
         ({"x-should-retry": "false"}, 0, "non_retryable"),
         ({}, 0, "retries_exhausted"),
@@ -165,6 +178,42 @@ async def test_no_retry(is_async: bool, headers: dict[str, str], budget: int, re
     (summary,) = finished
     assert (summary.outcome, summary.stop_reason, summary.status_code) == ("error", reason, 429)
     assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("temporary_first", [False, True])
+async def test_pre_stream_retry_stop_preserves_final_billing_error(is_async: bool, temporary_first: bool) -> None:
+    sends: list[str] = []
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def reject(request: httpx2.Request) -> httpx2.Response:
+        sends.append(request.headers["x-stainless-retry-count"])
+        if temporary_first and len(sends) == 1:
+            return httpx2.Response(429, headers={"retry-after-ms": "1", "x-request-id": "req_wait"})
+        return httpx2.Response(
+            429,
+            json={"error": {"code": "credit_balance_exhausted", "type": "insufficient_quota", "message": "empty"}},
+            headers={"x-should-retry": "false", "retry-after": "1", "x-request-id": "req_stop"},
+        )
+
+    client = client_for(is_async, reject)
+    try:
+        observed = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        with pytest.raises(RateLimitError) as raised:
+            if isinstance(observed, AsyncOpenAI):
+                await observed.responses.create(model="synthetic", input="test", stream=True)
+            else:
+                observed.responses.create(model="synthetic", input="test", stream=True)
+    finally:
+        await close(client)
+
+    assert sends == (["0", "1"] if temporary_first else ["0"])
+    assert (raised.value.code, raised.value.request_id) == ("credit_balance_exhausted", "req_stop")
+    assert [event.request_id for event in retries] == (["req_wait"] if temporary_first else [])
+    (summary,) = finished
+    assert (summary.outcome, summary.stop_reason, summary.request_id) == ("error", "non_retryable", "req_stop")
+    assert (summary.attempts_sent, summary.retries_sent) == (len(sends), len(retries))
 
 
 @pytest.mark.parametrize("is_async", [False, True])
@@ -204,7 +253,9 @@ async def test_network_errors_reset_response_and_keep_backoff(is_async: bool) ->
 
 
 @pytest.mark.parametrize("is_async", [False, True])
-async def test_cancelled_future_stops_retry(is_async: bool) -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_cancelled_future_stops_retry(is_async: bool, interrupted: bool) -> None:
+    body = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body")) if interrupted else None
     future: concurrent.futures.Future[None] = concurrent.futures.Future()
     future.cancel()
     requests: list[httpx2.Request] = []
@@ -213,7 +264,7 @@ async def test_cancelled_future_stops_retry(is_async: bool) -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
         if len(requests) == 1:
-            return httpx2.Response(429, headers={"retry-after-ms": "1"})
+            return httpx2.Response(429, headers={"retry-after-ms": "1"}, stream=body)
         return httpx2.Response(200, json={})
 
     client = client_for(is_async, handler)
@@ -227,6 +278,7 @@ async def test_cancelled_future_stops_retry(is_async: bool) -> None:
     (summary,) = finished
     assert (summary.outcome, summary.stop_reason, summary.status_code) == ("cancelled", "cancelled", 429)
     assert len(requests) == summary.attempts_sent == 1
+    assert body is None or body.closed
     assert summary.retries_sent == summary.total_wait == 0
 
 
@@ -261,13 +313,15 @@ def test_cancelled_scope_delivers_completion(backend: str) -> None:
     anyio.run(run, backend=backend)
 
 
-async def test_cancel_during_wait() -> None:
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_cancel_during_wait(interrupted: bool) -> None:
+    body = _InterruptedBody(httpx2.RemoteProtocolError("incomplete body")) if interrupted else None
     retries: list[RetryEvent] = []
     finished: list[CallFinishedEvent] = []
     waiting = asyncio.Event()
 
     def handler(_request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(429, headers={"x-request-id": "first", "retry-after": "60"})
+        return httpx2.Response(429, headers={"x-request-id": "first", "retry-after": "60"}, stream=body)
 
     async def wait(delay: float) -> None:
         waiting.set()
@@ -295,6 +349,7 @@ async def test_cancel_during_wait() -> None:
     assert (summary.attempts_sent, summary.retries_sent, summary.request_id) == (1, 0, "first")
     assert (summary.outcome, summary.stop_reason) == ("cancelled", "cancelled")
     assert 0 < summary.total_wait < retry.planned_delay
+    assert body is None or body.closed
 
 
 @pytest.mark.parametrize("is_async", [False, True])
@@ -502,6 +557,176 @@ def test_finish_on_stream_handoff() -> None:
     assert len(finished) == 1
 
 
+AUDIO_INPUT = b"\x00private audio\xff"
+
+
+def truncated_audio_reply(endpoint: str) -> httpx2.Response:
+    class Body(httpx2.SyncByteStream, httpx2.AsyncByteStream):
+        def __iter__(self) -> collections.abc.Iterator[bytes]:
+            yield b"private prefix" if endpoint == "speech" else b'{"text":"private'
+            raise httpx2.RemoteProtocolError("incomplete body")
+
+        async def __aiter__(self) -> collections.abc.AsyncIterator[bytes]:
+            for chunk in self:
+                yield chunk
+
+    content_type = "audio/wav" if endpoint == "speech" else "application/json"
+    return httpx2.Response(
+        200, headers={"x-request-id": "req_audio", "content-length": "100", "content-type": content_type}, stream=Body()
+    )
+
+
+async def send_audio(client: OpenAI | AsyncOpenAI, method: str, chunks: list[bytes]) -> None:
+    if method == "streamed_speech":
+        stream = client.audio.speech.with_streaming_response.create(
+            model="synthetic", voice="alloy", input="private text", response_format="wav"
+        )
+        if isinstance(stream, contextlib.AbstractAsyncContextManager):
+            async with stream as response:
+                async for chunk in response.iter_bytes():
+                    chunks.append(chunk)
+        else:
+            with stream as response:
+                chunks.extend(response.iter_bytes())
+        return
+
+    if method == "speech":
+        result = client.audio.speech.create(
+            model="synthetic", voice="alloy", input="private text", response_format="wav"
+        )
+    else:
+        result = client.audio.transcriptions.create(
+            model="synthetic",
+            file=("private.wav", AUDIO_INPUT, "audio/wav"),
+            response_format="verbose_json",
+            timestamp_granularities=["word", "segment"],
+            stream=False,
+        )
+    if inspect.isawaitable(result):
+        await result
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("disable_retries", [False, True])
+@pytest.mark.parametrize(
+    "method, failure",
+    [
+        ("speech", "lost_headers"),
+        ("streamed_speech", "lost_headers"),
+        ("transcriptions", "lost_headers"),
+        ("speech", "truncated"),
+        ("transcriptions", "truncated"),
+        ("speech", "stop"),
+        ("streamed_speech", "stop"),
+        ("transcriptions", "stop"),
+    ],
+)
+async def test_audio_post_before_handoff(is_async: bool, method: str, failure: str, disable_retries: bool) -> None:
+    endpoint = "speech" if method == "streamed_speech" else method
+    attempts = 1 if disable_retries or failure == "stop" else 3
+    requests: list[httpx2.Request] = []
+    partials: list[httpx2.Response] = []
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def receive(request: httpx2.Request) -> httpx2.Response:
+        # MockTransport consumes the whole request before calling the handler.
+        requests.append(request)
+        if failure == "truncated":
+            partials.append(truncated_audio_reply(endpoint))
+            return partials[-1]
+        if failure == "stop":
+            return httpx2.Response(
+                429,
+                headers={"x-should-retry": "false", "retry-after": "1", "x-request-id": "req_stop"},
+                json={"error": {"code": "credit_balance_exhausted", "message": "private error"}},
+            )
+        raise httpx2.RemoteProtocolError("lost before headers", request=request)
+
+    client = client_for(is_async, receive)
+    try:
+        observed = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        if disable_retries:
+            observed = observed.with_options(max_retries=0)
+        with (
+            patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep"),
+            pytest.raises(RateLimitError if failure == "stop" else APIConnectionError) as raised,
+        ):
+            await send_audio(observed, method, [])
+    finally:
+        await close(client)
+
+    assert [r.headers["x-stainless-retry-count"] for r in requests] == [str(i) for i in range(attempts)]
+    (summary,) = finished
+    assert (summary.outcome, summary.attempts_sent, summary.retries_sent) == ("error", attempts, attempts - 1)
+    assert [e.reason for e in retries] == ["connection"] * (attempts - 1)
+    assert summary.call_id and all(e.call_id == summary.call_id for e in retries)
+    assert "authorization" not in raised.value.request.headers
+    assert all(marker not in repr([*retries, summary]) for marker in ("private", "synthetic-key"))
+    if failure == "stop":
+        assert isinstance(raised.value, RateLimitError)
+        assert (raised.value.code, raised.value.request_id) == ("credit_balance_exhausted", "req_stop")
+        assert raised.value.response.headers["retry-after"] == "1"
+        assert (summary.stop_reason, summary.status_code, summary.request_id) == ("non_retryable", 429, "req_stop")
+    else:
+        assert isinstance(raised.value.__cause__, httpx2.RemoteProtocolError)
+        assert summary.stop_reason == "retries_exhausted"
+        if failure == "lost_headers":
+            assert all(e.status_code is None and e.request_id is None for e in [*retries, summary])
+        if failure == "truncated":
+            assert len(partials) == attempts
+            assert all(reply.is_stream_consumed and reply.is_closed for reply in partials)
+
+    for request in requests:
+        assert (request.method, request.url.path) == ("POST", f"/v1/audio/{endpoint}")
+        assert len(request.content) == int(request.headers["content-length"])
+        assert summary.call_id not in request.headers.values()
+        if endpoint == "speech":
+            assert json.loads(request.content) == {
+                "model": "synthetic",
+                "input": "private text",
+                "voice": "alloy",
+                "response_format": "wav",
+            }
+        else:
+            message = email.parser.BytesParser(policy=email.policy.default).parsebytes(
+                f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode() + request.content
+            )
+            assert message.get_content_type() == "multipart/form-data" and not message.defects
+            fields = [
+                (p.get_param("name", header="content-disposition"), p.get_payload(decode=True))
+                for p in message.iter_parts()
+            ]
+            assert [v for k, v in fields if k == "timestamp_granularities[]"] == [b"word", b"segment"]
+            assert ("stream", b"false") in fields and ("file", AUDIO_INPUT) in fields
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_partial_speech_does_not_replay_after_handoff(is_async: bool) -> None:
+    replies: list[httpx2.Response] = []
+    finished: list[tuple[CallFinishedEvent, int]] = []
+    chunks: list[bytes] = []
+
+    def receive(_request: httpx2.Request) -> httpx2.Response:
+        replies.append(truncated_audio_reply("speech"))
+        return replies[-1]
+
+    client = client_for(is_async, receive)
+    try:
+        observed = client.with_options(on_call_finished=lambda event: finished.append((event, len(chunks))))
+        with pytest.raises(httpx2.RemoteProtocolError):
+            await send_audio(observed, "streamed_speech", chunks)
+    finally:
+        await close(client)
+    (reply,) = replies
+    ((summary, chunks_at_handoff),) = finished
+    assert chunks_at_handoff == 0
+    assert reply.is_closed and chunks == [b"private prefix"]
+    assert (summary.outcome, summary.status_code, summary.request_id) == ("success", 200, "req_audio")
+    assert (summary.attempts_sent, summary.retries_sent) == (1, 0)
+    assert "private" not in repr(summary)
+
+
 async def test_concurrent_calls_have_independent_attempts() -> None:
     retries: list[RetryEvent] = []
     finished: list[CallFinishedEvent] = []
@@ -674,3 +899,204 @@ def test_async_callback_on_sync_client_does_not_leak_coroutine(caplog: pytest.Lo
         observed = client.with_options(on_call_finished=finish)  # ty: ignore[invalid-argument-type]
         assert observed.models.list().data == []
     assert "AsyncOpenAI" in caplog.text
+
+
+class _InterruptedBody(httpx2.SyncByteStream, httpx2.AsyncByteStream):
+    def __init__(self, error: httpx2.RequestError) -> None:
+        self.error = error
+        self.closed = False
+
+    def __iter__(self) -> Iterator[bytes]:
+        yield b'{"error":'
+        raise self.error
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b'{"error":'
+        raise self.error
+
+    def close(self) -> None:
+        self.closed = True
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_custom_send_preserves_buffered_and_streaming_calls(is_async: bool) -> None:
+    sizes: list[int | None] = []
+
+    def record(response: httpx2.Response, stream: bool) -> httpx2.Response:
+        if stream:
+            assert not response.is_stream_consumed
+            sizes.append(None)
+        else:
+            sizes.append(len(response.content))
+            assert response.elapsed.total_seconds() >= 0
+        return response
+
+    class SyncClient(httpx2.Client):
+        @override
+        def send(self, request: httpx2.Request, *, stream: bool = False, **kwargs: Any) -> httpx2.Response:
+            return record(super().send(request, stream=stream, **kwargs), stream)
+
+    class AsyncClient(httpx2.AsyncClient):
+        @override
+        async def send(self, request: httpx2.Request, *, stream: bool = False, **kwargs: Any) -> httpx2.Response:
+            return record(await super().send(request, stream=stream, **kwargs), stream)
+
+    payload = b'{"object":"list","data":[]}'
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, stream=httpx2.ByteStream(payload)))
+    finished: list[CallFinishedEvent] = []
+    if is_async:
+        client: OpenAI | AsyncOpenAI = AsyncOpenAI(
+            api_key="synthetic-key", base_url=BASE_URL, http_client=AsyncClient(transport=transport, trust_env=False)
+        )
+    else:
+        client = OpenAI(
+            api_key="synthetic-key", base_url=BASE_URL, http_client=SyncClient(transport=transport, trust_env=False)
+        )
+
+    try:
+        client = client.with_options(on_call_finished=finished.append)
+        if isinstance(client, AsyncOpenAI):
+            raw = await client.models.with_raw_response.list()
+        else:
+            raw = client.models.with_raw_response.list()
+        assert raw.http_response.content == payload
+        assert raw.http_response.is_closed
+        assert raw.parse().data == []
+        assert raw.call_summary is finished[0]
+        assert sizes == [len(payload)]
+        if isinstance(client, AsyncOpenAI):
+            async with client.models.with_streaming_response.list() as streamed:
+                assert await streamed.read() == payload
+        else:
+            with client.models.with_streaming_response.list() as streamed:
+                assert streamed.read() == payload
+    finally:
+        await close(client)
+
+    assert sizes == [len(payload), None]
+
+
+@pytest.mark.parametrize("decorated", [False, True])
+def test_instrumented_send_can_read_buffered_content(monkeypatch: pytest.MonkeyPatch, decorated: bool) -> None:
+    original = httpx2.Client.send
+    payload = b'{"object":"list","data":[]}'
+
+    def instrumented(client: httpx2.Client, request: httpx2.Request, **kwargs: Any) -> httpx2.Response:
+        response = original(client, request, **kwargs)
+        assert response.content == payload
+        return response
+
+    monkeypatch.setattr(httpx2.Client, "send", wraps(original)(instrumented) if decorated else instrumented)
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, stream=httpx2.ByteStream(payload)))
+    with OpenAI(api_key="synthetic-key", base_url=BASE_URL, http_client=httpx2.Client(transport=transport)) as client:
+        assert client.models.list().data == []
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("observe", [False, True])
+@pytest.mark.parametrize(
+    "status, headers, reason, budget",
+    [
+        (429, {"x-should-retry": "false", "retry-after-ms": "1"}, "non_retryable", 2),
+        (429, {"x-should-retry": "false", "Retry-After": "180"}, "non_retryable", 2),
+        (503, {"x-should-retry": "false", "retry-after-ms": "1"}, "non_retryable", 2),
+        (429, {"Retry-After": "180"}, "retry_delay_exceeded", 2),
+        (429, {"retry-after-ms": "180000"}, "retry_delay_exceeded", 2),
+        (429, {"retry-after-ms": "NaN", "Retry-After": "121"}, "retry_delay_exceeded", 2),
+        (429, {"Retry-After": "1"}, "retries_exhausted", 0),
+    ],
+)
+@pytest.mark.parametrize("timeout", [False, True])
+async def test_stop_survives_incomplete_error_body(
+    is_async: bool, observe: bool, status: int, headers: dict[str, str], reason: str, budget: int, timeout: bool
+) -> None:
+    error = httpx2.ReadTimeout("synthetic timeout") if timeout else httpx2.RemoteProtocolError("incomplete body")
+    body = _InterruptedBody(error)
+    sends = 0
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 1:
+            return httpx2.Response(status, headers={**headers, "x-request-id": "first"}, stream=body)
+        return httpx2.Response(200, json={})
+
+    client = client_for(is_async, handler).with_options(max_retries=budget)
+    try:
+        if observe:
+            client = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        with (
+            patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+            pytest.raises(APITimeoutError if timeout else APIConnectionError) as caught,
+        ):
+            await send(client)
+    finally:
+        await close(client)
+
+    assert caught.value.__cause__ is error
+    assert sends == 1 and body.closed
+    sleep.assert_not_called()
+    assert not retries
+    if observe:
+        (summary,) = finished
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (1, 0, 0)
+        assert (summary.status_code, summary.request_id) == (status, "first")
+        assert (summary.outcome, summary.stop_reason) == ("error", reason)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("observe", [False, True])
+@pytest.mark.parametrize("timeout", [False, True])
+@pytest.mark.parametrize(
+    "status, headers, delay, source",
+    [
+        (200, {}, 0.5, "backoff"),
+        (503, {}, 0.5, "backoff"),
+        (429, {"Retry-After": "120"}, 120, "retry-after"),
+        (429, {"retry-after-ms": "120000", "Retry-After": "180"}, 120, "retry-after-ms"),
+        (429, {"retry-after-ms": "250", "Retry-After": "10"}, 0.25, "retry-after-ms"),
+        (429, {"retry-after-ms": "invalid", "Retry-After": "2"}, 2, "retry-after"),
+        (429, {"retry-after-ms": "-1", "Retry-After": "2"}, 2, "retry-after"),
+        (503, {"retry-after-ms": "-1e-400", "Retry-After": "2"}, 2, "retry-after"),
+        (429, {"retry-after-ms": "1_0"}, 0.01, "retry-after-ms"),
+    ],
+)
+async def test_incomplete_body_without_stop_can_still_recover(
+    is_async: bool, observe: bool, timeout: bool, status: int, headers: dict[str, str], delay: float, source: str
+) -> None:
+    body = _InterruptedBody(httpx2.ReadTimeout("timeout") if timeout else httpx2.RemoteProtocolError("incomplete body"))
+    responses = iter(
+        [
+            httpx2.Response(status, headers={**headers, "x-request-id": "first"}, stream=body),
+            httpx2.Response(200, headers={"x-request-id": "last"}, json={"ok": True}),
+        ]
+    )
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+    client = client_for(is_async, lambda _: next(responses))
+    try:
+        if observe:
+            client = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        with (
+            patch("openai._base_client.random", return_value=0),
+            patch("openai._base_client.anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+        ):
+            assert await send(client) == {"ok": True}
+    finally:
+        await close(client)
+
+    assert body.closed
+    sleep.assert_called_once_with(delay)
+    if observe:
+        (retry,) = retries
+        assert retry.reason == ("timeout" if timeout else "connection")
+        assert (retry.status_code, retry.request_id) == (status, "first")
+        assert (retry.planned_delay, retry.delay_source) == (delay, source)
+        assert retry.server_delay == (None if source == "backoff" else delay)
+        (summary,) = finished
+        assert (summary.attempts_sent, summary.status_code, summary.request_id) == (2, 200, "last")

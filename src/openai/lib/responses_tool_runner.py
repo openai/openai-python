@@ -9,14 +9,14 @@ import asyncio
 import hashlib
 from copy import copy, deepcopy
 from time import monotonic
-from typing import TypeVar, Callable, Awaitable, cast
+from typing import List, TypeVar, Callable, Awaitable, cast
 from inspect import isawaitable, iscoroutine
 from datetime import date
 from functools import partial
 from contextvars import copy_context
 from dataclasses import field, dataclass
 from collections.abc import Mapping, Generator, AsyncGenerator
-from typing_extensions import Literal, Required, TypeAlias, TypedDict
+from typing_extensions import Literal, Required, Annotated, TypeAlias, TypedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 
 import pydantic
@@ -26,7 +26,7 @@ from ._tools import ResponsesPydanticFunctionTool
 from .._types import Headers, omit
 from .._utils import is_given, transform
 from .browser import BrowserToolset, AsyncBrowserToolset, _legacy_state_url
-from .._compat import model_copy
+from .._compat import PYDANTIC_V1, model_copy
 from .._models import validate_type, construct_type_unchecked
 from .computer import (
     ComputerToolset,
@@ -35,14 +35,18 @@ from .computer import (
     AsyncComputerToolset,
     _actions as _computer_actions,
     _snapshot_call as _snapshot_computer_call,
+    _is_tool_update,
     _snapshot_request,
     _snapshot_response as _snapshot_computer_response,
+    _same_replay_fields,
     _valid_native_message,
     _valid_native_reasoning,
+    _valid_native_configuration_update,
 )
 from ._tool_lifecycle import CloseStatus, ToolLifecycle, invoke, rotated_idempotency_headers
 from ..types.responses import (
     Response,
+    ResponseInputItem,
     ResponseComputerToolCall,
     ResponseFunctionToolCall,
 )
@@ -553,13 +557,21 @@ def _history_native_ids(history: ResponseInputParam) -> set[str]:
     return reserved
 
 
+# Replay sends the original items. Schema validation only needs a match,
+# so avoid ranking every union member for every item at each boundary.
+# Like ResponseInput, use typing.List so Python 3.10 won't treat the alias as a class.
+_ReplayInput = (
+    ResponseInput if PYDANTIC_V1 else List[Annotated[ResponseInputItem, pydantic.Field(union_mode="left_to_right")]]
+)
+
+
 def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budget_only: bool = False) -> set[str]:
     # Modern computer calls can omit the legacy checklist; validate these with
     # the same action parser as dispatch, without changing the saved input.
     try:
         # The input models alias wire fields such as "schema" that are reserved by Pydantic v1.
         validate_type(
-            type_=ResponseInput,
+            type_=_ReplayInput,
             value=[item for item in history if item.get("type") not in ("computer_call", "computer_call_output")],
         )
     except pydantic.ValidationError:
@@ -575,6 +587,8 @@ def _history_calls(history: ResponseInputParam, tools: list[ToolParam], *, budge
     answered: set[str] = set()
     for index, item in enumerate(cast(list[dict[str, object]], history)):
         kind = item.get("type", "message")
+        if _is_tool_update(item):
+            raise ValueError(_TOOL_UPDATE_ERROR)
         if kind == "configuration_update":
             # Already schema-validated above. There is no tool call to pair.
             continue
@@ -742,7 +756,7 @@ def _valid_input_message_history(item: dict[str, object]) -> bool:
         for part in cast(list[object], content)
     ):
         native = construct_type_unchecked(type_=ResponseOutputMessage, value=item)
-        return _valid_native_message(native) and _same_message_fields(item, native.to_dict())
+        return _valid_native_message(native) and _same_replay_fields(item, native.to_dict())
     for raw in cast(list[object], content):
         if type(raw) is not dict:
             return False
@@ -751,24 +765,46 @@ def _valid_input_message_history(item: dict[str, object]) -> bool:
     return True
 
 
-def _same_message_fields(original: object, parsed: object) -> bool:
-    # A native float score accepts an integer, but strings and booleans must
-    # never be converted into native text, indices, bytes or scores on replay.
-    if type(original) is int and type(parsed) is float:
-        return original == parsed
-    if type(original) is not type(parsed):
+def _valid_audio_source(part: dict[str, object]) -> bool:
+    if ("file_id" in part) == ("audio_url" in part):
         return False
-    if type(original) is dict:
-        left, right = cast(dict[str, object], original), cast(dict[str, object], parsed)
-        return left.keys() == right.keys() and all(
-            _same_message_fields(value, right[key]) for key, value in left.items()
-        )
-    if type(original) is list:
-        items, values = cast(list[object], original), cast(list[object], parsed)
-        return len(items) == len(values) and all(
-            _same_message_fields(item, value) for item, value in zip(items, values, strict=True)
-        )
-    return original == parsed
+    source = part.get("file_id", part.get("audio_url"))
+    if type(source) is not str:
+        return False
+    mime = None
+    pcm_bytes = None
+    if "audio_url" in part:
+        if len(source) > _MAX_AUDIO_URL_LENGTH:
+            return False
+        header = re.match(r"data:(audio/[a-z0-9-]+);base64,", source)
+        if not header or (len(source) - header.end()) % 4 or not _AUDIO_BASE64.fullmatch(source, header.end()):
+            return False
+        mime = _AUDIO_MIME_ALIASES.get(header[1], header[1])
+        if mime == "audio/pcm":
+            # Count bytes without decoding or copying a potentially large recording.
+            padding = 2 if source.endswith("==") else 1 if source.endswith("=") else 0
+            pcm_bytes = (len(source) - header.end()) // 4 * 3 - padding
+    elif not source.strip():
+        return False
+    if "format" not in part:
+        return mime is None or mime in _AUDIO_CONTAINERS
+    if type(part["format"]) is not dict:
+        return False
+    audio_format = cast(dict[str, object], part["format"])
+    if mime is not None and audio_format.get("type") != mime:
+        return False
+    if audio_format.get("type") == "audio/pcm":
+        if audio_format.keys() != {"type", "sample_rate"}:
+            return False
+        rate = audio_format.get("sample_rate")
+        if type(rate) is not int or not 8000 <= rate <= 48000:
+            return False
+        if pcm_bytes is None:  # Only the server can inspect a file_id.
+            return True
+        # Mono PCM16 uses two bytes per sample. Clips must span 12.5 ms to 20 minutes.
+        samples, remainder = divmod(pcm_bytes, 2)
+        return remainder == 0 and rate * 0.0125 <= samples <= rate * 1200
+    return audio_format.keys() == {"type"} and audio_format.get("type") in _AUDIO_CONTAINERS
 
 
 def _valid_native_input_part_history(part: dict[str, object], *, role: str) -> bool:
@@ -783,45 +819,7 @@ def _valid_native_input_part_history(part: dict[str, object], *, role: str) -> b
         if cache.get("mode") != "explicit" or ("ttl" in cache and cache["ttl"] not in ("30m", "12h")):
             return False
     if kind == "input_audio":
-        if not user or ("file_id" in part) == ("audio_url" in part):
-            return False
-        source = part.get("file_id", part.get("audio_url"))
-        if type(source) is not str:
-            return False
-        mime = None
-        pcm_bytes = None
-        if "audio_url" in part:
-            if len(source) > _MAX_AUDIO_URL_LENGTH:
-                return False
-            header = re.match(r"data:(audio/[a-z0-9-]+);base64,", source)
-            if not header or (len(source) - header.end()) % 4 or not _AUDIO_BASE64.fullmatch(source, header.end()):
-                return False
-            mime = _AUDIO_MIME_ALIASES.get(header[1], header[1])
-            if mime == "audio/pcm":
-                # Count bytes without decoding or copying a potentially large recording.
-                padding = 2 if source.endswith("==") else 1 if source.endswith("=") else 0
-                pcm_bytes = (len(source) - header.end()) // 4 * 3 - padding
-        elif not source.strip():
-            return False
-        if "format" not in part:
-            return mime is None or mime in _AUDIO_CONTAINERS
-        if type(part["format"]) is not dict:
-            return False
-        audio_format = cast(dict[str, object], part["format"])
-        if mime is not None and audio_format.get("type") != mime:
-            return False
-        if audio_format.get("type") == "audio/pcm":
-            if audio_format.keys() != {"type", "sample_rate"}:
-                return False
-            rate = audio_format.get("sample_rate")
-            if type(rate) is not int or not 8000 <= rate <= 48000:
-                return False
-            if pcm_bytes is None:  # Only the server can inspect a file_id.
-                return True
-            # Mono PCM16 uses two bytes per sample. Clips must span 12.5 ms to 20 minutes.
-            samples, remainder = divmod(pcm_bytes, 2)
-            return remainder == 0 and rate * 0.0125 <= samples <= rate * 1200
-        return audio_format.keys() == {"type"} and audio_format.get("type") in _AUDIO_CONTAINERS
+        return user and _valid_audio_source(part)
     if kind == "input_text":
         return type(part.get("text")) is str
     if kind == "input_image":
@@ -871,13 +869,14 @@ def _has_observation(history: ResponseInputParam) -> bool:
             return True
         if type(content) is not list:
             continue
-        # User audio can supply a new observation. Function results still accept
-        # only text, images and files. The full history is checked before saving.
+        # Only user messages count as new observations, even when tools return audio.
         if any(
             type(part) is dict and cast(dict[str, object], part).get("type") == "input_audio"
             for part in cast(list[object], content)
-        ) and _valid_input_message_history(item):
-            return True
+        ):
+            if _valid_input_message_history(item):
+                return True
+            continue
         try:
             blocks = _supplied_result(cast(list[object], content))
         except ValueError:
@@ -1003,6 +1002,9 @@ class ToolRunnerCancelledError(asyncio.CancelledError):
         self.completed_call_ids = tuple(completed_call_ids)
 
 
+_TOOL_UPDATE_ERROR = "ResponsesToolRunner does not support tool updates."
+
+
 def _wire(item: ResponseOutputItem) -> dict[str, object]:
     data = item.to_dict()
     data.pop("created_by", None)
@@ -1075,6 +1077,38 @@ def _valid_function_metadata(item: dict[str, object], *, output: bool = False) -
     )
 
 
+def _supplied_audio(block: dict[str, object]) -> dict[str, object]:
+    # Check the input before snapshotting it. Do not retain caller-owned nested
+    # objects in the runner's ledger or expose the waveform in validation errors.
+    if block.keys() - {"type", "file_id", "audio_url", "format", "prompt_cache_breakpoint"}:
+        raise ValueError("Supplied audio has unknown fields.")
+    output = block.copy()
+    if "format" in block:
+        fmt = block["format"]
+        if type(fmt) is not dict:
+            raise ValueError("Supplied audio format is invalid.")
+        fields = cast(dict[str, object], fmt)
+        if any(type(k) is not str for k in fields) or type(fields.get("type")) is not str:
+            raise ValueError("Supplied audio format is invalid.")
+        output["format"] = fields.copy()
+    if not _valid_audio_source(output):
+        raise ValueError("Supplied audio requires exactly one valid source with a compatible format.")
+    cache = block.get("prompt_cache_breakpoint")
+    if cache is not None:
+        if type(cache) is not dict:
+            raise ValueError("Supplied audio breakpoint is invalid.")
+        entries = cast(dict[str, object], cache)
+        if (
+            any(type(k) is not str or type(v) is not str for k, v in entries.items())
+            or entries.keys() - {"mode", "ttl"}
+            or entries.get("mode") != "explicit"
+            or ("ttl" in entries and entries["ttl"] not in ("30m", "12h"))
+        ):
+            raise ValueError("Supplied audio breakpoint is invalid.")
+        output["prompt_cache_breakpoint"] = entries.copy()
+    return output
+
+
 def _supplied_result(value: object) -> FunctionResult:
     if type(value) is str:
         return value
@@ -1088,8 +1122,11 @@ def _supplied_result(value: object) -> FunctionResult:
         if any(type(key) is not str for key in block):
             raise ValueError("Supplied input block keys must be strings.")
         kind = block.get("type")
-        if type(kind) is not str or kind not in ("input_text", "input_image", "input_file"):
+        if type(kind) is not str or kind not in ("input_text", "input_image", "input_file", "input_audio"):
             raise ValueError("Supplied input block type is invalid.")
+        if kind == "input_audio":
+            result.append(_supplied_audio(block))
+            continue
         allowed = {"type", "prompt_cache_breakpoint"}
         if kind == "input_text":
             allowed.add("text")
@@ -1348,6 +1385,10 @@ class _Run:
                 self.restore(checkpoint)
             self.validate_boundary()
 
+        # Retry, approval and dispatch decisions rely on a fixed registry for the entire run.
+        if any(_is_tool_update(item) for item in self.history):
+            raise ValueError(_TOOL_UPDATE_ERROR)
+
     def context_snapshot(self) -> tuple[ContextBudgetSnapshot, frozenset[str]] | None:
         """Measure full history at a safe boundary, before advancing admission."""
         budget = self.context_budget
@@ -1540,6 +1581,9 @@ class _Run:
             raise AssertionError("No ledger was selected.")
         if phase == "boundary":
             self.validate_boundary()
+        # Streaming can checkpoint received items before preflight. Never persist inline credentials.
+        if phase == "pending" and self.pending_items and any(_is_tool_update(item) for item in self.pending_items):
+            raise self.error(_TOOL_UPDATE_ERROR)
         if self.revision >= 9007199254740991:
             raise ValueError("Checkpoint revision is exhausted.")
         self.revision += 1
@@ -1655,6 +1699,15 @@ class _Run:
             _plain(wire)
         except ValueError:
             raise self.error("Response contains replay data that is not plain JSON.") from None
+        if _is_tool_update(wire):
+            raise self.error(_TOOL_UPDATE_ERROR)
+        if item.type == "configuration_update":
+            clock_enabled = (self.selected_server is None or "clock" in self.selected_server) and any(
+                tool["type"] == "clock" for tool in self.tools
+            )
+            if not _valid_native_configuration_update(wire, clock_enabled=clock_enabled):
+                raise self.error("Response requires a valid non-tool configuration update before replay.")
+            return False
         if item.type in ("reasoning_deadline", "current_time_reminder"):
             if not _valid_timing_item(wire):
                 raise self.error("Response requires native timing fields before replay.")

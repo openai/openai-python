@@ -7,6 +7,7 @@ from datetime import date, datetime
 from typing_extensions import Required, Annotated, TypedDict, NotRequired
 
 import pytest
+import pydantic
 
 from openai._types import Base64FileInput, omit, not_given
 from openai._utils import (
@@ -102,6 +103,33 @@ async def test_union_of_typeddict(use_async: bool) -> None:
     assert await transform({"foo": {"foo_baz": "baz", "foo_bar": "bar"}}, Foo4, use_async) == {
         "foo": {"fooBaz": "baz", "fooBar": "bar"}
     }
+
+
+@parametrize
+async def test_plain_typeddict_union_keeps_nested_transforms(use_async: bool) -> None:
+    class A(TypedDict):
+        role: str
+
+    class B(TypedDict):
+        content: Iterable[Bar4]
+
+    class C(TypedDict):
+        content: Iterable[Baz4]
+
+    parts = iter([{"foo_bar": "bar", "foo_baz": "baz"}])
+    data = {"role": "user", "content": parts, "future": None, "skip": omit}
+    result = await transform(data, Union[A, B, C], use_async)
+    assert result == {"role": "user", "content": [{"fooBar": "bar", "fooBaz": "baz"}], "future": None}
+    assert data["content"] is parts
+    assert data["skip"] is omit
+
+    class PreviousOutput(BaseModel):
+        content: List[Dict[str, str]]
+
+    previous = PreviousOutput(content=[{"foo_bar": "bar", "foo_baz": "baz"}])
+    replayed = await transform(cast(object, previous), Union[A, B, C], use_async)
+    # A replayed model supplies its own wire keys before union dispatch.
+    assert replayed == {"content": [{"foo_bar": "bar", "foo_baz": "baz"}]}
 
 
 class Foo5(TypedDict):
@@ -275,6 +303,15 @@ class MyModel(BaseModel):
 async def test_pydantic_model_to_dictionary(use_async: bool) -> None:
     assert cast(Any, await transform(MyModel(foo="hi!"), Any, use_async)) == {"foo": "hi!"}
     assert cast(Any, await transform(MyModel.construct(foo="hi!"), Any, use_async)) == {"foo": "hi!"}
+
+
+@parametrize
+async def test_caller_model_keeps_its_default_alias_policy(use_async: bool) -> None:
+    class CallerModel(pydantic.BaseModel):
+        value: str = pydantic.Field(alias="external")
+
+    model = CallerModel(external="fixture")
+    assert cast(Any, await transform(model, Any, use_async)) == {"value": "fixture"}
 
 
 @parametrize
@@ -464,6 +501,12 @@ class TypedDictBase64Input(TypedDict):
 async def test_base64_file_input(use_async: bool) -> None:
     # strings are left as-is
     assert await transform({"foo": "bar"}, TypedDictBase64Input, use_async) == {"foo": "bar"}
+
+    class ReadableString(str):
+        def read(self) -> bytes:
+            return b"bar"
+
+    assert await transform({"foo": ReadableString("name")}, TypedDictBase64Input, use_async) == {"foo": "YmFy"}
 
     # Both concrete and pure paths implement os.PathLike.
     for path in (SAMPLE_FILE_PATH, pathlib.PurePath(SAMPLE_FILE_PATH)):

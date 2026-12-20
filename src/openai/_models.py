@@ -19,6 +19,7 @@ from typing import (
     cast,
 )
 from datetime import date, datetime
+from collections.abc import Mapping
 from typing_extensions import (
     List,
     Unpack,
@@ -80,6 +81,7 @@ from ._compat import (
     get_model_config,
     get_model_fields,
     field_get_default,
+    field_is_required,
 )
 from ._constants import RAW_RESPONSE_HEADER
 
@@ -260,7 +262,7 @@ class BaseModel(pydantic.BaseModel):
         config = get_model_config(__cls)
         populate_by_name = (
             config.allow_population_by_field_name
-            if isinstance(config, _ConfigProtocol)
+            if type(config) is not dict and isinstance(config, _ConfigProtocol)
             else config.get("populate_by_name")
         )
 
@@ -543,6 +545,17 @@ def _get_extra_fields_type(cls: type[pydantic.BaseModel]) -> type | None:
         # TODO
         return None
 
+    # Generated models with untyped extras keep new fields verbatim.
+    # Reading the deferred core schema here would build every nested model.
+    if (
+        not cls.__pydantic_complete__
+        and cls.__bases__ == (BaseModel,)
+        and (cls.__module__ or "").startswith("openai.types.")
+        and "__get_pydantic_core_schema__" not in vars(cls)
+        and "__pydantic_extra__" not in cls.__annotations__
+    ):
+        return None
+
     schema = cls.__pydantic_core_schema__
     if schema["type"] == "model":
         fields = schema["schema"]
@@ -597,6 +610,39 @@ def build(
     return cast(_BaseModelT, construct_type(type_=base_model_cls, value=kwargs))
 
 
+@lru_cache(maxsize=128)
+def _tagged_variants(union: type, field_name: str) -> dict[str, type]:
+    """Index SDK unions where exactly one model can validate a given tag."""
+    variants: dict[str, type] = {}
+    for model in get_args(union):
+        # User-defined validators could rewrite a tag before validation.
+        if not is_basemodel_type(model) or not (model.__module__ or "").startswith("openai.types."):
+            return {}
+        field = get_model_fields(model).get(field_name)
+        if (
+            field is None
+            or not field_is_required(field)
+            or field.alias not in (None, field_name)
+            or getattr(field, "validation_alias", None)
+            or getattr(field, "serialization_alias", None)
+            or getattr(field, "metadata", None)
+        ):
+            return {}
+        annotation = cast(type, field.annotation)
+        if not is_literal_type(annotation):
+            return {}
+        for tag in get_args(annotation):
+            if not isinstance(tag, str) or not tag or tag in variants:
+                return {}
+            variants[tag] = model
+    return variants
+
+
+@lru_cache(maxsize=128)
+def _tagged_adapter(union: type, field_name: str) -> pydantic.TypeAdapter[object]:
+    return pydantic.TypeAdapter(Annotated[union, pydantic.Field(discriminator=field_name)])  # ty: ignore[invalid-type-form]
+
+
 def construct_type_unchecked(*, value: object, type_: type[_T]) -> _T:
     """Loose coercion to the expected type with construction of nested values.
 
@@ -611,6 +657,14 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
 
     If the given value does not match the expected type then it is returned as-is.
     """
+
+    # These concrete annotations never require coercion. Integer inputs for
+    # float fields still go through the precision check below.
+    if type_ is str or type_ is int or type_ is bool or type_ is object or (type_ is float and type(value) is float):
+        return value
+
+    if type(value) is dict and isinstance(type_, type) and issubclass(type_, BaseModel):
+        return type_.construct(**value)  # ty: ignore[invalid-argument-type]
 
     # store a reference to the original type we were given before we extract any inner
     # types so that we can properly resolve forward references in `TypeAliasType` annotations
@@ -638,10 +692,32 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
     args = get_args(type_)
 
     if is_union(origin):
+        validation_type = original_type or type_
+        matched_type = None
+        tag_field = meta[0].discriminator if meta and isinstance(meta[0], PropertyInfo) else None
         try:
-            return validate_type(type_=original_type or type_, value=value)
+            if tag_field and original_type is None and type(value) is dict:
+                tag = value.get(tag_field)
+                if type(tag) is str:
+                    try:
+                        matched_type = _tagged_variants(type_, tag_field).get(tag)
+                    except TypeError:
+                        # Unhashable annotations cannot use the cache.
+                        pass
+                    if matched_type is not None:
+                        if not PYDANTIC_V1 and any(type(v) is dict for v in value.values()):
+                            # Share nested schemas without validating the same
+                            # response against every lifecycle event.
+                            return _tagged_adapter(type_, tag_field).validate_python(value)
+                        validation_type = matched_type
+            return validate_type(type_=validation_type, value=value)
         except Exception:
             pass
+
+        # A required literal tag selects the same loose fallback without
+        # building core schemas for every unrelated variant.
+        if matched_type is not None:
+            return construct_type(type_=matched_type, value=value)
 
         # if the type is a discriminated union then we want to construct the right variant
         # in the union, even if the data doesn't match exactly, otherwise we'd break code
@@ -702,6 +778,14 @@ def construct_type(*, value: object, type_: object, metadata: Optional[List[Any]
             return value
 
         inner_type = args[0] if args else object  # List[inner_type]
+        # Streaming snapshots and embedding vectors often already contain
+        # exactly the expected values. Keep the new list and coerce mixed entries.
+        if inner_type is float or (
+            isinstance(inner_type, type) and issubclass(inner_type, BaseModel) and not issubclass(inner_type, Mapping)
+        ):
+            return [
+                entry if type(entry) is inner_type else construct_type(value=entry, type_=inner_type) for entry in value
+            ]
         return [construct_type(value=entry, type_=inner_type) for entry in value]
 
     if origin == float:

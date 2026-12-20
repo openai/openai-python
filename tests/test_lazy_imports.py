@@ -53,6 +53,24 @@ def _run_python(source: str) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_aiohttp_is_only_loaded_when_requested() -> None:
+    _run_python(
+        """
+import sys
+from openai import DefaultAioHttpClient
+
+assert "aiohttp" not in sys.modules
+sys.modules["aiohttp"] = None
+try:
+    DefaultAioHttpClient()
+except RuntimeError as exc:
+    assert "`aiohttp` extra" in str(exc)
+else:
+    raise AssertionError("Missing aiohttp should still fail at client construction")
+"""
+    )
+
+
 @pytest.mark.parametrize(
     "statement",
     [
@@ -70,6 +88,23 @@ def test_import_does_not_load_assistants(statement: str) -> None:
 import sys
 assert "openai.lib.streaming._assistants" not in sys.modules
 assert not any(name == "openai.types.beta" or name.startswith("openai.types.beta.") for name in sys.modules)
+"""
+    )
+
+
+def test_first_embedding_does_not_import_numpy() -> None:
+    _run_python(
+        """
+import sys
+import httpx2
+from openai import OpenAI
+
+body = {"data": [{"embedding": "AAAAAA==", "index": 0, "object": "embedding"}]}
+transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))
+with OpenAI(api_key="test", http_client=httpx2.Client(transport=transport, trust_env=False)) as client:
+    result = client.embeddings.create(input="test", model="text-embedding-3-small")
+assert result.data[0].embedding == [0.0]
+assert "numpy" not in sys.modules
 """
     )
 
@@ -269,5 +304,25 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=2 * len(exports)) as exec
 for index, (module, name) in enumerate(exports):
     assert values[index] is values[index + len(exports)], name
     assert values[index] is getattr(module, name)
+"""
+    )
+
+
+def test_large_json_preserves_wrappers_installed_before_import() -> None:
+    _run_python(
+        """
+from functools import wraps
+import httpx2
+
+@wraps(httpx2.Response.json)
+def custom_json(self, **kwargs):
+    return {"custom": True}
+
+httpx2.Response.json = custom_json
+from openai._utils._json import parse_response_json
+
+for size in (1, 1024 * 1024):
+    response = httpx2.Response(200, content=b" " * size + b"{}")
+    assert parse_response_json(response) == {"custom": True}
 """
     )

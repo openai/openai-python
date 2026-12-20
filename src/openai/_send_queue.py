@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import typing
+import asyncio
 import threading
 from collections import deque
+from concurrent.futures import Future
 
 import anyio.to_thread
 
+from ._utils import get_async_library
 from ._exceptions import WebSocketQueueFullError, WebSocketConnectionClosedError
 
 
@@ -51,7 +54,7 @@ class SendQueue:
         self._bytes: int = 0
         self._max_bytes = max_bytes
         self._lock = threading.Lock()
-        self._flush_done: threading.Event | None = None
+        self._flush_done: Future[None] | None = None
         # drain() ends admission to this batch while an in-flight write may
         # still hold _flush_done until it unwinds and releases ownership.
         self._pending: deque[tuple[str | bytes, int, SendReceipt | None]] | None = None
@@ -113,8 +116,8 @@ class SendQueue:
         are re-queued and the error is re-raised. When `requeue_failed` is
         false, release the attempted message even on failure or interruption.
         """
-        while isinstance(pending := self._begin_flush(), threading.Event):
-            pending.wait()
+        while isinstance(pending := self._begin_flush(), Future):
+            pending.result()
 
         try:
             with self._lock:
@@ -163,10 +166,12 @@ class SendQueue:
         | None = None,
     ) -> None:
         """Async variant of :meth:`flush_sync`."""
-        while isinstance(pending := self._begin_flush(), threading.Event):
-            # Waiting in a worker keeps the event loop responsive. Cancellation
-            # cannot strand ownership: the worker only waits, never acquires it.
-            await anyio.to_thread.run_sync(pending.wait, abandon_on_cancel=True)
+        while isinstance(pending := self._begin_flush(), Future):
+            if get_async_library() == "asyncio":
+                # One cancelled sender must not cancel the shared completion.
+                await asyncio.shield(asyncio.wrap_future(pending))
+            else:
+                await anyio.to_thread.run_sync(pending.result, abandon_on_cancel=True)
 
         try:
             with self._lock:
@@ -206,13 +211,13 @@ class SendQueue:
         finally:
             self._end_flush(pending)
 
-    def _begin_flush(self) -> deque[tuple[str | bytes, int, SendReceipt | None]] | threading.Event:
+    def _begin_flush(self) -> deque[tuple[str | bytes, int, SendReceipt | None]] | Future[None]:
         with self._lock:
             if self._flush_done is not None:
                 return self._flush_done
             pending = deque(self._queue)
             self._queue.clear()
-            self._flush_done = threading.Event()
+            self._flush_done = Future()
             self._pending = pending
             # Messages remain charged while their sends are in flight.
             return pending
@@ -221,7 +226,7 @@ class SendQueue:
         with self._lock:
             self._queue = list(pending) + self._queue
             assert self._flush_done is not None
-            self._flush_done.set()
+            self._flush_done.set_result(None)
             self._flush_done = None
             self._pending = None
             self._flush_owner = None

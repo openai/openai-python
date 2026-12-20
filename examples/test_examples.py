@@ -71,6 +71,21 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("Here is the answer.", text)
         self.assertIn("closed:", text)
 
+    def test_offline_embedding_queue(self) -> None:
+        text, _ = self.run_example("embedding_queue.py")
+        self.assertEqual(text.strip(), "Completed 2 jobs in 3 sends")
+
+    def test_response_recovery(self) -> None:
+        self.live("recovery")
+        self.assertTrue(os.environ.get("OPENAI_MODEL"), "Set OPENAI_MODEL to a model that supports encrypted reasoning")
+        for name, expected in (
+            ("stateless_responses.py", "Second turn completed."),
+            ("stream_outcomes.py", "completed"),
+        ):
+            with self.subTest(program=name):
+                text, _ = self.run_example(name)
+                self.assertEqual(text.strip(), expected)
+
     def test_text_programs(self) -> None:
         self.live()
         for name, expected in (
@@ -83,6 +98,19 @@ class ExampleTests(unittest.TestCase):
             with self.subTest(program=name):
                 text, _ = self.run_example(name)
                 self.assertTrue(re.search(expected, text), f"{name}: expected output missing")
+
+    def test_offline_discounted_background(self) -> None:
+        for window in ("2h", "8h"):
+            with self.subTest(window=window):
+                text, _ = self.run_example("background_discounted.py", "--window", window)
+                self.assertIn("queued: pending", text)
+                self.assertIn("in_progress: pending", text)
+                self.assertIn("completed: terminal success", text)
+
+    def test_offline_flex_queue(self) -> None:
+        text, _ = self.run_example("flex_queue.py")
+        self.assertIn("job=0 state=completed attempts=2", text)
+        self.assertIn("job=1 state=completed attempts=1", text)
 
     def test_math_programs(self) -> None:
         self.live()
@@ -289,6 +317,7 @@ if __name__ == "__main__":
         default=[],
         choices=(
             "core",
+            "recovery",
             "websocket",
             "multi_agent",
             "realtime",

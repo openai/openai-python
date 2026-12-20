@@ -55,7 +55,7 @@ class Query(BaseModel):
     order_by: OrderBy
 
 
-client = OpenAI()
+client = OpenAI(max_retries=0)
 
 with client.responses.stream(
     model="gpt-6.2-sol",
@@ -66,4 +66,14 @@ with client.responses.stream(
     ],
 ) as stream:
     for event in stream:
+        if event.type in ("error", "response.failed", "response.incomplete"):
+            raise RuntimeError(f"Response ended with {event.type}.")
+        if event.type == "response.completed":
+            result = event.response
+            if result.status not in (None, "completed") or result.error or result.incomplete_details:
+                raise RuntimeError("The response did not complete successfully.")
+            rich.print(event)
+            break
         rich.print(event)
+    else:
+        raise RuntimeError("Stream ended before response.completed.")

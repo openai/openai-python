@@ -961,12 +961,13 @@ paths:
                 model: "gpt-4o-transcribe-diarize",
                 response_format: "diarized_json",
                 chunking_strategy: "auto",
-                extra_body: {
-                  known_speaker_names: ["agent"],
-                  known_speaker_references: [`data:audio/wav;base64,${speakerRef}`],
-                },
+                known_speaker_names: ["agent"],
+                known_speaker_references: [`data:audio/wav;base64,${speakerRef}`],
               });
 
+              if (!("segments" in transcript) || !Array.isArray(transcript.segments)) {
+                throw new Error("Expected a diarized transcript with speaker segments.");
+              }
               console.log(transcript.segments);
           response: |
             {
@@ -1238,7 +1239,7 @@ paths:
                   timestamp_granularities: ["word"]
                 });
 
-                console.log(transcription.text);
+                console.log(transcription.words);
               }
               main();
             csharp: |
@@ -1261,7 +1262,10 @@ paths:
 
               AudioTranscription transcription = client.TranscribeAudio(audioFilePath, options);
 
-              Console.WriteLine($"{transcription.Text}");
+              foreach (TranscribedWord word in transcription.Words)
+              {
+                  Console.WriteLine($"{word.StartTime} - {word.EndTime}: {word.Word}");
+              }
           response: |
             {
               "task": "transcribe",
@@ -1302,7 +1306,7 @@ paths:
                 timestamp_granularities=["segment"]
               )
 
-              print(transcript.words)
+              print(transcript.segments)
             javascript: |
               import fs from "fs";
               import OpenAI from "openai";
@@ -1317,7 +1321,7 @@ paths:
                   timestamp_granularities: ["segment"]
                 });
 
-                console.log(transcription.text);
+                console.log(transcription.segments);
               }
               main();
             csharp: |
@@ -1340,7 +1344,10 @@ paths:
 
               AudioTranscription transcription = client.TranscribeAudio(audioFilePath, options);
 
-              Console.WriteLine($"{transcription.Text}");
+              foreach (TranscribedSegment segment in transcription.Segments)
+              {
+                  Console.WriteLine($"{segment.StartTime} - {segment.EndTime}: {segment.Text}");
+              }
           response: |
             {
               "task": "transcribe",
@@ -1496,9 +1503,14 @@ paths:
                   apiKey: Environment.GetEnvironmentVariable("OPENAI_API_KEY")
               );
 
-              AudioTranscription transcription = client.TranscribeAudio(audioFilePath);
+              AudioTranslationOptions options = new()
+              {
+                  Prompt = "Translate the following speech into English.",
+              };
 
-              Console.WriteLine($"{transcription.Text}");
+              AudioTranslation translation = client.TranslateAudio(audioFilePath, options);
+
+              Console.WriteLine(translation.Text);
           response: |
             {
               "text": "Hello, my name is Wolfgang and I come from Germany. Where are you heading today?"
@@ -4481,6 +4493,8 @@ paths:
                   type: array
                   description: |
                     The items to add to the conversation. You may add up to 20 items at a time.
+                    Function and custom tool outputs cannot include audio here. To save
+                    a tool result with audio, pass the conversation ID to `POST /v1/responses`.
                   items:
                     $ref: '#/components/schemas/ConversationInputItem'
                   maxItems: 20
@@ -9011,10 +9025,12 @@ paths:
                   prompt: "Create a lovely gift basket with these four items in it",
               });
 
-              // Save the image to a file
-              const image_base64 = rsp.data[0].b64_json;
-              const image_bytes = Buffer.from(image_base64, "base64");
-              fs.writeFileSync("basket.png", image_bytes);
+              const imageBase64 = rsp.data?.[0]?.b64_json;
+              if (!imageBase64) {
+                  throw new Error("No image data was returned.");
+              }
+
+              fs.writeFileSync("basket.png", Buffer.from(imageBase64, "base64"));
         - title: Streaming
           request:
             curl: |
@@ -9187,8 +9203,12 @@ paths:
                 size: "1024x1024"
               });
 
-              const imageBuffer = Buffer.from(img.data[0].b64_json, "base64");
-              await writeFile("output.png", imageBuffer);
+              const imageBase64 = img.data?.[0]?.b64_json;
+              if (!imageBase64) {
+                throw new Error("No image data was returned.");
+              }
+
+              await writeFile("output.png", Buffer.from(imageBase64, "base64"));
           response: |
             {
               "created": 1713833628,
@@ -9334,7 +9354,14 @@ paths:
     post:
       operationId: create-live
       summary: Create session
-      description: Create a Live WebRTC session. Start with the [Live prompting guide](https://developers.openai.com/api/docs/guides/live-prompting).
+      description: |-
+        Create a Live WebRTC session. Start with the [Live prompting guide](https://developers.openai.com/api/docs/guides/live-prompting).
+
+        For video input on supported models, add a video track alongside audio on
+        the same WebRTC peer connection before calling `createOffer()`. Keep H.264
+        enabled and pass the offer in `transport.sdp`. To start video later, negotiate
+        a `sendonly` video transceiver in the initial offer and attach the track
+        with `replaceTrack()`.
       tags:
       - Live
       requestBody:
@@ -9408,7 +9435,7 @@ paths:
               curl https://api.openai.com/v1/live/sessions \
                 -H "Authorization: Bearer $OPENAI_API_KEY" \
                 -H "Content-Type: application/json" \
-                -d '{"session":{"model":"gpt-live-1.1","instructions":"Be concise. Ask for clarification when needed."},"transport":{"type":"webrtc","sdp":"<SDP offer>"}}'
+                -d '{"session":{"model":"gpt-live-1.2","instructions":"Be concise. Ask for clarification when needed."},"transport":{"type":"webrtc","sdp":"<SDP offer>"}}'
           response: '{"session":{"id":"live_123"},"transport":{"type":"webrtc","sdp":"<SDP answer>"}}'
   /live/sessions/{session_id}/accept:
     post:
@@ -34818,6 +34845,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateAgentSessionParams'
+            example:
+              agent_id: agent_123
+              environment:
+                type: none
+              input: Hello
       responses:
         '201':
           description: The created session or its event stream.
@@ -41525,6 +41557,181 @@ paths:
                 "safety.deactivation_issued"
               ]
             }
+  /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations:
+    get:
+      operationId: listAgentSessionOutcomeEvaluations
+      summary: List evaluations
+      description: Lists evaluations in turn order, including pending evaluations.
+      tags:
+      - Agents
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: outcome_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: The maximum number of resources to return, between 1 and 100. Defaults to 20.
+      - name: order
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ListOrderParam'
+          default: desc
+        description: The order in which resources are returned. Defaults to `desc`.
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        description: Return resources after this resource ID in the selected order.
+      responses:
+        '200':
+          description: A page of evaluations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeEvaluationListResource'
+                description: A page of evaluations for one session outcome.
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+  /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations/{evaluation_id}:
+    get:
+      operationId: getAgentSessionOutcomeEvaluation
+      summary: Get an evaluation
+      description: Returns one evaluation and its latest status.
+      tags:
+      - Agents
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: outcome_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      - name: evaluation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      responses:
+        '200':
+          description: The requested evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeEvaluationResource'
+        '400':
+          description: The request was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '401':
+          description: Authentication or project context was missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '404':
+          description: The requested session or event was not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '409':
+          description: The request conflicted with the current session state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '429':
+          description: The request exceeded this endpoint's rate limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '500':
+          description: An internal error occurred.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
+        '503':
+          description: The service is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse-2'
 webhooks:
   agent_environment_expired:
     post:
@@ -50385,7 +50592,10 @@ components:
         output:
           description: |
             The output from the custom tool call generated by your code.
-            Can be a string or an list of output content.
+            Can be a string or a list of text, image, file, or audio parts.
+            Each audio part contains exactly one file ID or base64 data URL.
+            Submit audio when creating a response over HTTP or WebSocket, counting input
+            tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
           anyOf:
           - type: string
             description: |
@@ -50396,7 +50606,7 @@ components:
               $ref: '#/components/schemas/FunctionAndCustomToolCallOutput'
             title: output content list
             description: |
-              Text, image, or file output of the custom tool call.
+              Text, image, file, or audio output of the custom tool call.
       required:
       - type
       - call_id
@@ -53175,10 +53385,13 @@ components:
     FunctionAndCustomToolCallOutput:
       discriminator:
         propertyName: type
+        mapping:
+          input_audio: '#/components/schemas/ToolAudioContent'
       anyOf:
       - $ref: '#/components/schemas/InputTextContent'
       - $ref: '#/components/schemas/InputImageContent'
       - $ref: '#/components/schemas/InputFileContent'
+      - $ref: '#/components/schemas/ToolAudioContent'
     FunctionObject:
       x-openai-structured-output: function
       type: object
@@ -53295,7 +53508,10 @@ components:
         output:
           description: |
             The output from the function call generated by your code.
-            Can be a string or an list of output content.
+            Can be a string or a list of text, image, file, or audio parts.
+            Each audio part contains exactly one file ID or base64 data URL.
+            Submit audio when creating a response over HTTP or WebSocket, counting input
+            tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
           anyOf:
           - type: string
             description: |
@@ -53306,7 +53522,7 @@ components:
               $ref: '#/components/schemas/FunctionAndCustomToolCallOutput'
             title: output content list
             description: |
-              Text, image, or file output of the function call.
+              Text, image, file, or audio output of the function call.
         status:
           type: string
           description: |
@@ -54843,7 +55059,10 @@ components:
       - $ref: '#/components/schemas/MCPApprovalRequest'
       - $ref: '#/components/schemas/MCPApprovalResponse'
       - $ref: '#/components/schemas/MCPToolCall'
-      - $ref: '#/components/schemas/CustomToolCallOutput'
+      - allOf:
+        - $ref: '#/components/schemas/CustomToolCallOutput'
+        not:
+          $ref: '#/components/schemas/ToolOutputWithAudio'
       - $ref: '#/components/schemas/CustomToolCall'
       - $ref: '#/components/schemas/CompactionTriggerItemParam'
       - $ref: '#/components/schemas/ItemReferenceParam'
@@ -54959,6 +55178,8 @@ components:
       - $ref: '#/components/schemas/ProgramOutputItemParam'
       - anyOf:
         - $ref: '#/components/schemas/ResponsesAudioUserMessage'
+        - $ref: '#/components/schemas/ResponsesFunctionCallOutputItemParam'
+        - $ref: '#/components/schemas/ResponsesCustomToolCallOutputItemParam'
         - $ref: '#/components/schemas/VideoInputItemParam'
     InputMessage:
       type: object
@@ -55063,10 +55284,11 @@ components:
       - content
     InputParam:
       description: |
-        Text, image, file, audio, or video inputs used to generate a response. Audio parts are
-        accepted only in a user message's content array. For each `input_audio` part,
-        supply exactly one of `audio_url` (a base64 data URL) or `file_id` (an uploaded
-        audio file). Remote audio URLs are not supported. For video, set the same
+        Text, image, file, audio, or video inputs used to generate a response. You can
+        include audio in user messages and in function and custom tool outputs.
+        For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+        URL) or `file_id` (an uploaded audio file). Remote audio URLs are not
+        supported. For video, set the same
         `execution` on `video_read` and each new `input_video_reference`. Use `file_id`
         for server execution or `video_id` for client execution.
       anyOf:
@@ -55296,7 +55518,10 @@ components:
       - $ref: '#/components/schemas/MCPApprovalRequest'
       - $ref: '#/components/schemas/MCPApprovalResponse'
       - $ref: '#/components/schemas/MCPToolCall'
-      - $ref: '#/components/schemas/CustomToolCallOutput'
+      - allOf:
+        - $ref: '#/components/schemas/CustomToolCallOutput'
+        not:
+          $ref: '#/components/schemas/ToolOutputWithAudio'
       - $ref: '#/components/schemas/CustomToolCall'
     ItemResource:
       description: |
@@ -55793,6 +56018,9 @@ components:
           $ref: '#/components/schemas/safety_identifier'
         instructions:
           $ref: '#/components/schemas/instructions'
+        speech_eagerness:
+          $ref: '#/components/schemas/LiveSpeechEagerness'
+          description: How readily the model starts speaking during a pause. Defaults to `medium`. With `low`, the model gives the caller more time to continue speaking. With `high`, the model may reply sooner or interrupt a caller who pauses to think. Immutable after startup.
         audio:
           $ref: '#/components/schemas/LiveMediaSessionAudioParam'
           description: Startup audio output configuration. SIP negotiates the media format; audio.format is only accepted for primary WebSockets. Voice cannot change after startup.
@@ -55961,6 +56189,9 @@ components:
           $ref: '#/components/schemas/safety_identifier'
         instructions:
           $ref: '#/components/schemas/instructions'
+        speech_eagerness:
+          $ref: '#/components/schemas/LiveSpeechEagerness'
+          description: How readily the model starts speaking during a pause. Defaults to `medium`. With `low`, the model gives the caller more time to continue speaking. With `high`, the model may reply sooner or interrupt a caller who pauses to think. Immutable after startup.
         audio:
           $ref: '#/components/schemas/LiveMediaSessionAudioParam'
           description: Startup audio configuration. WebRTC and SIP negotiate their audio format on the media transport.
@@ -56187,7 +56418,7 @@ components:
         sdp:
           type: string
           minLength: 1
-          description: Session Description Protocol message for the WebRTC connection.
+          description: SDP offer in the request or SDP answer in the response. The offer must include audio. For video input, include a video media section with H.264 enabled in the initial offer.
       required:
       - type
       - sdp
@@ -57347,7 +57578,7 @@ components:
       example: gpt-6.3-astra
     ModelIdsLive:
       description: The Live model. Required in the session configuration for every transport; do not pass it as a URL query parameter.
-      example: gpt-live-1.1
+      example: gpt-live-1.2
       anyOf:
       - type: string
         minLength: 1
@@ -57355,6 +57586,7 @@ components:
         enum:
         - gpt-live-1
         - gpt-live-1.1
+        - gpt-live-1.2
         x-openai-enum-deprecations:
           gpt-live-1:
             message: 'Announced shutdown date: 2027-06-01. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
@@ -58093,6 +58325,7 @@ components:
       - $ref: '#/components/schemas/VideoMetadataCallOutput'
       - $ref: '#/components/schemas/VideoReadCall'
       - $ref: '#/components/schemas/VideoReadCallOutput'
+      - $ref: '#/components/schemas/ResponseConfigurationUpdate'
     OutputMessage:
       type: object
       title: Output message
@@ -63365,24 +63598,19 @@ components:
             using their id.
           items:
             $ref: '#/components/schemas/RealtimeConversationItem'
-    SubmitToolOutputsRunRequestWithoutStream:
-      type: object
-      additionalProperties: false
-      properties:
-        tool_outputs:
-          description: A list of tools for which the outputs are being submitted.
-          type: array
-          items:
-            type: object
-            properties:
-              tool_call_id:
-                type: string
-                description: The ID of the tool call in the `required_action` object within the run object the output is being submitted for.
-              output:
-                type: string
-                description: The output of the tool call to be submitted to continue the run.
-      required:
-      - tool_outputs
+    RunStatus:
+      description: The status of the run, which can be either `queued`, `in_progress`, `requires_action`, `cancelling`, `cancelled`, `failed`, `completed`, `incomplete`, or `expired`.
+      type: string
+      enum:
+      - queued
+      - in_progress
+      - requires_action
+      - cancelling
+      - cancelled
+      - failed
+      - completed
+      - incomplete
+      - expired
     LiveFunctionToolChoiceParam:
       type: object
       properties:
@@ -63401,137 +63629,43 @@ components:
       - type
       - name
       x-stainless-variantName: LiveFunctionToolChoiceParam
-    CodeInterpreterContainerAuto:
-      properties:
-        type:
-          type: string
-          enum:
-          - auto
-          description: Always `auto`.
-          default: auto
-          x-stainless-const: true
-        file_ids:
-          items:
-            type: string
-            example: file-123
-          type: array
-          maxItems: 50
-          description: An optional list of uploaded files to make available to your code.
-        memory_limit:
-          anyOf:
-          - $ref: '#/components/schemas/ContainerMemoryLimit'
-            description: The memory limit for the code interpreter container.
-          - type: 'null'
-        network_policy:
-          discriminator:
-            propertyName: type
-          description: Network access policy for the container.
-          anyOf:
-          - $ref: '#/components/schemas/ContainerNetworkPolicyDisabledParam'
-          - $ref: '#/components/schemas/ContainerNetworkPolicyAllowlistParam'
+    BetaSessionReplayMultiAgentParam:
       type: object
+      properties:
+        enabled:
+          type: boolean
+          description: Whether subagent tools are enabled. Defaults to false.
+        max_concurrent_subagents:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 1
+          maximum: 4294967295
+          description: Maximum number of subagents that may run concurrently, or null when disabled. Defaults to 6 when enabled.
       required:
-      - type
-      title: CodeInterpreterToolAuto
-      description: Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-      x-stainless-naming:
-        go:
-          type_name: ToolCodeInterpreterContainerCodeInterpreterContainerAuto
-    CreateRunRequestWithoutStream:
+      - enabled
+      - max_concurrent_subagents
+      additionalProperties: false
+      description: The resolved configuration for creating and coordinating subagents.
+    SubmitToolOutputsRunRequestWithoutStream:
       type: object
       additionalProperties: false
       properties:
-        assistant_id:
-          description: The ID of the [assistant](https://developers.openai.com/api/docs/assistants/migration) to use to execute this run.
-          type: string
-        model:
-          description: The ID of the [Model](https://developers.openai.com/api/reference/resources/models) to be used to execute this run. If a value is provided here, it will override the model associated with the assistant. If not, the model associated with the assistant will be used.
-          example: gpt-4.1
-          anyOf:
-          - type: string
-          - $ref: '#/components/schemas/AssistantSupportedModels'
-          x-oaiTypeLabel: string
-          nullable: true
-        reasoning_effort:
-          $ref: '#/components/schemas/ReasoningEffort'
-        instructions:
-          description: Overrides the [instructions](https://developers.openai.com/api/docs/assistants/migration) of the assistant. This is useful for modifying the behavior on a per-run basis.
-          type:
-          - string
-          - 'null'
-        additional_instructions:
-          description: Appends additional instructions at the end of the instructions for the run. This is useful for modifying the behavior on a per-run basis without overriding other instructions.
-          type:
-          - string
-          - 'null'
-        additional_messages:
-          description: Adds additional messages to the thread before creating the run.
-          type:
-          - array
-          - 'null'
+        tool_outputs:
+          description: A list of tools for which the outputs are being submitted.
+          type: array
           items:
-            $ref: '#/components/schemas/CreateMessageRequest'
-        tools:
-          description: Override the tools the assistant can use for this run. This is useful for modifying the behavior on a per-run basis.
-          type:
-          - array
-          - 'null'
-          maxItems: 20
-          items:
-            $ref: '#/components/schemas/AssistantTool'
-        metadata:
-          $ref: '#/components/schemas/Metadata'
-        temperature:
-          type:
-          - number
-          - 'null'
-          minimum: 0
-          maximum: 2
-          default: 1
-          example: 1
-          description: |
-            What sampling temperature to use, between 0 and 2. Higher values like 0.8 will make the output more random, while lower values like 0.2 will make it more focused and deterministic.
-        top_p:
-          type:
-          - number
-          - 'null'
-          minimum: 0
-          maximum: 1
-          default: 1
-          example: 1
-          description: |
-            An alternative to sampling with temperature, called nucleus sampling, where the model considers the results of the tokens with top_p probability mass. So 0.1 means only the tokens comprising the top 10% probability mass are considered.
-
-            We generally recommend altering this or temperature but not both.
-        response_format:
-          $ref: '#/components/schemas/AssistantsApiResponseFormatOption'
-          nullable: true
-        max_prompt_tokens:
-          type:
-          - integer
-          - 'null'
-          description: |
-            The maximum number of prompt tokens that may be used over the course of the run. The run will make a best effort to use only the number of prompt tokens specified, across multiple turns of the run. If the run exceeds the number of prompt tokens specified, the run will end with status `incomplete`. See `incomplete_details` for more info.
-          minimum: 256
-        max_completion_tokens:
-          type:
-          - integer
-          - 'null'
-          description: |
-            The maximum number of completion tokens that may be used over the course of the run. The run will make a best effort to use only the number of completion tokens specified, across multiple turns of the run. If the run exceeds the number of completion tokens specified, the run will end with status `incomplete`. See `incomplete_details` for more info.
-          minimum: 256
-        truncation_strategy:
-          allOf:
-          - $ref: '#/components/schemas/TruncationObject'
-          - nullable: true
-        tool_choice:
-          allOf:
-          - $ref: '#/components/schemas/AssistantsApiToolChoiceOption'
-          - nullable: true
-        parallel_tool_calls:
-          $ref: '#/components/schemas/ParallelToolCalls'
+            type: object
+            properties:
+              tool_call_id:
+                type: string
+                description: The ID of the tool call in the `required_action` object within the run object the output is being submitted for.
+              output:
+                type: string
+                description: The output of the tool call to be submitted to continue the run.
       required:
-      - assistant_id
+      - tool_outputs
     RealtimeClientEventResponseCreateWithReferencesParam:
       type: object
       description: "This event instructs the server to create a Response, which means triggering \nmodel inference. When in Server VAD mode, the server will create Responses \nautomatically.\n\nA Response will include at least one Item, and may have two, in which case \nthe second will be a function call. These Items will be appended to the \nconversation history by default.\n\nThe server will respond with a `response.created` event, events for Items \nand content created, and finally a `response.done` event to indicate the \nResponse is complete.\n\nThe `response.create` event includes inference configuration like \n`instructions` and `tools`. If these are set, they will override the Session's \nconfiguration for this Response only.\n\nResponses can be created out-of-band of the default Conversation, meaning that they can\nhave arbitrary input, and it's possible to disable writing the output to the Conversation.\nOnly one Response can write to the default Conversation at a time, but otherwise multiple\nResponses can be created in parallel. The `metadata` field is a good way to disambiguate\nmultiple simultaneous Responses.\n\nClients can set `conversation` to `none` to create a Response that does not write to the default\nConversation. Arbitrary input can be provided with the `input` field, which is an array accepting\nraw Items and references to existing Items.\n"
@@ -63688,33 +63822,22 @@ components:
             using their id.
           items:
             $ref: '#/components/schemas/RealtimeConversationItem'
-    LiveBuiltInVoice:
-      type: string
-      enum:
-      - alloy
-      - ash
-      - ballad
-      - beacon
-      - bossa
-      - cedar
-      - cinder
-      - coral
-      - delta
-      - echo
-      - gleam
-      - marin
-      - meridian
-      - quartz
-      - ripple
-      - sage
-      - shida
-      - shimmer
-      - stone
-      - tempo
-      - verse
-      - vesper
-      - willow
-      description: A built-in voice available for Live speech.
+    Summary:
+      properties:
+        type:
+          type: string
+          description: The type of the object. Always `summary_text`.
+          default: summary_text
+          const: summary_text
+        text:
+          type: string
+          description: A summary of the reasoning output from the model so far.
+      type: object
+      required:
+      - type
+      - text
+      title: Summary text
+      description: A summary text from the model.
     LiveDecisionInputItemValidation:
       discriminator:
         propertyName: type
@@ -63760,6 +63883,101 @@ components:
       - server_label
       - name
       x-stainless-variantName: LiveMCPToolChoiceParam
+    CreateRunRequestWithoutStream:
+      type: object
+      additionalProperties: false
+      properties:
+        assistant_id:
+          description: The ID of the [assistant](https://developers.openai.com/api/docs/assistants/migration) to use to execute this run.
+          type: string
+        model:
+          description: The ID of the [Model](https://developers.openai.com/api/reference/resources/models) to be used to execute this run. If a value is provided here, it will override the model associated with the assistant. If not, the model associated with the assistant will be used.
+          example: gpt-4.1
+          anyOf:
+          - type: string
+          - $ref: '#/components/schemas/AssistantSupportedModels'
+          x-oaiTypeLabel: string
+          nullable: true
+        reasoning_effort:
+          $ref: '#/components/schemas/ReasoningEffort'
+        instructions:
+          description: Overrides the [instructions](https://developers.openai.com/api/docs/assistants/migration) of the assistant. This is useful for modifying the behavior on a per-run basis.
+          type:
+          - string
+          - 'null'
+        additional_instructions:
+          description: Appends additional instructions at the end of the instructions for the run. This is useful for modifying the behavior on a per-run basis without overriding other instructions.
+          type:
+          - string
+          - 'null'
+        additional_messages:
+          description: Adds additional messages to the thread before creating the run.
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/CreateMessageRequest'
+        tools:
+          description: Override the tools the assistant can use for this run. This is useful for modifying the behavior on a per-run basis.
+          type:
+          - array
+          - 'null'
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AssistantTool'
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        temperature:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 2
+          default: 1
+          example: 1
+          description: |
+            What sampling temperature to use, between 0 and 2. Higher values like 0.8 will make the output more random, while lower values like 0.2 will make it more focused and deterministic.
+        top_p:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          default: 1
+          example: 1
+          description: |
+            An alternative to sampling with temperature, called nucleus sampling, where the model considers the results of the tokens with top_p probability mass. So 0.1 means only the tokens comprising the top 10% probability mass are considered.
+
+            We generally recommend altering this or temperature but not both.
+        response_format:
+          $ref: '#/components/schemas/AssistantsApiResponseFormatOption'
+          nullable: true
+        max_prompt_tokens:
+          type:
+          - integer
+          - 'null'
+          description: |
+            The maximum number of prompt tokens that may be used over the course of the run. The run will make a best effort to use only the number of prompt tokens specified, across multiple turns of the run. If the run exceeds the number of prompt tokens specified, the run will end with status `incomplete`. See `incomplete_details` for more info.
+          minimum: 256
+        max_completion_tokens:
+          type:
+          - integer
+          - 'null'
+          description: |
+            The maximum number of completion tokens that may be used over the course of the run. The run will make a best effort to use only the number of completion tokens specified, across multiple turns of the run. If the run exceeds the number of completion tokens specified, the run will end with status `incomplete`. See `incomplete_details` for more info.
+          minimum: 256
+        truncation_strategy:
+          allOf:
+          - $ref: '#/components/schemas/TruncationObject'
+          - nullable: true
+        tool_choice:
+          allOf:
+          - $ref: '#/components/schemas/AssistantsApiToolChoiceOption'
+          - nullable: true
+        parallel_tool_calls:
+          $ref: '#/components/schemas/ParallelToolCalls'
+      required:
+      - assistant_id
     CreateThreadAndRunRequestWithoutStream:
       type: object
       additionalProperties: false
@@ -63987,35 +64205,42 @@ components:
           $ref: '#/components/schemas/ParallelToolCalls'
       required:
       - assistant_id
-    Summary:
+    CodeInterpreterContainerAuto:
       properties:
         type:
           type: string
-          description: The type of the object. Always `summary_text`.
-          default: summary_text
-          const: summary_text
-        text:
-          type: string
-          description: A summary of the reasoning output from the model so far.
+          enum:
+          - auto
+          description: Always `auto`.
+          default: auto
+          x-stainless-const: true
+        file_ids:
+          items:
+            type: string
+            example: file-123
+          type: array
+          maxItems: 50
+          description: An optional list of uploaded files to make available to your code.
+        memory_limit:
+          anyOf:
+          - $ref: '#/components/schemas/ContainerMemoryLimit'
+            description: The memory limit for the code interpreter container.
+          - type: 'null'
+        network_policy:
+          discriminator:
+            propertyName: type
+          description: Network access policy for the container.
+          anyOf:
+          - $ref: '#/components/schemas/ContainerNetworkPolicyDisabledParam'
+          - $ref: '#/components/schemas/ContainerNetworkPolicyAllowlistParam'
       type: object
       required:
       - type
-      - text
-      title: Summary text
-      description: A summary text from the model.
-    RunStatus:
-      description: The status of the run, which can be either `queued`, `in_progress`, `requires_action`, `cancelling`, `cancelled`, `failed`, `completed`, `incomplete`, or `expired`.
-      type: string
-      enum:
-      - queued
-      - in_progress
-      - requires_action
-      - cancelling
-      - cancelled
-      - failed
-      - completed
-      - incomplete
-      - expired
+      title: CodeInterpreterToolAuto
+      description: Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
+      x-stainless-naming:
+        go:
+          type_name: ToolCodeInterpreterContainerCodeInterpreterContainerAuto
     RealtimeResponseItemReference:
       type: object
       description: |
@@ -69294,7 +69519,7 @@ components:
       type: object
       description: |
         A configuration update for subsequent responses. Each setting stays in effect
-        until a later update replaces that setting.
+        until a later update changes it.
       properties:
         id:
           type: string
@@ -69329,14 +69554,18 @@ components:
               - $ref: '#/components/schemas/TextResponseFormatJsonSchema'
           required:
           - format
+        tools:
+          $ref: '#/components/schemas/ConfigurationToolUpdate'
+          description: The tool changes made by this update.
       required:
       - id
       - type
     ResponseConfigurationUpdateItemParam:
       type: object
       description: |
-        An update to the conversation's response configuration. Supply reasoning,
-        text, or both. Each setting stays in effect until a later update replaces it.
+        An update to the conversation's response configuration. Supply one or more of
+        `reasoning`, `text`, and `tools`. Each setting stays in effect until a later
+        update changes it.
       properties:
         id:
           anyOf:
@@ -69373,6 +69602,16 @@ components:
               - $ref: '#/components/schemas/TextResponseFormatJsonSchema'
           required:
           - format
+        tools:
+          $ref: '#/components/schemas/ConfigurationToolUpdate'
+          description: |
+            On supported models, change which tools are available from this point in
+            the conversation.
+            Use `add` or `remove`, or both for different tools. Use `replace` on its own.
+            For an existing MCP server, use references to enable or disable methods.
+            To change the server configuration, declare a new `server_label`.
+            Keep the top-level `tools` and earlier input items unchanged so the API
+            can reuse the cached prompt prefix.
       required:
       - type
     ResponseContentPartAddedEvent:
@@ -71684,6 +71923,10 @@ components:
       - $ref: '#/components/schemas/FunctionCallOutputItemParam'
       discriminator:
         propertyName: type
+      description: |
+        `response.steer` currently accepts only user messages. The function output
+        variant is reserved for future use. Send tool results, including audio,
+        with `response.create`.
     ResponseSteerInputItemList:
       type: array
       title: Response steer input item list
@@ -83774,6 +84017,9 @@ components:
           - description: Whether the delegated Responses model may request multiple tool calls in a single response.
             type: boolean
           - type: 'null'
+        include_input_audio:
+          description: Whether to include audio from the most recent user turn alongside the transcript in each delegated request. Requires a Responses model that supports audio input. Set only at session creation. Defaults to false.
+          type: boolean
       required:
       - model
     LiveResponsesDelegationParam:
@@ -87459,7 +87705,10 @@ components:
               maxLength: 10485760
               description: A text input to the model, equivalent to a text input with the `user` role.
             - items:
-                $ref: '#/components/schemas/ResponseContextInputItem'
+                anyOf:
+                - $ref: '#/components/schemas/ResponseContextInputItem'
+                - $ref: '#/components/schemas/ResponsesFunctionCallOutputItemParam'
+                - $ref: '#/components/schemas/ResponsesCustomToolCallOutputItemParam'
               type: array
               maxItems: 131072
               description: A list of one or many input items to the model, containing different content types.
@@ -87653,6 +87902,7 @@ components:
       - $ref: '#/components/schemas/MCPToolCall'
       - $ref: '#/components/schemas/CustomToolCall'
       - $ref: '#/components/schemas/CustomToolCallOutput'
+      - $ref: '#/components/schemas/ResponseConfigurationUpdate'
     CompactResource:
       properties:
         image:
@@ -87667,7 +87917,7 @@ components:
           const: response.compaction
         output:
           type: array
-          description: The compacted list of output items. This is a list of all user messages, followed by a single compaction item.
+          description: The compacted history can include retained messages, tool calls, other output items, and compaction records. To continue the conversation, pass the entire array as input in its original order.
           items:
             $ref: '#/components/schemas/OutputItem'
         created_at:
@@ -92049,14 +92299,14 @@ components:
       properties:
         type:
           type: string
+          const: skill_reference
           default: skill_reference
           description: The type of the object. Always `skill_reference`.
-          const: skill_reference
         skill_id:
           type: string
           minLength: 1
           maxLength: 64
-          description: The ID of the skill created through `/v1/skills`.
+          description: A project skill ID from `/v1/skills`. Beta agent environments also accept OpenAI skills by ID, such as `openai/diagnose-ci-jobs`.
         version:
           type:
           - string
@@ -92068,7 +92318,7 @@ components:
       - type
       - skill_id
       additionalProperties: false
-      description: References a skill uploaded through the Skills API.
+      description: References a skill by ID.
     InlineCapabilitySourceParamBase64:
       type: object
       properties:
@@ -92963,9 +93213,9 @@ components:
       properties:
         type:
           type: string
+          const: skill_reference
           default: skill_reference
           description: The type of the object. Always `skill_reference`.
-          const: skill_reference
         skill_id:
           type: string
           minLength: 0
@@ -92989,7 +93239,7 @@ components:
       - name
       - description
       additionalProperties: false
-      description: A skill installed from the Skills API.
+      description: A skill installed by reference.
     HostedSkillResourceInline:
       type: object
       properties:
@@ -94878,6 +95128,138 @@ components:
       - has_more
       additionalProperties: false
       description: A page of Agents API resources, with IDs for retrieving additional pages.
+    AgentEnvironmentResourceNone:
+      type: object
+      properties:
+        type:
+          type: string
+          const: none
+          default: none
+          description: The type of the object. Always `none`.
+      required:
+      - type
+      additionalProperties: false
+      description: Sessions run without a sandbox.
+    AgentEnvironmentSkillResourceSkillReference:
+      type: object
+      properties:
+        type:
+          type: string
+          const: skill_reference
+          default: skill_reference
+          description: The type of the object. Always `skill_reference`.
+        skill_id:
+          type: string
+          minLength: 0
+          description: The referenced skill ID.
+        version:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: A version number, `latest`, or null to use the default version.
+      required:
+      - type
+      - skill_id
+      - version
+      additionalProperties: false
+      description: A project skill or a skill published by OpenAI.
+    AgentEnvironmentSkillResource:
+      description: A skill resolved when the session starts.
+      discriminator:
+        propertyName: type
+        mapping:
+          skill_reference: '#/components/schemas/AgentEnvironmentSkillResourceSkillReference'
+      x-oai-discriminator-values:
+      - skill_reference
+      anyOf:
+      - $ref: '#/components/schemas/AgentEnvironmentSkillResourceSkillReference'
+    SetupCommandResource:
+      type: object
+      properties:
+        command:
+          type: string
+          minLength: 0
+          maxLength: 65536
+          description: The shell command to execute.
+        cwd:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 4096
+          description: The working directory, or null to use the default of `/workspace`.
+      required:
+      - command
+      - cwd
+      additionalProperties: false
+      description: A setup command published by OpenAI.
+    AgentEnvironmentResourceOpenaiHosted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: openai_hosted
+          default: openai_hosted
+          description: The type of the object. Always `openai_hosted`.
+        container_size:
+          anyOf:
+          - $ref: '#/components/schemas/ContainerSizeResource'
+          - type: 'null'
+          description: The CPU and memory tier, or null to use the project default.
+        packages:
+          $ref: '#/components/schemas/EnvironmentPackagesResource'
+          description: Packages installed before setup commands run.
+        network:
+          anyOf:
+          - $ref: '#/components/schemas/NetworkPolicyResource'
+          - type: 'null'
+          description: Network access after setup, or null to use the session default.
+        desktop:
+          anyOf:
+          - $ref: '#/components/schemas/DesktopResource'
+          - type: 'null'
+          description: Desktop provisioning, when configured.
+        skills:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/AgentEnvironmentSkillResource'
+          minItems: 0
+          maxItems: 200
+          description: Skill references in order, or null if any skill uses a private inline archive.
+        setup_commands:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/SetupCommandResource'
+          minItems: 0
+          maxItems: 16
+          description: All setup commands for an agent published by OpenAI, or null for a project agent.
+      required:
+      - type
+      - container_size
+      - packages
+      - network
+      - desktop
+      - setup_commands
+      additionalProperties: false
+      description: Sessions start in a fresh OpenAI-hosted sandbox.
+    AgentEnvironmentResource:
+      description: The agent's default environment, without private setup commands, variables or file contents.
+      discriminator:
+        propertyName: type
+        mapping:
+          none: '#/components/schemas/AgentEnvironmentResourceNone'
+          openai_hosted: '#/components/schemas/AgentEnvironmentResourceOpenaiHosted'
+      x-oai-discriminator-values:
+      - none
+      - openai_hosted
+      anyOf:
+      - $ref: '#/components/schemas/AgentEnvironmentResourceNone'
+      - $ref: '#/components/schemas/AgentEnvironmentResourceOpenaiHosted'
     PersistedAgentToolResourceFunction:
       type: object
       properties:
@@ -95189,9 +95571,9 @@ components:
           description: The ID of the reusable agent.
         object:
           type: string
+          const: agent
           default: agent
           description: The object type. Always `agent`.
-          const: agent
         created_at:
           type: integer
           format: int64
@@ -95216,6 +95598,11 @@ components:
             minLength: 0
           minProperties: 0
           description: Custom string key-value pairs attached to the agent.
+        default_environment:
+          anyOf:
+          - $ref: '#/components/schemas/AgentEnvironmentResource'
+          - type: 'null'
+          description: The agent's default environment, or null if no default is saved.
         model:
           type: string
           minLength: 0
@@ -95266,7 +95653,7 @@ components:
       - tools
       - multi_agent
       additionalProperties: false
-      description: A reusable agent scoped to the caller's project.
+      description: A reusable agent saved in your project or published by OpenAI.
     AgentListResource:
       type: object
       properties:
@@ -95305,6 +95692,125 @@ components:
       - has_more
       additionalProperties: false
       description: A page of Agents API resources, with IDs for retrieving additional pages.
+    AgentEnvironmentParamNone:
+      type: object
+      properties:
+        type:
+          type: string
+          const: none
+          default: none
+          description: The type of the object. Always `none`.
+      required:
+      - type
+      additionalProperties: false
+      description: Run without a sandbox.
+    AgentEnvironmentParamOpenaiHosted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: openai_hosted
+          default: openai_hosted
+          description: The type of the object. Always `openai_hosted`.
+        packages:
+          anyOf:
+          - $ref: '#/components/schemas/EnvironmentPackagesParam'
+          - type: 'null'
+          description: Packages to install in the environment. Defaults to empty package lists.
+        setup_commands:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/SetupCommandParam'
+          minItems: 0
+          maxItems: 16
+          description: Ordered, confidential setup commands. Command bodies are never returned.
+        network:
+          anyOf:
+          - $ref: '#/components/schemas/NetworkPolicyParam'
+          - type: 'null'
+          description: Network access policy for the environment. If omitted, the API version determines whether network access is enabled or disabled.
+        desktop:
+          anyOf:
+          - $ref: '#/components/schemas/DesktopParam'
+          - type: 'null'
+          description: Desktop provisioning. Omission or null inherits the template setting, or defaults to disabled.
+        env:
+          type:
+          - object
+          - 'null'
+          additionalProperties:
+            type: string
+            minLength: 0
+            maxLength: 1048576
+          propertyNames:
+            type: string
+            minLength: 1
+            maxLength: 256
+          minProperties: 0
+          maxProperties: 1024
+          description: Environment variables made available to the agent.
+        capability_directories:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+            minLength: 0
+            maxLength: 1048576
+          minItems: 0
+          maxItems: 16384
+          description: Directories that contain capabilities exposed to the agent. Defaults to an empty list.
+        skills:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/HostedSkillParam'
+          minItems: 0
+          maxItems: 200
+          description: Skills referenced by ID or provided as inline ZIP archives. Defaults to an empty list.
+        plugins:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/HostedPluginParam'
+          minItems: 0
+          maxItems: 32
+          description: Plugins provided as inline ZIP archives. Defaults to an empty list.
+        files:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/HostedEnvironmentFileParam'
+          minItems: 0
+          maxItems: 50
+          description: Files available before the agent starts. Defaults to an empty list.
+        container_size:
+          anyOf:
+          - $ref: '#/components/schemas/ContainerSizeParam'
+          - type: 'null'
+          description: The container size. Omit or pass null to inherit the saved size or use the project default.
+      required:
+      - type
+      additionalProperties: false
+      description: Provision a new OpenAI-hosted sandbox for each session.
+    AgentEnvironmentParam:
+      description: An agent's default execution environment or an override for a single session.
+      discriminator:
+        propertyName: type
+        mapping:
+          none: '#/components/schemas/AgentEnvironmentParamNone'
+          openai_hosted: '#/components/schemas/AgentEnvironmentParamOpenaiHosted'
+      x-oai-discriminator-values:
+      - none
+      - openai_hosted
+      anyOf:
+      - $ref: '#/components/schemas/AgentEnvironmentParamNone'
+      - $ref: '#/components/schemas/AgentEnvironmentParamOpenaiHosted'
     ExperimentalConfigParam:
       type: object
       properties:
@@ -95641,6 +96147,11 @@ components:
     CreateAgentParams:
       type: object
       properties:
+        default_environment:
+          anyOf:
+          - $ref: '#/components/schemas/AgentEnvironmentParam'
+          - type: 'null'
+          description: The default environment for new sessions. Omit it to choose an environment at session creation.
         experimental:
           $ref: '#/components/schemas/ExperimentalConfigParam'
           default:
@@ -95762,6 +96273,11 @@ components:
           - $ref: '#/components/schemas/CompactionParam'
           - type: 'null'
           description: Context compaction settings.
+        default_environment:
+          anyOf:
+          - $ref: '#/components/schemas/AgentEnvironmentParam'
+          - type: 'null'
+          description: Change the default environment for future sessions. Omit to keep it or pass null to remove it. With the same environment type, omitted or null fields keep their saved values. Each supplied value replaces the whole field. Supplying `env` replaces even the variables hidden by GET. Changing the type replaces the whole environment.
         metadata:
           type:
           - object
@@ -96868,6 +97384,105 @@ components:
       - Keep the existing execution behavior without automatic action review.
       - Review eligible actions automatically. Deny manual approval fallbacks.
       description: Review applied to eligible actions in a session.
+    BetaSessionAgentParam:
+      type: object
+      properties:
+        experimental:
+          $ref: '#/components/schemas/ExperimentalConfigOverridesParam'
+          default: {}
+          description: Experimental settings to merge by key. Omitted settings keep their current values.
+        model:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+          description: The model to use for the agent. The requested model name is preserved.
+        reasoning:
+          anyOf:
+          - $ref: '#/components/schemas/ReasoningParam'
+          - type: 'null'
+          description: Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
+        text:
+          anyOf:
+          - $ref: '#/components/schemas/TextParam'
+          - type: 'null'
+          description: Configuration for text generated by the agent.
+        service_tier:
+          anyOf:
+          - $ref: '#/components/schemas/ServiceTierParam'
+          - type: 'null'
+          description: The service tier used for model requests.
+        instructions:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 1048576
+          description: Additional instructions appended to the agent's default base instructions. Omit to leave unchanged.
+        multi_agent:
+          anyOf:
+          - $ref: '#/components/schemas/MultiAgentConfigCurrentParam'
+          - type: 'null'
+          - $ref: '#/components/schemas/BetaSessionReplayMultiAgentParam'
+            x-stainless-variantName: Replay
+          description: Configuration for creating and coordinating subagents.
+        compaction:
+          anyOf:
+          - $ref: '#/components/schemas/CompactionParam'
+          - type: 'null'
+          description: Context compaction settings.
+        tools:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/AgentToolConfigParam'
+          minItems: 0
+          maxItems: 16384
+          description: Tools available to the agent. Omit to inherit, or pass null to clear them. The resolved tool list must fit within 8 MiB (8,388,608 bytes) of compact UTF-8 JSON.
+        default_environment:
+          anyOf:
+          - $ref: '#/components/schemas/AgentEnvironmentParam'
+          - type: 'null'
+          description: Settings for this session. Omit or pass null to use the agent's defaults. With the same environment type, omitted or null fields keep their saved values. Each supplied value replaces the whole field, including all packages or all environment variables. Changing the type replaces the whole environment.
+        id:
+          type: string
+          minLength: 0
+          maxLength: 64
+          description: The ID returned by GET. Include `object` and omit `agent_id` when using this form.
+        object:
+          type: string
+          const: agent
+          description: Always `agent` when passing an agent returned by GET.
+        name:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          maxLength: 128
+          description: Ignored when passing an agent returned by GET.
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 0
+            maxLength: 512
+          propertyNames:
+            type: string
+            minLength: 1
+            maxLength: 64
+          minProperties: 0
+          maxProperties: 16
+          description: Agent metadata is ignored. Pass session metadata at the top level.
+        created_at:
+          type: integer
+          format: int64
+          description: Ignored when passing an agent returned by GET.
+        updated_at:
+          type: integer
+          format: int64
+          description: Ignored when passing an agent returned by GET.
+      additionalProperties: false
+      description: Inline settings, overrides for an agent ID, or an edited agent returned by GET. Changes apply only to the new session.
     CreateSessionInputParam:
       description: Initial input submitted when creating a session.
       anyOf:
@@ -96921,7 +97536,16 @@ components:
       properties:
         environment:
           $ref: '#/components/schemas/EnvironmentParam'
-          description: An inline execution environment or a reference to an environment template.
+          description: An execution environment or template for this session. Omit to use the agent's default environment. When overriding that default inline with the same type, omitted or null fields keep their saved values. Each supplied value replaces the whole field. Supply at most one of `environment` and `agent.default_environment`.
+        events:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/SessionInputParam'
+          minItems: 0
+          maxItems: 16384
+          description: Initial events may contain a set_outcome command, a message, or both in that order. Supply a message in either input or events, never both.
         expires_after:
           anyOf:
           - $ref: '#/components/schemas/SessionExpirationParam'
@@ -96951,13 +97575,13 @@ components:
           maxProperties: 16
           description: Up to 16 string key-value pairs, with keys up to 64 and values up to 512 characters. Omission or null defaults to an empty map.
         agent:
-          $ref: '#/components/schemas/SessionAgentConfigParam'
-          description: Agent configuration. With `agent_id`, supplied fields override the saved agent for this session. Without `agent_id`, `model` is required.
+          $ref: '#/components/schemas/BetaSessionAgentParam'
+          description: Pass an inline agent with a model, overrides alongside `agent_id`, or an edited agent returned by GET. Changes apply only to this session.
         agent_id:
           type: string
           minLength: 0
           maxLength: 64
-          description: The ID of a saved reusable agent. Omit `agent` to use its configuration unchanged.
+          description: The ID of an agent saved in your project or published by OpenAI. Omit `agent` to use its settings unchanged.
         vault_ids:
           type:
           - array
@@ -96989,8 +97613,6 @@ components:
         stream_options:
           $ref: '#/components/schemas/SessionStreamOptionsParam'
           description: Options for the event stream. Only allowed when `stream` is `true`.
-      required:
-      - environment
       additionalProperties: false
       description: Parameters for creating a Managed Agents session.
     SessionEventAgentSessionTurnReasoningSummaryTextDelta:
@@ -98622,6 +99244,13 @@ components:
           agent.session.turn.output_text.delta: '#/components/schemas/SessionEventAgentSessionTurnOutputTextDelta'
           agent.session.turn.output_text.done: '#/components/schemas/SessionEventAgentSessionTurnOutputTextDone'
           agent.session.turn.reasoning_summary_part.added: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryPartAdded'
+          agent.session.outcome.set: '#/components/schemas/SessionEventAgentSessionOutcomeSet'
+          agent.session.outcome.cleared: '#/components/schemas/SessionEventAgentSessionOutcomeCleared'
+          agent.session.outcome.evaluation.started: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationStarted'
+          agent.session.outcome.evaluation.heartbeat: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationHeartbeat'
+          agent.session.outcome.evaluation.completed: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationCompleted'
+          agent.session.outcome.evaluation.failed: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationFailed'
+          agent.session.outcome.evaluation.interrupted: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationInterrupted'
       x-oai-discriminator-values:
       - error
       - agent.session.budget_consumed_percentage
@@ -98659,6 +99288,13 @@ components:
       - agent.session.turn.reasoning_summary_part.done
       - agent.session.turn.reasoning_summary_text.delta
       - agent.session.turn.reasoning_summary_text.done
+      - agent.session.outcome.set
+      - agent.session.outcome.cleared
+      - agent.session.outcome.evaluation.started
+      - agent.session.outcome.evaluation.heartbeat
+      - agent.session.outcome.evaluation.completed
+      - agent.session.outcome.evaluation.failed
+      - agent.session.outcome.evaluation.interrupted
       anyOf:
       - $ref: '#/components/schemas/SessionEventError'
       - $ref: '#/components/schemas/SessionEventAgentSessionBudgetConsumedPercentage'
@@ -98696,6 +99332,13 @@ components:
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryPartDone'
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryTextDelta'
       - $ref: '#/components/schemas/SessionEventAgentSessionTurnReasoningSummaryTextDone'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeSet'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeCleared'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationStarted'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationHeartbeat'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationCompleted'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationFailed'
+      - $ref: '#/components/schemas/SessionEventAgentSessionOutcomeEvaluationInterrupted'
     UpdateSessionReasoningParam:
       type: object
       properties:
@@ -99210,18 +99853,24 @@ components:
       discriminator:
         propertyName: type
         mapping:
+          agent.session.input.set_outcome: '#/components/schemas/SessionInputParamAgentSessionInputSetOutcome'
+          agent.session.input.clear_outcome: '#/components/schemas/SessionInputParamAgentSessionInputClearOutcome'
           agent.session.input.mcp_approval_request_result: '#/components/schemas/SessionInputParamAgentSessionInputMcpApprovalRequestResult'
           agent.session.input.computer_use_approval_request_result: '#/components/schemas/SessionInputParamAgentSessionInputComputerUseApprovalRequestResult'
           agent.session.input.message: '#/components/schemas/SessionInputParamAgentSessionInputMessage'
           agent.session.input.cancel: '#/components/schemas/SessionInputParamAgentSessionInputCancel'
           agent.session.input.tool_result: '#/components/schemas/SessionInputParamAgentSessionInputToolResult'
       x-oai-discriminator-values:
+      - agent.session.input.set_outcome
+      - agent.session.input.clear_outcome
       - agent.session.input.mcp_approval_request_result
       - agent.session.input.computer_use_approval_request_result
       - agent.session.input.message
       - agent.session.input.cancel
       - agent.session.input.tool_result
       anyOf:
+      - $ref: '#/components/schemas/SessionInputParamAgentSessionInputSetOutcome'
+      - $ref: '#/components/schemas/SessionInputParamAgentSessionInputClearOutcome'
       - $ref: '#/components/schemas/SessionInputParamAgentSessionInputMcpApprovalRequestResult'
       - $ref: '#/components/schemas/SessionInputParamAgentSessionInputComputerUseApprovalRequestResult'
       - $ref: '#/components/schemas/SessionInputParamAgentSessionInputMessage'
@@ -100732,6 +101381,12 @@ components:
           description: The voice used for speech generated by the Live model.
           $ref: '#/components/schemas/LiveInitialSessionAudioOutputParam'
       required: []
+    LiveSpeechEagerness:
+      type: string
+      enum:
+      - low
+      - medium
+      - high
     LiveSessionCreateParams:
       description: Initial configuration for a Live session, including its model, conversation instructions, audio, and delegated task handling.
       type: object
@@ -100745,6 +101400,9 @@ components:
           - description: Frontend instructions for voice, conversation, interruptions, and when to delegate. Start with the [Live prompting guide](https://developers.openai.com/api/docs/guides/live-prompting); put business rules and tool workflows in a separate [backend prompt](https://developers.openai.com/api/docs/guides/live-delegation#start-with-your-existing-backend-prompt). Limited to 16,384 client-supplied tokens. Omitted or blank instructions use server defaults. Immutable after startup.
             type: string
           - type: 'null'
+        speech_eagerness:
+          description: How readily the model starts speaking during a pause. Defaults to `medium`. With `low`, the model gives the caller more time to continue speaking. With `high`, the model may reply sooner or interrupt a caller who pauses to think. Immutable after startup.
+          $ref: '#/components/schemas/LiveSpeechEagerness'
         input:
           description: Ordered text-only history supplied before startup. Supports developer, user, and assistant messages with one text part each; at most 128 messages and a configured rendered-token limit (8,192 by default).
           type: array
@@ -100784,7 +101442,7 @@ components:
         type: session.start
         event_id: evt_start_001
         session:
-          model: gpt-live-1.1
+          model: gpt-live-1.2
           instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
           audio:
             format:
@@ -100820,7 +101478,7 @@ components:
           type: session.start
           event_id: evt_start_001
           session:
-            model: gpt-live-1.1
+            model: gpt-live-1.2
             instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
             audio:
               format:
@@ -101843,6 +102501,10 @@ components:
           - description: Frontend instructions for voice, conversation, interruptions, and when to delegate. Start with the [Live prompting guide](https://developers.openai.com/api/docs/guides/live-prompting); put business rules and tool workflows in a separate [backend prompt](https://developers.openai.com/api/docs/guides/live-delegation#start-with-your-existing-backend-prompt). Limited to 16,384 client-supplied tokens. Omitted or blank instructions use server defaults. Immutable after startup.
             type: string
           - type: 'null'
+        speech_eagerness:
+          description: The speech eagerness resolved at session startup. Older snapshots may omit this field.
+          $ref: '#/components/schemas/LiveSpeechEagerness'
+          x-stainless-go-json: omitzero
         input:
           description: Ordered text-only history supplied before startup. Supports developer, user, and assistant messages with one text part each; at most 128 messages and a configured rendered-token limit (8,192 by default).
           type: array
@@ -101896,10 +102558,11 @@ components:
         client_event_id: evt_start_001
         session:
           id: live_abc123
-          model: gpt-live-1.1
+          model: gpt-live-1.2
           status: active
           expires_at: 1788555600
           instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
+          speech_eagerness: medium
           input: []
           audio:
             format:
@@ -101937,10 +102600,11 @@ components:
           client_event_id: evt_start_001
           session:
             id: live_abc123
-            model: gpt-live-1.1
+            model: gpt-live-1.2
             status: active
             expires_at: 1788555600
             instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
+            speech_eagerness: medium
             input: []
             audio:
               format:
@@ -101958,10 +102622,11 @@ components:
         client_event_id: evt_update_001
         session:
           id: live_def456
-          model: gpt-live-1.1
+          model: gpt-live-1.2
           status: active
           expires_at: 1788555600
           instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
+          speech_eagerness: medium
           input: []
           audio:
             format:
@@ -102004,10 +102669,11 @@ components:
           client_event_id: evt_update_001
           session:
             id: live_def456
-            model: gpt-live-1.1
+            model: gpt-live-1.2
             status: active
             expires_at: 1788555600
             instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
+            speech_eagerness: medium
             input: []
             audio:
               format:
@@ -103215,10 +103881,11 @@ components:
         reason: close_requested
         session:
           id: live_abc123
-          model: gpt-live-1.1
+          model: gpt-live-1.2
           status: active
           expires_at: 1788555600
           instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
+          speech_eagerness: medium
           input: []
           audio:
             format:
@@ -103292,10 +103959,11 @@ components:
           reason: close_requested
           session:
             id: live_abc123
-            model: gpt-live-1.1
+            model: gpt-live-1.2
             status: active
             expires_at: 1788555600
             instructions: Help the caller plan a restaurant reservation. Confirm details before booking.
+            speech_eagerness: medium
             input: []
             audio:
               format:
@@ -103767,7 +104435,10 @@ components:
               maxLength: 10485760
               description: A text input to the model, equivalent to a text input with the `user` role.
             - items:
-                $ref: '#/components/schemas/BetaResponseContextInputItem'
+                anyOf:
+                - $ref: '#/components/schemas/BetaResponseContextInputItem'
+                - $ref: '#/components/schemas/BetaResponsesFunctionCallOutputItemParam'
+                - $ref: '#/components/schemas/BetaResponsesCustomToolCallOutputItemParam'
               type: array
               maxItems: 131072
               description: A list of one or many input items to the model, containing different content types.
@@ -105666,6 +106337,8 @@ components:
       - $ref: '#/components/schemas/BetaProgramOutputItemParam'
       - anyOf:
         - $ref: '#/components/schemas/BetaResponsesAudioUserMessage'
+        - $ref: '#/components/schemas/BetaResponsesFunctionCallOutputItemParam'
+        - $ref: '#/components/schemas/BetaResponsesCustomToolCallOutputItemParam'
         - $ref: '#/components/schemas/BetaVideoInputItemParam'
     BetaProgramOutputItemParam:
       properties:
@@ -105838,7 +106511,10 @@ components:
       - $ref: '#/components/schemas/BetaMCPApprovalRequest'
       - $ref: '#/components/schemas/BetaMCPApprovalResponse'
       - $ref: '#/components/schemas/BetaMCPToolCall'
-      - $ref: '#/components/schemas/BetaCustomToolCallOutput'
+      - allOf:
+        - $ref: '#/components/schemas/BetaCustomToolCallOutput'
+        not:
+          $ref: '#/components/schemas/BetaToolOutputWithAudio'
       - $ref: '#/components/schemas/BetaCustomToolCall'
     BetaCustomToolCall:
       type: object
@@ -105958,7 +106634,10 @@ components:
         output:
           description: |
             The output from the custom tool call generated by your code.
-            Can be a string or an list of output content.
+            Can be a string or a list of text, image, file, or audio parts.
+            Each audio part contains exactly one file ID or base64 data URL.
+            Submit audio when creating a response over HTTP or WebSocket, counting input
+            tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
           anyOf:
           - type: string
             description: |
@@ -105969,7 +106648,7 @@ components:
               $ref: '#/components/schemas/BetaFunctionAndCustomToolCallOutput'
             title: output content list
             description: |
-              Text, image, or file output of the custom tool call.
+              Text, image, file, or audio output of the custom tool call.
       required:
       - type
       - call_id
@@ -105977,10 +106656,13 @@ components:
     BetaFunctionAndCustomToolCallOutput:
       discriminator:
         propertyName: type
+        mapping:
+          input_audio: '#/components/schemas/BetaToolAudioContent'
       anyOf:
       - $ref: '#/components/schemas/BetaInputTextContent'
       - $ref: '#/components/schemas/BetaInputImageContent'
       - $ref: '#/components/schemas/BetaInputFileContent'
+      - $ref: '#/components/schemas/BetaToolAudioContent'
     BetaInputFileContent:
       properties:
         type:
@@ -107351,8 +108033,9 @@ components:
     BetaResponseConfigurationUpdateItemParam:
       type: object
       description: |
-        An update to the conversation's response configuration. Supply reasoning,
-        text, or both. Each setting stays in effect until a later update replaces it.
+        An update to the conversation's response configuration. Supply one or more of
+        `reasoning`, `text`, and `tools`. Each setting stays in effect until a later
+        update changes it.
       properties:
         agent:
           anyOf:
@@ -107394,6 +108077,16 @@ components:
               - $ref: '#/components/schemas/BetaTextResponseFormatJsonSchema'
           required:
           - format
+        tools:
+          $ref: '#/components/schemas/BetaConfigurationToolUpdate'
+          description: |
+            On supported models, change which tools are available from this point in
+            the conversation.
+            Use `add` or `remove`, or both for different tools. Use `replace` on its own.
+            For an existing MCP server, use references to enable or disable methods.
+            To change the server configuration, declare a new `server_label`.
+            Keep the top-level `tools` and earlier input items unchanged so the API
+            can reuse the cached prompt prefix.
       required:
       - type
     BetaAdditionalToolsItemParam:
@@ -110185,7 +110878,7 @@ components:
       type: object
       description: |
         A configuration update for subsequent responses. Each setting stays in effect
-        until a later update replaces that setting.
+        until a later update changes it.
       properties:
         agent:
           $ref: '#/components/schemas/BetaAgentTag'
@@ -110223,6 +110916,9 @@ components:
               - $ref: '#/components/schemas/BetaTextResponseFormatJsonSchema'
           required:
           - format
+        tools:
+          $ref: '#/components/schemas/BetaConfigurationToolUpdate'
+          description: The tool changes made by this update.
       required:
       - id
       - type
@@ -110598,7 +111294,10 @@ components:
         output:
           description: |
             The output from the function call generated by your code.
-            Can be a string or an list of output content.
+            Can be a string or a list of text, image, file, or audio parts.
+            Each audio part contains exactly one file ID or base64 data URL.
+            Submit audio when creating a response over HTTP or WebSocket, counting input
+            tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
           anyOf:
           - type: string
             description: |
@@ -110609,7 +111308,7 @@ components:
               $ref: '#/components/schemas/BetaFunctionAndCustomToolCallOutput'
             title: output content list
             description: |
-              Text, image, or file output of the function call.
+              Text, image, file, or audio output of the function call.
         status:
           type: string
           description: |
@@ -110777,7 +111476,7 @@ components:
           const: response.compaction
         output:
           type: array
-          description: The compacted list of output items. This is a list of all user messages, followed by a single compaction item.
+          description: The compacted history can include retained messages, tool calls, other output items, and compaction records. To continue the conversation, pass the entire array as input in its original order.
           items:
             $ref: '#/components/schemas/BetaOutputItem'
         created_at:
@@ -110900,6 +111599,7 @@ components:
       - $ref: '#/components/schemas/BetaMCPToolCall'
       - $ref: '#/components/schemas/BetaCustomToolCall'
       - $ref: '#/components/schemas/BetaCustomToolCallOutput'
+      - $ref: '#/components/schemas/BetaResponseConfigurationUpdate'
     BetaMessage:
       properties:
         agent:
@@ -111688,6 +112388,7 @@ components:
       - $ref: '#/components/schemas/BetaVideoMetadataCallOutput'
       - $ref: '#/components/schemas/BetaVideoReadCall'
       - $ref: '#/components/schemas/BetaVideoReadCallOutput'
+      - $ref: '#/components/schemas/BetaResponseConfigurationUpdate'
     BetaReasoningInputTransformation:
       properties:
         type:
@@ -114832,6 +115533,10 @@ components:
       - $ref: '#/components/schemas/BetaFunctionCallOutputItemParam'
       discriminator:
         propertyName: type
+      description: |
+        `response.steer` currently accepts only user messages. The function output
+        variant is reserved for future use. Send tool results, including audio,
+        with `response.create`.
     BetaUserMessageItemParam:
       properties:
         agent:
@@ -115273,10 +115978,11 @@ components:
       - input_audio
     BetaInputParam:
       description: |
-        Text, image, file, audio, or video inputs used to generate a response. Audio parts are
-        accepted only in a user message's content array. For each `input_audio` part,
-        supply exactly one of `audio_url` (a base64 data URL) or `file_id` (an uploaded
-        audio file). Remote audio URLs are not supported. For video, set the same
+        Text, image, file, audio, or video inputs used to generate a response. You can
+        include audio in user messages and in function and custom tool outputs.
+        For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+        URL) or `file_id` (an uploaded audio file). Remote audio URLs are not
+        supported. For video, set the same
         `execution` on `video_read` and each new `input_video_reference`. Use `file_id`
         for server execution or `video_id` for client execution.
       anyOf:
@@ -116070,7 +116776,10 @@ components:
           type: array
           description: The raw input items that were not committed.
           items:
-            $ref: '#/components/schemas/BetaInputItem'
+            anyOf:
+            - $ref: '#/components/schemas/BetaInputItem'
+            - $ref: '#/components/schemas/BetaResponsesFunctionCallOutputItemParam'
+            - $ref: '#/components/schemas/BetaResponsesCustomToolCallOutputItemParam'
         error:
           type: object
           description: Information about why the input was not committed.
@@ -116337,7 +117046,8 @@ components:
       description: |
         Injects input items into an active response over a WebSocket connection.
         The items are validated and committed atomically. Currently, the server
-        accepts client-owned tool outputs that resume a waiting agent.
+        accepts client-owned tool outputs that resume a waiting agent. Function and
+        custom tool outputs can include audio.
       properties:
         type:
           type: string
@@ -116351,7 +117061,10 @@ components:
           maxItems: 16384
           description: Input items to inject into the active response.
           items:
-            $ref: '#/components/schemas/BetaInputItem'
+            anyOf:
+            - $ref: '#/components/schemas/BetaInputItem'
+            - $ref: '#/components/schemas/BetaResponsesFunctionCallOutputItemParam'
+            - $ref: '#/components/schemas/BetaResponsesCustomToolCallOutputItemParam'
       required:
       - type
       - response_id
@@ -118927,9 +119640,11 @@ components:
       - type
       - buffer_id
     ResponsesAudioInputItem:
-      description: An input item for response creation or compaction, including user media and replay of client or hosted video reads.
+      description: An input item for response creation or compaction, including user media, tool audio, and replay of client or hosted video reads.
       anyOf:
       - $ref: '#/components/schemas/ResponsesAudioUserMessage'
+      - $ref: '#/components/schemas/ResponsesFunctionCallOutputItemParam'
+      - $ref: '#/components/schemas/ResponsesCustomToolCallOutputItemParam'
       - allOf:
         - $ref: '#/components/schemas/InputItem'
       - $ref: '#/components/schemas/VideoInputItemParam'
@@ -118992,12 +119707,14 @@ components:
           $ref: '#/components/schemas/ResponsesWebSocketInputItem'
     ResponsesWebSocketInputItem:
       description: |
-        An input item for a response over WebSocket. Existing input items remain
-        accepted; user messages may also reference temporary content buffers.
+        An input item for a response over WebSocket, including tool audio.
+        Only user messages may reference temporary content buffers.
       anyOf:
       - allOf:
         - $ref: '#/components/schemas/InputItem'
       - $ref: '#/components/schemas/ResponsesWebSocketUserMessage'
+      - $ref: '#/components/schemas/ResponsesFunctionCallOutputItemParam'
+      - $ref: '#/components/schemas/ResponsesCustomToolCallOutputItemParam'
       - $ref: '#/components/schemas/VideoInputItemParam'
     ResponsesWebSocketUserMessage:
       type: object
@@ -119236,7 +119953,7 @@ components:
       - type
       - audio_url
       title: Input audio
-      description: An audio input in a user message, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
+      description: Audio in a user message or tool result, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
     InputAudioFileParam:
       properties:
         type:
@@ -119262,7 +119979,7 @@ components:
       - type
       - file_id
       title: Input audio
-      description: An audio input in a user message, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
+      description: Audio in a user message or tool result, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
     InputAudioParam:
       not:
         required:
@@ -120514,7 +121231,7 @@ components:
       - type
       - file_id
       title: Input audio
-      description: An audio input in a user message, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
+      description: Audio in a user message or tool result, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
     BetaInputAudioFormat:
       description: Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
       anyOf:
@@ -120632,15 +121349,17 @@ components:
       - type
       - audio_url
       title: Input audio
-      description: An audio input in a user message, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
+      description: Audio in a user message or tool result, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
     BetaResponsesWebSocketInputItem:
       description: |
-        An input item for a response over WebSocket. Existing input items remain
-        accepted; user messages may also reference temporary content buffers.
+        An input item for a response over WebSocket, including tool audio.
+        Only user messages may reference temporary content buffers.
       anyOf:
       - allOf:
         - $ref: '#/components/schemas/BetaInputItem'
       - $ref: '#/components/schemas/BetaResponsesWebSocketUserMessage'
+      - $ref: '#/components/schemas/BetaResponsesFunctionCallOutputItemParam'
+      - $ref: '#/components/schemas/BetaResponsesCustomToolCallOutputItemParam'
       - $ref: '#/components/schemas/BetaVideoInputItemParam'
     BetaVideoInputItemParam:
       anyOf:
@@ -121328,9 +122047,11 @@ components:
         - type: input_text
           text: Summarize this recording.
     BetaResponsesAudioInputItem:
-      description: An input item for response creation or compaction, including user media and replay of client or hosted video reads.
+      description: An input item for response creation or compaction, including user media, tool audio, and replay of client or hosted video reads.
       anyOf:
       - $ref: '#/components/schemas/BetaResponsesAudioUserMessage'
+      - $ref: '#/components/schemas/BetaResponsesFunctionCallOutputItemParam'
+      - $ref: '#/components/schemas/BetaResponsesCustomToolCallOutputItemParam'
       - allOf:
         - $ref: '#/components/schemas/BetaInputItem'
       - $ref: '#/components/schemas/BetaVideoInputItemParam'
@@ -122082,6 +122803,1097 @@ components:
           $ref: '#/components/schemas/InputContentResource'
         minItems: 0
         maxItems: 2000
+    OutcomeInput:
+      description: The evaluation criteria, optionally accompanied by reference images.
+      anyOf:
+      - type: string
+        minLength: 0
+        maxLength: 1048576
+      - type: array
+        items:
+          $ref: '#/components/schemas/InputContentParam'
+        minItems: 0
+        maxItems: 16384
+    OutcomeParams:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+        input:
+          $ref: '#/components/schemas/OutcomeInput'
+        max_iterations:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+          description: Maximum number of evaluations, from 1 to 10.
+      required:
+      - model
+      - input
+      - max_iterations
+      additionalProperties: false
+      description: An outcome is evaluated after successful root turns until its iteration limit is reached.
+    SessionInputParamAgentSessionInputSetOutcome:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.input.set_outcome
+          default: agent.session.input.set_outcome
+          description: The type of the object. Always `agent.session.input.set_outcome`.
+        outcome:
+          $ref: '#/components/schemas/OutcomeParams'
+      required:
+      - type
+      - outcome
+      additionalProperties: false
+      description: Install an outcome for the current and subsequent turns, replacing any previous outcome.
+    SessionInputParamAgentSessionInputClearOutcome:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.input.clear_outcome
+          default: agent.session.input.clear_outcome
+          description: The type of the object. Always `agent.session.input.clear_outcome`.
+      required:
+      - type
+      additionalProperties: false
+      description: Stop pending evaluations and leave the writer running.
+    SessionEventAgentSessionOutcomeSet:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.set
+          default: agent.session.outcome.set
+          description: The type of the object. Always `agent.session.outcome.set`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        outcome_id:
+          type: string
+          minLength: 0
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - outcome_id
+      additionalProperties: false
+      description: The outcome is available for evaluation lookups, even before the first turn.
+    SessionEventAgentSessionOutcomeCleared:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.cleared
+          default: agent.session.outcome.cleared
+          description: The type of the object. Always `agent.session.outcome.cleared`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        outcome_id:
+          type: string
+          minLength: 0
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - outcome_id
+      additionalProperties: false
+      description: The outcome removed by a clear_outcome command.
+    EvaluationStatusResource:
+      type: string
+      enum:
+      - queued
+      - in_progress
+      - completed
+      - interrupted
+      - failed
+    VerdictResource:
+      type: string
+      enum:
+      - pass
+      - needs_revision
+    EvaluationErrorResource:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 0
+        message:
+          type: string
+          minLength: 0
+      required:
+      - code
+      - message
+      additionalProperties: false
+    OutcomeEvaluationResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        outcome_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        iteration:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        status:
+          $ref: '#/components/schemas/EvaluationStatusResource'
+        usage:
+          anyOf:
+          - $ref: '#/components/schemas/TokenUsageResource'
+          - type: 'null'
+          description: Tokens used by this evaluation alone, or null when unavailable.
+        verdict:
+          anyOf:
+          - $ref: '#/components/schemas/VerdictResource'
+          - type: 'null'
+        feedback:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/EvaluationErrorResource'
+          - type: 'null'
+      required:
+      - id
+      - session_id
+      - outcome_id
+      - turn_id
+      - iteration
+      - status
+      - usage
+      - verdict
+      - feedback
+      - error
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationStarted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.started
+          default: agent.session.outcome.evaluation.started
+          description: The type of the object. Always `agent.session.outcome.evaluation.started`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationHeartbeat:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.heartbeat
+          default: agent.session.outcome.evaluation.heartbeat
+          description: The type of the object. Always `agent.session.outcome.evaluation.heartbeat`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationCompleted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.completed
+          default: agent.session.outcome.evaluation.completed
+          description: The type of the object. Always `agent.session.outcome.evaluation.completed`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationFailed:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.failed
+          default: agent.session.outcome.evaluation.failed
+          description: The type of the object. Always `agent.session.outcome.evaluation.failed`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    SessionEventAgentSessionOutcomeEvaluationInterrupted:
+      type: object
+      properties:
+        type:
+          type: string
+          const: agent.session.outcome.evaluation.interrupted
+          default: agent.session.outcome.evaluation.interrupted
+          description: The type of the object. Always `agent.session.outcome.evaluation.interrupted`.
+        event_id:
+          type: string
+          minLength: 0
+        session_id:
+          type: string
+          minLength: 0
+        turn_id:
+          type: string
+          minLength: 0
+        evaluation:
+          $ref: '#/components/schemas/OutcomeEvaluationResource'
+        obfuscation:
+          type: string
+          minLength: 0
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+      required:
+      - type
+      - event_id
+      - session_id
+      - turn_id
+      - evaluation
+      additionalProperties: false
+    OutcomeEvaluationListResource:
+      type: object
+      properties:
+        object:
+          type: string
+          const: list
+          default: list
+          description: The object type, which is always `list`.
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutcomeEvaluationResource'
+          minItems: 0
+          maxItems: 2000
+          description: The resources returned in this page, in the requested sort order.
+        first_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: The ID of the first resource in `data`, or `null` if the page is empty.
+        last_id:
+          type:
+          - string
+          - 'null'
+          minLength: 0
+          description: The ID of the last resource in `data`, or `null` if the page is empty. Pass this as `after` with the same order and filters.
+        has_more:
+          type: boolean
+          description: Whether there are more resources to retrieve after this page.
+      required:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+      additionalProperties: false
+      description: A page of Agents API resources, with IDs for retrieving additional pages.
+    ToolAudioContent:
+      anyOf:
+      - required:
+        - file_id
+      - required:
+        - audio_url
+      not:
+        required:
+        - audio_url
+        - file_id
+      properties:
+        type:
+          type: string
+          const: input_audio
+          description: The type of the input item. Always `input_audio`.
+          default: input_audio
+        audio_url:
+          type: string
+          format: uri
+          description: The base64-encoded audio data URL.
+        file_id:
+          type: string
+          description: The ID of the uploaded audio file.
+        format:
+          $ref: '#/components/schemas/ReturnedInputAudioFormat'
+        prompt_cache_breakpoint:
+          anyOf:
+          - $ref: '#/components/schemas/PromptCacheBreakpointParam'
+          - type: 'null'
+      type: object
+      required:
+      - type
+      title: Tool result audio
+      description: Each recording has exactly one uploaded file ID or base64 data URL. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+    ToolOutputWithAudio:
+      properties:
+        output:
+          contains:
+            properties:
+              type:
+                const: input_audio
+            required:
+            - type
+          type: array
+      type: object
+      required:
+      - output
+    ResponsesFunctionCallOutputItemParam:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            description: The unique ID of the function tool call output. Populated when this item is returned via API.
+            example: fc_123
+          - type: 'null'
+        call_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+            minLength: 1
+            description: The unique ID of the function tool call generated by the model.
+          - type: 'null'
+        type:
+          type: string
+          const: function_call_output
+          description: The type of the function tool call output. Always `function_call_output`.
+          default: function_call_output
+        output:
+          items:
+            discriminator:
+              propertyName: type
+            anyOf:
+            - $ref: '#/components/schemas/InputTextContentParam'
+            - $ref: '#/components/schemas/InputImageContentParamAutoParam'
+            - $ref: '#/components/schemas/InputFileContentParam'
+            - allOf:
+              - $ref: '#/components/schemas/InputAudioParam'
+              properties:
+                type:
+                  type: string
+                  const: input_audio
+              type: object
+              required:
+              - type
+          contains:
+            properties:
+              type:
+                const: input_audio
+            required:
+            - type
+          type: array
+          description: Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+        name:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+            description: The name of the tool that produced the output.
+          - type: 'null'
+        namespace:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+            pattern: ^[a-zA-Z0-9_-]+$
+            description: The namespace of the tool that produced the output.
+          - type: 'null'
+        caller:
+          anyOf:
+          - $ref: '#/components/schemas/ToolCallCallerParam'
+            description: The execution context that produced this tool call.
+          - type: 'null'
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/FunctionCallItemStatus'
+            description: The status of the item. One of `in_progress`, `completed`, or `incomplete`. Populated when items are returned via API.
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - output
+      title: Function tool call output
+      description: The output of a function tool call.
+    ResponsesCustomToolCallOutputItemParam:
+      properties:
+        id:
+          type: string
+          example: ctco_123
+        call_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          description: The unique ID of the custom tool call generated by the model.
+        type:
+          type: string
+          const: custom_tool_call_output
+          description: The item type. Always `custom_tool_call_output`.
+          default: custom_tool_call_output
+        caller:
+          anyOf:
+          - $ref: '#/components/schemas/ToolCallCallerParam'
+            description: The execution context that produced this tool call.
+          - type: 'null'
+        output:
+          items:
+            discriminator:
+              propertyName: type
+            anyOf:
+            - $ref: '#/components/schemas/InputTextContentParam'
+            - $ref: '#/components/schemas/InputImageContentParamAutoParam'
+            - $ref: '#/components/schemas/InputFileContentParam'
+            - allOf:
+              - $ref: '#/components/schemas/InputAudioParam'
+              properties:
+                type:
+                  type: string
+                  const: input_audio
+              type: object
+              required:
+              - type
+          contains:
+            properties:
+              type:
+                const: input_audio
+            required:
+            - type
+          type: array
+          description: Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/FunctionCallItemStatus'
+            description: The status of the custom tool call output item.
+          - type: 'null'
+      type: object
+      required:
+      - call_id
+      - type
+      - output
+    BetaToolOutputWithAudio:
+      properties:
+        output:
+          contains:
+            properties:
+              type:
+                const: input_audio
+            required:
+            - type
+          type: array
+      type: object
+      required:
+      - output
+    BetaToolAudioContent:
+      anyOf:
+      - required:
+        - file_id
+      - required:
+        - audio_url
+      not:
+        required:
+        - audio_url
+        - file_id
+      properties:
+        type:
+          type: string
+          const: input_audio
+          description: The type of the input item. Always `input_audio`.
+          default: input_audio
+        audio_url:
+          type: string
+          format: uri
+          description: The base64-encoded audio data URL.
+        file_id:
+          type: string
+          description: The ID of the uploaded audio file.
+        format:
+          $ref: '#/components/schemas/BetaReturnedInputAudioFormat'
+        prompt_cache_breakpoint:
+          anyOf:
+          - $ref: '#/components/schemas/BetaPromptCacheBreakpointParam'
+          - type: 'null'
+      type: object
+      required:
+      - type
+      title: Tool result audio
+      description: Each recording has exactly one uploaded file ID or base64 data URL. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+    BetaResponsesCustomToolCallOutputItemParam:
+      properties:
+        agent:
+          anyOf:
+          - $ref: '#/components/schemas/Beta_AgentTagParam'
+            description: The agent that produced this item.
+          - type: 'null'
+        id:
+          type: string
+          example: ctco_123
+        call_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          description: The unique ID of the custom tool call generated by the model.
+        type:
+          type: string
+          const: custom_tool_call_output
+          description: The item type. Always `custom_tool_call_output`.
+          default: custom_tool_call_output
+        caller:
+          anyOf:
+          - $ref: '#/components/schemas/BetaToolCallCallerParam'
+            description: The execution context that produced this tool call.
+          - type: 'null'
+        output:
+          items:
+            discriminator:
+              propertyName: type
+            anyOf:
+            - $ref: '#/components/schemas/BetaInputTextContentParam'
+            - $ref: '#/components/schemas/BetaInputImageContentParamAutoParam'
+            - $ref: '#/components/schemas/BetaInputFileContentParam'
+            - allOf:
+              - $ref: '#/components/schemas/BetaInputAudioParam'
+              properties:
+                type:
+                  type: string
+                  const: input_audio
+              type: object
+              required:
+              - type
+          contains:
+            properties:
+              type:
+                const: input_audio
+            required:
+            - type
+          type: array
+          description: Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/BetaFunctionCallItemStatus'
+            description: The status of the custom tool call output item.
+          - type: 'null'
+      type: object
+      required:
+      - call_id
+      - type
+      - output
+    BetaResponsesFunctionCallOutputItemParam:
+      properties:
+        agent:
+          anyOf:
+          - $ref: '#/components/schemas/Beta_AgentTagParam'
+            description: The agent that produced this item.
+          - type: 'null'
+        id:
+          anyOf:
+          - type: string
+            description: The unique ID of the function tool call output. Populated when this item is returned via API.
+            example: fc_123
+          - type: 'null'
+        call_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+            minLength: 1
+            description: The unique ID of the function tool call generated by the model.
+          - type: 'null'
+        type:
+          type: string
+          const: function_call_output
+          description: The type of the function tool call output. Always `function_call_output`.
+          default: function_call_output
+        output:
+          items:
+            discriminator:
+              propertyName: type
+            anyOf:
+            - $ref: '#/components/schemas/BetaInputTextContentParam'
+            - $ref: '#/components/schemas/BetaInputImageContentParamAutoParam'
+            - $ref: '#/components/schemas/BetaInputFileContentParam'
+            - allOf:
+              - $ref: '#/components/schemas/BetaInputAudioParam'
+              properties:
+                type:
+                  type: string
+                  const: input_audio
+              type: object
+              required:
+              - type
+          contains:
+            properties:
+              type:
+                const: input_audio
+            required:
+            - type
+          type: array
+          description: Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+        name:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+            description: The name of the tool that produced the output.
+          - type: 'null'
+        namespace:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+            pattern: ^[a-zA-Z0-9_-]+$
+            description: The namespace of the tool that produced the output.
+          - type: 'null'
+        caller:
+          anyOf:
+          - $ref: '#/components/schemas/BetaToolCallCallerParam'
+            description: The execution context that produced this tool call.
+          - type: 'null'
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/BetaFunctionCallItemStatus'
+            description: The status of the item. One of `in_progress`, `completed`, or `incomplete`. Populated when items are returned via API.
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - output
+      title: Function tool call output
+      description: The output of a function tool call.
+    ToolDefinitionEntryParam:
+      properties:
+        definition:
+          $ref: '#/components/schemas/ConfigurationToolDefinition'
+      additionalProperties: false
+      type: object
+      required:
+      - definition
+    FunctionToolRefParam:
+      properties:
+        type:
+          type: string
+          const: function
+          default: function
+        name:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - name
+    CustomToolRefParam:
+      properties:
+        type:
+          type: string
+          const: custom
+          default: custom
+        name:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - name
+    NamespaceToolRefParam:
+      properties:
+        type:
+          type: string
+          const: namespace
+          default: namespace
+        name:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - name
+    McpToolRefParam:
+      properties:
+        type:
+          type: string
+          const: mcp
+          default: mcp
+        server_label:
+          type: string
+          maxLength: 128
+          pattern: ^[A-Za-z][A-Za-z0-9_-]*$
+        name:
+          type: string
+          minLength: 1
+          description: The MCP method name. Omit it to select the entire server.
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - server_label
+    HostedToolRefParam:
+      properties:
+        type:
+          type: string
+          enum:
+          - code_interpreter
+          - programmatic_tool_calling
+          - clock
+          - tool_search
+          - file_search
+          - web_search
+          - web_search_preview
+          - web_search_preview_2025_03_11
+          - web_search_2025_08_26
+          - image_generation
+          - computer
+          - computer_use_preview
+          - shell
+          - apply_patch
+      additionalProperties: false
+      type: object
+      required:
+      - type
+    ConfigurationToolRef:
+      discriminator:
+        propertyName: type
+      anyOf:
+      - $ref: '#/components/schemas/FunctionToolRefParam'
+      - $ref: '#/components/schemas/CustomToolRefParam'
+      - $ref: '#/components/schemas/NamespaceToolRefParam'
+      - $ref: '#/components/schemas/McpToolRefParam'
+      - $ref: '#/components/schemas/HostedToolRefParam'
+    ToolReferenceEntryParam:
+      properties:
+        reference:
+          $ref: '#/components/schemas/ConfigurationToolRef'
+      additionalProperties: false
+      type: object
+      required:
+      - reference
+    ConfigurationToolEntry:
+      anyOf:
+      - $ref: '#/components/schemas/ToolDefinitionEntryParam'
+      - $ref: '#/components/schemas/ToolReferenceEntryParam'
+    ReplaceToolUpdateParam:
+      properties:
+        replace:
+          items:
+            $ref: '#/components/schemas/ConfigurationToolEntry'
+          type: array
+          description: Replace the active tools with these entries. An empty array clears all tools.
+      additionalProperties: false
+      type: object
+      required:
+      - replace
+    IncrementalToolUpdateParam:
+      properties:
+        add:
+          items:
+            $ref: '#/components/schemas/ConfigurationToolEntry'
+          type: array
+          description: Add or update tool definitions, or restore tools by reference.
+        remove:
+          items:
+            $ref: '#/components/schemas/ConfigurationToolRef'
+          type: array
+          description: Disable the tools selected by these references.
+      additionalProperties: false
+      type: object
+      required: []
+    ConfigurationToolUpdate:
+      anyOf:
+      - $ref: '#/components/schemas/ReplaceToolUpdateParam'
+      - $ref: '#/components/schemas/IncrementalToolUpdateParam'
+    ConfigurationToolDefinition:
+      description: |
+        A tool that can be used to generate a response.
+      discriminator:
+        propertyName: type
+      anyOf:
+      - $ref: '#/components/schemas/FunctionToolParam'
+      - $ref: '#/components/schemas/FileSearchTool'
+      - $ref: '#/components/schemas/ComputerTool'
+      - $ref: '#/components/schemas/ComputerUsePreviewTool'
+      - $ref: '#/components/schemas/WebSearchTool'
+      - $ref: '#/components/schemas/MCPTool'
+      - $ref: '#/components/schemas/CodeInterpreterTool'
+      - $ref: '#/components/schemas/ClockToolParam'
+      - $ref: '#/components/schemas/ProgrammaticToolCallingParam'
+      - $ref: '#/components/schemas/ImageGenTool'
+      - $ref: '#/components/schemas/FunctionShellToolParam'
+      - $ref: '#/components/schemas/CustomToolParam'
+      - $ref: '#/components/schemas/NamespaceToolParam'
+      - $ref: '#/components/schemas/ToolSearchToolParam'
+      - $ref: '#/components/schemas/WebSearchPreviewTool'
+      - $ref: '#/components/schemas/ApplyPatchToolParam'
+      - $ref: '#/components/schemas/ResponseVideoReadTool'
+    BetaConfigurationToolUpdate:
+      anyOf:
+      - $ref: '#/components/schemas/BetaReplaceToolUpdateParam'
+      - $ref: '#/components/schemas/BetaIncrementalToolUpdateParam'
+    BetaIncrementalToolUpdateParam:
+      properties:
+        add:
+          items:
+            $ref: '#/components/schemas/BetaConfigurationToolEntry'
+          type: array
+          description: Add or update tool definitions, or restore tools by reference.
+        remove:
+          items:
+            $ref: '#/components/schemas/BetaConfigurationToolRef'
+          type: array
+          description: Disable the tools selected by these references.
+      additionalProperties: false
+      type: object
+      required: []
+    BetaConfigurationToolRef:
+      discriminator:
+        propertyName: type
+      anyOf:
+      - $ref: '#/components/schemas/BetaFunctionToolRefParam'
+      - $ref: '#/components/schemas/BetaCustomToolRefParam'
+      - $ref: '#/components/schemas/BetaNamespaceToolRefParam'
+      - $ref: '#/components/schemas/BetaMcpToolRefParam'
+      - $ref: '#/components/schemas/BetaHostedToolRefParam'
+    BetaHostedToolRefParam:
+      properties:
+        type:
+          type: string
+          enum:
+          - code_interpreter
+          - programmatic_tool_calling
+          - clock
+          - tool_search
+          - file_search
+          - web_search
+          - web_search_preview
+          - web_search_preview_2025_03_11
+          - web_search_2025_08_26
+          - image_generation
+          - computer
+          - computer_use_preview
+          - shell
+          - apply_patch
+      additionalProperties: false
+      type: object
+      required:
+      - type
+    BetaMcpToolRefParam:
+      properties:
+        type:
+          type: string
+          const: mcp
+          default: mcp
+        server_label:
+          type: string
+          maxLength: 128
+          pattern: ^[A-Za-z][A-Za-z0-9_-]*$
+        name:
+          type: string
+          minLength: 1
+          description: The MCP method name. Omit it to select the entire server.
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - server_label
+    BetaNamespaceToolRefParam:
+      properties:
+        type:
+          type: string
+          const: namespace
+          default: namespace
+        name:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - name
+    BetaCustomToolRefParam:
+      properties:
+        type:
+          type: string
+          const: custom
+          default: custom
+        name:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - name
+    BetaFunctionToolRefParam:
+      properties:
+        type:
+          type: string
+          const: function
+          default: function
+        name:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - name
+    BetaConfigurationToolEntry:
+      anyOf:
+      - $ref: '#/components/schemas/BetaToolDefinitionEntryParam'
+      - $ref: '#/components/schemas/BetaToolReferenceEntryParam'
+    BetaToolReferenceEntryParam:
+      properties:
+        reference:
+          $ref: '#/components/schemas/BetaConfigurationToolRef'
+      additionalProperties: false
+      type: object
+      required:
+      - reference
+    BetaToolDefinitionEntryParam:
+      properties:
+        definition:
+          $ref: '#/components/schemas/BetaConfigurationToolDefinition'
+      additionalProperties: false
+      type: object
+      required:
+      - definition
+    BetaConfigurationToolDefinition:
+      description: |
+        A tool that can be used to generate a response.
+      discriminator:
+        propertyName: type
+      anyOf:
+      - $ref: '#/components/schemas/BetaFunctionToolParam'
+      - $ref: '#/components/schemas/BetaFileSearchTool'
+      - $ref: '#/components/schemas/BetaComputerTool'
+      - $ref: '#/components/schemas/BetaComputerUsePreviewTool'
+      - $ref: '#/components/schemas/BetaWebSearchTool'
+      - $ref: '#/components/schemas/BetaMCPTool'
+      - $ref: '#/components/schemas/BetaCodeInterpreterTool'
+      - $ref: '#/components/schemas/BetaClockToolParam'
+      - $ref: '#/components/schemas/BetaProgrammaticToolCallingParam'
+      - $ref: '#/components/schemas/BetaImageGenTool'
+      - $ref: '#/components/schemas/BetaFunctionShellToolParam'
+      - $ref: '#/components/schemas/BetaCustomToolParam'
+      - $ref: '#/components/schemas/BetaNamespaceToolParam'
+      - $ref: '#/components/schemas/BetaToolSearchToolParam'
+      - $ref: '#/components/schemas/BetaWebSearchPreviewTool'
+      - $ref: '#/components/schemas/BetaApplyPatchToolParam'
+      - $ref: '#/components/schemas/BetaResponseVideoReadTool'
+    BetaReplaceToolUpdateParam:
+      properties:
+        replace:
+          items:
+            $ref: '#/components/schemas/BetaConfigurationToolEntry'
+          type: array
+          description: Replace the active tools with these entries. An empty array clears all tools.
+      additionalProperties: false
+      type: object
+      required:
+      - replace
     ResponseContextInputItem:
       discriminator:
         propertyName: type
@@ -122662,6 +124474,33 @@ components:
         gpt-5.1-mini:
           message: Not a supported model ID. Retained for SDK compatibility.
       x-stainless-nominal: false
+    LiveBuiltInVoice:
+      type: string
+      enum:
+      - alloy
+      - ash
+      - ballad
+      - beacon
+      - bossa
+      - cedar
+      - cinder
+      - coral
+      - delta
+      - echo
+      - gleam
+      - marin
+      - meridian
+      - quartz
+      - ripple
+      - sage
+      - shida
+      - shimmer
+      - stone
+      - tempo
+      - verse
+      - vesper
+      - willow
+      description: A built-in voice available for Live speech.
   responses:
     TooManyRequests:
       description: The request was rejected because a rate limit was exceeded.

@@ -14,6 +14,7 @@ from openai import OpenAI, AsyncOpenAI
 from openai.types.live import (
     ErrorEvent,
     ServerEvent,
+    SessionResource,
     SessionClosedEvent,
     SessionStartedEvent,
     SessionUpdatedEvent,
@@ -33,6 +34,11 @@ from ..responses.test_websocket_session import script_server
 def bypass_loopback_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
+
+
+def test_session_snapshot_can_omit_speech_eagerness() -> None:
+    session = SessionResource(id="live_fixture", model="gpt-live-1.1", status="active", expires_at=123)
+    assert "speech_eagerness" not in session.to_dict()
 
 
 @pytest.mark.parametrize("client_type", [OpenAI, AsyncOpenAI])

@@ -89,6 +89,7 @@ def upload_file_chunked(
             part = self.parts.create(upload_id=upload.id, data=data)
             resource_module.log.info("Uploaded part %s for upload %s", part.id, upload.id)
             part_ids.append(part.id)
+            del data  # Release this part before reading the next one.
     finally:
         buf.close()
 
@@ -164,6 +165,7 @@ async def async_upload_file_chunked(
                 part = await self.parts.create(upload_id=upload.id, data=data)
                 resource_module.log.info("Uploaded part %s for upload %s", part.id, upload.id)
                 part_ids.append(part.id)
+                del data  # Release this part before reading the next one.
     else:
         buf = io.BytesIO(file)
 
@@ -177,6 +179,7 @@ async def async_upload_file_chunked(
                 part = await self.parts.create(upload_id=upload.id, data=data)
                 resource_module.log.info("Uploaded part %s for upload %s", part.id, upload.id)
                 part_ids.append(part.id)
+                del data  # Release this part before reading the next one.
         finally:
             buf.close()
 

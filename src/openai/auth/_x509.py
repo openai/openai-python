@@ -26,8 +26,6 @@ MTLS_API_BASE_URL = "https://mtls.api.openai.com/v1"
 _X509_TOKEN_EXCHANGE_URL = "https://mtls.auth.openai.com/oauth/token"
 _X509_SUBJECT_TOKEN_TYPE = "urn:openai:params:oauth:token-type:x509"
 _MAX_EXCHANGE_RETRIES = 2
-_REPLAY_POSITION_EXTENSION = "openai_x509_replay_position"
-_REPLAY_FILE_POSITIONS_EXTENSION = "openai_x509_replay_file_positions"
 _ALLOWED_IDENTITY_FIELDS = {"type", "identity_provider_id", "service_account_id", "refresh_buffer_seconds"}
 _BEARER_ACCESS_TOKEN = re.compile(r"[A-Za-z0-9._~+/-]+=*")
 _MTLS_REGIONAL_BASE_URLS = {
@@ -379,46 +377,6 @@ def _retry_delay(response: httpx2.Response | None, attempt: int) -> float | None
     return float(min(INITIAL_RETRY_DELAY * 2**attempt, MAX_RETRY_DELAY))
 
 
-def _is_replayable_request(request: httpx2.Request) -> bool:
-    if isinstance(getattr(request, "_content", None), bytes):
-        return True
-
-    stream = request.stream
-    fields = getattr(stream, "fields", None)
-    if isinstance(fields, list):
-        file_positions: list[tuple[object, int]] = []
-        for field in cast(list[object], fields):
-            file = getattr(field, "file", None)
-            if file is None or isinstance(file, (str, bytes)):
-                continue
-            seekable = getattr(file, "seekable", None)
-            seek = getattr(file, "seek", None)
-            tell = getattr(file, "tell", None)
-            try:
-                if not callable(seekable) or not seekable() or not callable(seek) or not callable(tell):
-                    return False
-                position = tell()
-            except (OSError, ValueError):
-                return False
-            if not isinstance(position, int):
-                return False
-            file_positions.append((file, position))
-        request.extensions[_REPLAY_FILE_POSITIONS_EXTENSION] = file_positions
-        return True
-
-    source = getattr(stream, "_stream", stream)
-    seekable = getattr(source, "seekable", None)
-    seek = getattr(source, "seek", None)
-    tell = getattr(source, "tell", None)
-    try:
-        if not callable(seekable) or not seekable() or not callable(seek) or not callable(tell):
-            return False
-        request.extensions[_REPLAY_POSITION_EXTENSION] = tell()
-    except (OSError, ValueError):
-        return False
-    return True
-
-
 def _transport_errors() -> tuple[type[Exception], ...]:
     legacy_httpx = _loaded_legacy_httpx()
     if legacy_httpx is None:
@@ -467,28 +425,6 @@ class _X509WorkloadIdentityAuth(_WorkloadIdentityAuth[X509WorkloadIdentity]):
         if expires_in_value is None or expires_in_value <= 0:
             raise OpenAIError("X.509 token exchange response did not include a positive, finite expires_in")
         return expires_in_value
-
-    @override
-    def _can_retry_request(self, request: httpx2.Request) -> bool:
-        return _is_replayable_request(request)
-
-    @override
-    def _prepare_retry_request(self, request: httpx2.Request) -> None:
-        file_positions = request.extensions.get(_REPLAY_FILE_POSITIONS_EXTENSION)
-        if isinstance(file_positions, list):
-            for file, file_position in cast(list[tuple[object, int]], file_positions):
-                seek = getattr(file, "seek", None)
-                if callable(seek):
-                    seek(file_position)
-            return
-
-        position = request.extensions.get(_REPLAY_POSITION_EXTENSION)
-        if not isinstance(position, int):
-            return
-        source = getattr(request.stream, "_stream", request.stream)
-        seek = getattr(source, "seek", None)
-        if callable(seek):
-            seek(position)
 
     def _usable_token_after_transient_failure(self) -> str | None:
         with self._lock:

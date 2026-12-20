@@ -77,7 +77,7 @@ def part_data(request: httpx2.Request) -> bytes:
 
 @pytest.mark.parametrize("source", ["bytes", "path", "path-overrides", "empty"])
 async def test_chunk_order_metadata_and_client_options(asynchronous: bool, source: str, tmp_path: Path) -> None:
-    payload = b"abcdefgh" if source != "empty" else b""
+    payload = b"ab\x00cd\xffgh" if source != "empty" else b""
     kwargs: dict[str, Any] = {"file": payload, "filename": "example.bin", "bytes": len(payload)}
     filename = "example.bin"
     declared_bytes = len(payload)

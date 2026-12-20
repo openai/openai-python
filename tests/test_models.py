@@ -24,6 +24,19 @@ def test_basic(value: object) -> None:
     assert m.foo == value
 
 
+def test_construct_concrete_model_keeps_loose_fields() -> None:
+    class Response(BaseModel):
+        token_count: int = Field(alias="count")
+        missing: Optional[str] = None
+
+    result = construct_type(type_=Response, value={"count": "3", "extra": True})
+    assert isinstance(result, Response)
+    assert cast(object, result.token_count) == "3"
+    assert result.missing is None
+    assert "missing" not in result.model_fields_set
+    assert cast(Any, result).extra is True
+
+
 def test_directly_nested_model() -> None:
     class NestedModel(BaseModel):
         nested: BasicModel
@@ -180,6 +193,35 @@ def test_aliases() -> None:
     # mismatched types
     m = Model.construct(myField={"hello": False})
     assert cast(Any, m.my_field) == {"hello": False}
+
+
+def test_construct_populates_by_name_when_configured() -> None:
+    class Model(BaseModel):
+        my_field: int = Field(alias="myField")
+
+        if PYDANTIC_V1:
+
+            class Config:
+                allow_population_by_field_name = True
+
+        else:
+            model_config = pydantic.ConfigDict(populate_by_name=True)
+
+    assert Model.construct(my_field=1).my_field == 1
+    assert Model.construct(my_field=1, myField=2).my_field == 2
+
+
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 accepts dictionary configurations")
+def test_construct_preserves_custom_config_attribute(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Model(BaseModel):
+        quantity: int = Field(alias="itemCount")
+
+    class CustomConfig(dict[str, object]):
+        allow_population_by_field_name = True
+
+    monkeypatch.setattr(Model, "model_config", CustomConfig(populate_by_name=False))
+    assert Model.construct(quantity=7).quantity == 7
+    assert Model.construct(quantity=7, itemCount=8).quantity == 8
 
 
 def test_validated_alias_keeps_wire_field_and_leaves_input_unchanged() -> None:
@@ -550,6 +592,27 @@ def test_int_to_float_safe_conversion() -> None:
     assert isinstance(m.float_field, int)
 
 
+def test_construct_copies_lists_of_models_and_coerces_unparsed_entries() -> None:
+    class Item(BaseModel):
+        token: str
+
+    class Model(BaseModel):
+        items: List[Item]
+        vector: List[float]
+
+    item = Item(token="a")
+    items = [item, {"token": "b"}]
+    vector = [0.5, 1, 2**53 + 1]
+    model = Model.construct(items=items, vector=vector)
+    items.clear()
+    vector.clear()
+    assert model.items[0] is item
+    assert model.items[1].token == "b"
+    assert model.vector == [0.5, 1.0, 2**53 + 1]
+    assert isinstance(model.vector[1], float)
+    assert isinstance(model.vector[2], int)
+
+
 def test_deprecated_alias() -> None:
     class Model(BaseModel):
         resource_id: str = Field(alias="model_id")
@@ -567,6 +630,15 @@ def test_deprecated_alias() -> None:
     assert m.model_id == "id"
     assert m.resource_id == "id"
     assert m.resource_id is m.model_id
+
+
+def test_construct_keeps_mutable_defaults_independent() -> None:
+    class Model(BaseModel):
+        items: List[int] = Field(default=[1])
+
+    first = Model.construct()
+    first.items.append(2)
+    assert Model.construct().items == [1]
 
 
 def test_omitted_fields() -> None:
@@ -1016,6 +1088,22 @@ def test_nested_discriminated_union() -> None:
     )
     assert isinstance(model, Type1)
     assert isinstance(model.value, InnerType2)
+
+
+@pytest.mark.skipif(PYDANTIC_V1, reason="schema builds are deferred in Pydantic v2")
+def test_untyped_extra_keeps_sdk_schema_deferred() -> None:
+    from openai.types.responses import Response
+
+    # A fresh model keeps the test independent of earlier schema builds.
+    class Model(BaseModel, defer_build=True):
+        __module__ = Response.__module__
+        id: str
+
+    extra = {"nested": [1, None]}
+    model = Model.construct(id="resp_test", future=extra)
+    assert model.model_extra == {"future": extra}
+    assert not Model.__pydantic_complete__
+    assert model.to_dict() == {"id": "resp_test", "future": extra}
 
 
 @pytest.mark.skipif(PYDANTIC_V1, reason="this is only supported in pydantic v2 for now")

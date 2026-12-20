@@ -9,6 +9,7 @@ from .tool_param import ToolParam as ToolParam
 from .custom_tool import CustomTool as CustomTool
 from .local_skill import LocalSkill as LocalSkill
 from .replay_tool import ReplayTool as ReplayTool
+from .tool_update import ToolUpdate as ToolUpdate
 from .image_detail import ImageDetail as ImageDetail
 from .inline_skill import InlineSkill as InlineSkill
 from .service_tier import ServiceTier as ServiceTier
@@ -20,6 +21,7 @@ from .namespace_tool import NamespaceTool as NamespaceTool
 from .response_error import ResponseError as ResponseError
 from .response_input import ResponseInput as ResponseInput
 from .response_usage import ResponseUsage as ResponseUsage
+from .tool_reference import ToolReference as ToolReference
 from .computer_action import ComputerAction as ComputerAction
 from .parsed_response import (
     ParsedContent as ParsedContent,
@@ -33,6 +35,7 @@ from .response_prompt import ResponsePrompt as ResponsePrompt
 from .response_status import ResponseStatus as ResponseStatus
 from .skill_reference import SkillReference as SkillReference
 from .tool_choice_mcp import ToolChoiceMcp as ToolChoiceMcp
+from .tool_definition import ToolDefinition as ToolDefinition
 from .web_search_tool import WebSearchTool as WebSearchTool
 from .apply_patch_tool import ApplyPatchTool as ApplyPatchTool
 from .clock_tool_param import ClockToolParam as ClockToolParam
@@ -44,9 +47,12 @@ from .local_skill_param import LocalSkillParam as LocalSkillParam
 from .replay_tool_param import ReplayToolParam as ReplayToolParam
 from .tool_choice_shell import ToolChoiceShell as ToolChoiceShell
 from .tool_choice_types import ToolChoiceTypes as ToolChoiceTypes
+from .tool_update_entry import ToolUpdateEntry as ToolUpdateEntry
+from .tool_update_param import ToolUpdateParam as ToolUpdateParam
 from .compacted_response import CompactedResponse as CompactedResponse
 from .easy_input_message import EasyInputMessage as EasyInputMessage
 from .inline_skill_param import InlineSkillParam as InlineSkillParam
+from .mcp_tool_reference import McpToolReference as McpToolReference
 from .response_item_list import ResponseItemList as ResponseItemList
 from .tool_choice_custom import ToolChoiceCustom as ToolChoiceCustom
 from .computer_tool_param import ComputerToolParam as ComputerToolParam
@@ -55,11 +61,13 @@ from .function_shell_tool import FunctionShellTool as FunctionShellTool
 from .function_tool_param import FunctionToolParam as FunctionToolParam
 from .inline_skill_source import InlineSkillSource as InlineSkillSource
 from .mcp_tool_call_error import McpToolCallError as McpToolCallError
+from .replace_tool_update import ReplaceToolUpdate as ReplaceToolUpdate
 from .response_clock_call import ResponseClockCall as ResponseClockCall
 from .response_includable import ResponseIncludable as ResponseIncludable
 from .response_input_file import ResponseInputFile as ResponseInputFile
 from .response_input_item import ResponseInputItem as ResponseInputItem
 from .response_input_text import ResponseInputText as ResponseInputText
+from .response_tool_audio import ResponseToolAudio as ResponseToolAudio
 from .tool_choice_allowed import ToolChoiceAllowed as ToolChoiceAllowed
 from .tool_choice_options import ToolChoiceOptions as ToolChoiceOptions
 from .computer_action_list import ComputerActionList as ComputerActionList
@@ -76,13 +84,19 @@ from .response_steer_input import ResponseSteerInput as ResponseSteerInput
 from .response_text_config import ResponseTextConfig as ResponseTextConfig
 from .response_video_media import ResponseVideoMedia as ResponseVideoMedia
 from .tool_choice_function import ToolChoiceFunction as ToolChoiceFunction
+from .tool_reference_entry import ToolReferenceEntry as ToolReferenceEntry
+from .tool_reference_param import ToolReferenceParam as ToolReferenceParam
 from .computer_action_param import ComputerActionParam as ComputerActionParam
+from .custom_tool_reference import CustomToolReference as CustomToolReference
+from .hosted_tool_reference import HostedToolReference as HostedToolReference
 from .response_failed_event import ResponseFailedEvent as ResponseFailedEvent
 from .response_prompt_param import ResponsePromptParam as ResponsePromptParam
 from .response_queued_event import ResponseQueuedEvent as ResponseQueuedEvent
 from .response_stream_event import ResponseStreamEvent as ResponseStreamEvent
 from .skill_reference_param import SkillReferenceParam as SkillReferenceParam
 from .tool_choice_mcp_param import ToolChoiceMcpParam as ToolChoiceMcpParam
+from .tool_definition_entry import ToolDefinitionEntry as ToolDefinitionEntry
+from .tool_definition_param import ToolDefinitionParam as ToolDefinitionParam
 from .web_search_tool_param import WebSearchToolParam as WebSearchToolParam
 from .apply_patch_tool_param import ApplyPatchToolParam as ApplyPatchToolParam
 from .file_search_tool_param import FileSearchToolParam as FileSearchToolParam
@@ -93,6 +107,8 @@ from .response_input_content import ResponseInputContent as ResponseInputContent
 from .responses_client_event import ResponsesClientEvent as ResponsesClientEvent
 from .responses_server_event import ResponsesServerEvent as ResponsesServerEvent
 from .tool_search_tool_param import ToolSearchToolParam as ToolSearchToolParam
+from .function_tool_reference import FunctionToolReference as FunctionToolReference
+from .incremental_tool_update import IncrementalToolUpdate as IncrementalToolUpdate
 from .local_environment_param import LocalEnvironmentParam as LocalEnvironmentParam
 from .response_compact_params import ResponseCompactParams as ResponseCompactParams
 from .response_output_message import ResponseOutputMessage as ResponseOutputMessage
@@ -102,9 +118,12 @@ from .response_video_metadata import ResponseVideoMetadata as ResponseVideoMetad
 from .tool_choice_apply_patch import ToolChoiceApplyPatch as ToolChoiceApplyPatch
 from .tool_choice_shell_param import ToolChoiceShellParam as ToolChoiceShellParam
 from .tool_choice_types_param import ToolChoiceTypesParam as ToolChoiceTypesParam
+from .tool_update_entry_param import ToolUpdateEntryParam as ToolUpdateEntryParam
 from .web_search_preview_tool import WebSearchPreviewTool as WebSearchPreviewTool
 from .easy_input_message_param import EasyInputMessageParam as EasyInputMessageParam
 from .input_token_count_params import InputTokenCountParams as InputTokenCountParams
+from .mcp_tool_reference_param import McpToolReferenceParam as McpToolReferenceParam
+from .namespace_tool_reference import NamespaceToolReference as NamespaceToolReference
 from .response_compaction_item import ResponseCompactionItem as ResponseCompactionItem
 from .response_completed_event import ResponseCompletedEvent as ResponseCompletedEvent
 from .response_input_audio_url import ResponseInputAudioURL as ResponseInputAudioURL
@@ -118,6 +137,7 @@ from .container_reference_param import ContainerReferenceParam as ContainerRefer
 from .function_shell_tool_param import FunctionShellToolParam as FunctionShellToolParam
 from .inline_skill_source_param import InlineSkillSourceParam as InlineSkillSourceParam
 from .mcp_tool_call_error_param import McpToolCallErrorParam as McpToolCallErrorParam
+from .replace_tool_update_param import ReplaceToolUpdateParam as ReplaceToolUpdateParam
 from .response_audio_done_event import ResponseAudioDoneEvent as ResponseAudioDoneEvent
 from .response_clock_call_param import ResponseClockCallParam as ResponseClockCallParam
 from .response_custom_tool_call import ResponseCustomToolCall as ResponseCustomToolCall
@@ -128,6 +148,7 @@ from .response_input_item_param import ResponseInputItemParam as ResponseInputIt
 from .response_input_text_param import ResponseInputTextParam as ResponseInputTextParam
 from .response_steer_error_code import ResponseSteerErrorCode as ResponseSteerErrorCode
 from .response_text_delta_event import ResponseTextDeltaEvent as ResponseTextDeltaEvent
+from .response_tool_audio_param import ResponseToolAudioParam as ResponseToolAudioParam
 from .response_tool_search_call import ResponseToolSearchCall as ResponseToolSearchCall
 from .tool_choice_allowed_param import ToolChoiceAllowedParam as ToolChoiceAllowedParam
 from .computer_action_list_param import ComputerActionListParam as ComputerActionListParam
@@ -144,6 +165,9 @@ from .response_steer_input_param import ResponseSteerInputParam as ResponseSteer
 from .response_text_config_param import ResponseTextConfigParam as ResponseTextConfigParam
 from .response_video_media_input import ResponseVideoMediaInput as ResponseVideoMediaInput
 from .tool_choice_function_param import ToolChoiceFunctionParam as ToolChoiceFunctionParam
+from .tool_reference_entry_param import ToolReferenceEntryParam as ToolReferenceEntryParam
+from .custom_tool_reference_param import CustomToolReferenceParam as CustomToolReferenceParam
+from .hosted_tool_reference_param import HostedToolReferenceParam as HostedToolReferenceParam
 from .response_computer_tool_call import ResponseComputerToolCall as ResponseComputerToolCall
 from .response_context_tool_param import ResponseContextToolParam as ResponseContextToolParam
 from .response_conversation_param import ResponseConversationParam as ResponseConversationParam
@@ -158,6 +182,7 @@ from .response_reasoning_deadline import ResponseReasoningDeadline as ResponseRe
 from .response_refusal_done_event import ResponseRefusalDoneEvent as ResponseRefusalDoneEvent
 from .response_steer_failed_event import ResponseSteerFailedEvent as ResponseSteerFailedEvent
 from .response_user_input_content import ResponseUserInputContent as ResponseUserInputContent
+from .tool_definition_entry_param import ToolDefinitionEntryParam as ToolDefinitionEntryParam
 from .response_container_reference import ResponseContainerReference as ResponseContainerReference
 from .response_function_web_search import ResponseFunctionWebSearch as ResponseFunctionWebSearch
 from .response_input_audio_content import ResponseInputAudioContent as ResponseInputAudioContent
@@ -169,6 +194,8 @@ from .response_steer_pending_event import ResponseSteerPendingEvent as ResponseS
 from .response_video_frame_options import ResponseVideoFrameOptions as ResponseVideoFrameOptions
 from .response_video_metadata_call import ResponseVideoMetadataCall as ResponseVideoMetadataCall
 from .responses_client_event_param import ResponsesClientEventParam as ResponsesClientEventParam
+from .function_tool_reference_param import FunctionToolReferenceParam as FunctionToolReferenceParam
+from .incremental_tool_update_param import IncrementalToolUpdateParam as IncrementalToolUpdateParam
 from .response_output_message_param import ResponseOutputMessageParam as ResponseOutputMessageParam
 from .response_output_refusal_param import ResponseOutputRefusalParam as ResponseOutputRefusalParam
 from .response_reasoning_item_param import ResponseReasoningItemParam as ResponseReasoningItemParam
@@ -180,6 +207,7 @@ from .response_video_metadata_input import ResponseVideoMetadataInput as Respons
 from .response_websocket_input_item import ResponseWebsocketInputItem as ResponseWebsocketInputItem
 from .tool_choice_apply_patch_param import ToolChoiceApplyPatchParam as ToolChoiceApplyPatchParam
 from .web_search_preview_tool_param import WebSearchPreviewToolParam as WebSearchPreviewToolParam
+from .namespace_tool_reference_param import NamespaceToolReferenceParam as NamespaceToolReferenceParam
 from .response_apply_patch_tool_call import ResponseApplyPatchToolCall as ResponseApplyPatchToolCall
 from .response_compaction_item_param import ResponseCompactionItemParam as ResponseCompactionItemParam
 from .response_current_time_reminder import ResponseCurrentTimeReminder as ResponseCurrentTimeReminder

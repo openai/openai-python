@@ -153,3 +153,42 @@ async def test_async_parse_helpers_prioritize_routing_fields_on_the_wire() -> No
         prefix=["model", "stream", "messages"],
         absent=("service_tier",),
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("images", "with_floats"), [(1, True), (32, True), (32, False)])
+async def test_mixed_unicode_and_inline_media_preserve_request_bytes(images: int, with_floats: bool) -> None:
+    from openai.types.responses import ResponseInputParam
+
+    image = LARGE_PAYLOAD[: len(LARGE_PAYLOAD) // images]
+    payload: ResponseInputParam = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": '🔍\n"写真"'},
+                {"type": "input_image", "detail": "auto", "image_url": "data:image/png;base64," + image},
+            ],
+        }
+        for _ in range(images)
+    ]
+    extra = {"日本語": [None, True, 1e-6, -0.0] if with_floats else [None, True, 42]}
+    expected = json.dumps(
+        {"model": "gpt-test", "input": payload, **extra}, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode()
+
+    def check(request: httpx2.Request) -> httpx2.Response:
+        assert request.content == expected
+        assert request.headers["content-length"] == str(len(expected))
+        return response_for(request)
+
+    with OpenAI(
+        api_key="test-key",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(check), trust_env=False),
+    ) as client:
+        client.responses.create(model="gpt-test", input=payload, extra_body=extra)
+
+    async with AsyncOpenAI(
+        api_key="test-key",
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(check), trust_env=False),
+    ) as async_client:
+        await async_client.responses.create(model="gpt-test", input=payload, extra_body=extra)

@@ -85,12 +85,16 @@ async def test_final_output_keeps_completed_lifecycle_replacements(
             with OpenAI(api_key="synthetic-key", http_client=httpx2.Client(transport=transport)) as client:
                 with client.responses.stream(model="fixture", input="Read the stream.") as stream:
                     result = stream.get_final_response()
+                    assert not stream._state._completed_output
+                    assert stream.get_final_response() is result
         else:
             async with AsyncOpenAI(
                 api_key="synthetic-key", http_client=httpx2.AsyncClient(transport=transport)
             ) as async_client:
                 async with async_client.responses.stream(model="fixture", input="Read the stream.") as async_stream:
                     result = await async_stream.get_final_response()
+                    assert not async_stream._state._completed_output
+                    assert await async_stream.get_final_response() is result
     if refused:
         return
     assert len(result.output) == 2

@@ -1,11 +1,12 @@
 # Note: initially copied from https://github.com/florimondmanca/httpx-sse/blob/master/src/httpx_sse/_decoders.py
 from __future__ import annotations
 
-import re
 import json
 import inspect
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, Iterator, Optional, AsyncIterator, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, Callable, Iterator, Optional, Awaitable, AsyncIterator, cast
+from functools import cached_property
+from contextlib import AsyncExitStack, suppress
 from typing_extensions import Self, Protocol, TypeGuard, override, get_origin, runtime_checkable
 
 import httpx2
@@ -21,6 +22,15 @@ if TYPE_CHECKING:
 
 
 _T = TypeVar("_T")
+
+
+def _stream_options(options: FinalRequestOptions | None) -> FinalRequestOptions | None:
+    # Default SSE decoding needs neither the request body nor the other
+    # request options. A long-lived stream could otherwise pin a second
+    # copy of a large input alongside response.request.content.
+    if options is not None and options.stream_mode == "legacy" and not options.synthesize_event_and_data:
+        return None
+    return options
 
 
 class Stream(Generic[_T]):
@@ -41,9 +51,12 @@ class Stream(Generic[_T]):
         self.response = response
         self._cast_to = cast_to
         self._client = client
-        self._options = options
+        self._options = _stream_options(options) if type(self) is Stream else options
         self._decoder = client._make_sse_decoder()
-        self._iterator = self.__stream__()
+
+    @cached_property
+    def _iterator(self) -> Iterator[_T]:
+        return self.__stream__()
 
     def __next__(self) -> _T:
         return self._iterator.__next__()
@@ -53,19 +66,32 @@ class Stream(Generic[_T]):
             yield item
 
     def _iter_events(self) -> Iterator[ServerSentEvent]:
+        return self._read_events(self.response, self._decoder)
+
+    @staticmethod
+    def _read_events(response: httpx2.Response, decoder: SSEBytesDecoder) -> Iterator[ServerSentEvent]:
         try:
-            yield from self._decoder.iter_bytes(self.response.iter_bytes())
+            yield from decoder.iter_bytes(response.iter_bytes())
         except timeout_exceptions() as err:
-            raise APITimeoutError(request=self.response.request) from err
+            raise APITimeoutError(request=response.request) from err
         except request_exceptions() as err:
-            raise APIConnectionError(request=self.response.request) from err
+            raise APIConnectionError(request=response.request) from err
 
     def __stream__(self) -> Iterator[_T]:
-        cast_to = cast(Any, self._cast_to)
-        response = self.response
-        process_data = self._client._process_response_data
-        iterator = self._iter_events()
-        legacy = self._options is None or self._options.stream_mode == "legacy"
+        # A paused generator must not own the Stream that owns it. Otherwise
+        # large requests and decoded events survive until cyclic GC runs.
+        return self._stream_events(self._iter_events(), self.response, self._client, self._cast_to, self._options)
+
+    @staticmethod
+    def _stream_events(
+        iterator: Iterator[ServerSentEvent],
+        response: httpx2.Response,
+        client: OpenAI,
+        cast_to: type[_T],
+        options: FinalRequestOptions | None,
+    ) -> Iterator[_T]:
+        process_data = client._process_response_data
+        legacy = options is None or options.stream_mode == "legacy"
 
         try:
             for sse in iterator:
@@ -86,7 +112,7 @@ class Stream(Generic[_T]):
 
                         raise APIError(
                             message=message,
-                            request=self.response.request,
+                            request=response.request,
                             body=data["error"],
                         )
 
@@ -103,17 +129,20 @@ class Stream(Generic[_T]):
 
                         raise APIError(
                             message=message,
-                            request=self.response.request,
+                            request=response.request,
                             body=data["error"],
                         )
 
                     yield process_data(
                         data={"data": data, "event": sse.event}
-                        if self._options is not None and self._options.synthesize_event_and_data
+                        if options is not None and options.synthesize_event_and_data
                         else data,
                         cast_to=cast_to,
                         response=response,
                     )
+                # Do not retain the previous raw event and its JSON while
+                # waiting for the next one to be read and decoded.
+                del sse, data
         finally:
             # Ensure the response is closed even if the consumer doesn't read all data
             response.close()
@@ -156,7 +185,7 @@ class AsyncStream(Generic[_T]):
         self.response = response
         self._cast_to = cast_to
         self._client = client
-        self._options = options
+        self._options = _stream_options(options) if type(self) is AsyncStream else options
         self._decoder = client._make_sse_decoder()
         self._iterator = self.__stream__()
 
@@ -168,13 +197,19 @@ class AsyncStream(Generic[_T]):
             yield item
 
     async def _iter_events(self) -> AsyncIterator[ServerSentEvent]:
-        try:
-            async for sse in self._decoder.aiter_bytes(self.response.aiter_bytes()):
-                yield sse
-        except timeout_exceptions() as err:
-            raise APITimeoutError(request=self.response.request) from err
-        except request_exceptions() as err:
-            raise APIConnectionError(request=self.response.request) from err
+        async with AsyncExitStack() as cleanup:
+            try:
+                chunks = self.response.aiter_bytes()
+                cleanup.push_async_callback(_close_paused, chunks)
+                events = self._decoder.aiter_bytes(chunks)
+                cleanup.push_async_callback(_close_paused, events)
+                async for sse in events:
+                    yield sse
+                    del sse
+            except timeout_exceptions() as err:
+                raise APITimeoutError(request=self.response.request) from err
+            except request_exceptions() as err:
+                raise APIConnectionError(request=self.response.request) from err
 
     async def __stream__(self) -> AsyncIterator[_T]:
         cast_to = cast(Any, self._cast_to)
@@ -183,6 +218,7 @@ class AsyncStream(Generic[_T]):
         iterator = self._iter_events()
         legacy = self._options is None or self._options.stream_mode == "legacy"
 
+        failed = False
         try:
             async for sse in iterator:
                 if sse.data.startswith("[DONE]"):
@@ -235,9 +271,19 @@ class AsyncStream(Generic[_T]):
                         cast_to=cast_to,
                         response=response,
                     )
+                # Do not retain the previous raw event and its JSON while
+                # waiting for the next one to be read and decoded.
+                del sse, data
+        except BaseException as exc:
+            # Explicit close injects GeneratorExit and must still report transport errors.
+            failed = not isinstance(exc, GeneratorExit)
+            raise
         finally:
-            # Ensure the response is closed even if the consumer doesn't read all data
-            await response.aclose()
+            try:
+                await _close_stream(iterator, response)
+            except _close_errors():
+                if not failed:
+                    raise
 
     async def __aenter__(self) -> Self:
         return self
@@ -248,7 +294,7 @@ class AsyncStream(Generic[_T]):
         exc: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        await self.close()
+        await _finish_async_stream(self.close, exc)
 
     async def close(self) -> None:
         """
@@ -256,11 +302,51 @@ class AsyncStream(Generic[_T]):
 
         Automatically called if the response body is read to completion.
         """
-        await self.response.aclose()
+        await _close_stream(self._iterator, self.response)
 
     async def aclose(self) -> None:
         """Close the response and release the connection. Alias for `close()`."""
         await self.close()
+
+
+def _close_errors() -> tuple[type[Exception], ...]:
+    # HTTPX2 can forward a socket error directly from transport shutdown.
+    return (*request_exceptions(), OSError)
+
+
+async def _finish_async_stream(close: Callable[[], Awaitable[None]], error: BaseException | None) -> None:
+    try:
+        await close()
+    except _close_errors():
+        if error is None:
+            raise
+
+
+async def _close_raw_stream(stream: AsyncStream[Any]) -> None:
+    if isinstance(stream, AsyncStream):
+        await stream.close()
+    else:
+        # Some adapters expose only an async iterator and its HTTP response.
+        await stream.response.aclose()
+
+
+async def _close_stream(iterator: AsyncIterator[object], response: httpx2.Response) -> None:
+    # Release the connection before a body iterator's finalizer can suspend.
+    try:
+        await response.aclose()
+    except Exception:
+        # HTTPX2 may retry a failed close while finalizing the byte iterator.
+        # Preserve the first failure. Do not restart a cancelled close.
+        with suppress(*_close_errors()):
+            await _close_paused(iterator)
+        raise
+    await _close_paused(iterator)
+
+
+async def _close_paused(iterator: AsyncIterator[object]) -> None:
+    # A concurrent reader or subclass may already be running this generator.
+    if inspect.isasyncgen(iterator) and not iterator.ag_running:
+        await iterator.aclose()
 
 
 class ServerSentEvent:
@@ -304,9 +390,6 @@ class ServerSentEvent:
         return f"ServerSentEvent(event={self.event}, data={self.data}, id={self.id}, retry={self.retry})"
 
 
-_SSE_LINE_END = re.compile(b"[\\r\\n]")
-
-
 class _SSELineDecoder:
     """Incrementally split CR, LF, and CRLF without copying growing prefixes."""
 
@@ -317,18 +400,28 @@ class _SSELineDecoder:
     def _append(self, chunk: bytes, start: int, end: int) -> None:
         self._buffer.extend(memoryview(chunk)[start:end])
 
-    def feed(self, chunk: bytes) -> Iterator[bytes]:
+    def feed(self, chunk: bytes) -> Iterator[bytearray]:
         start = 0
-        for match in _SSE_LINE_END.finditer(chunk):
-            end = match.start()
+        if type(chunk) is not bytes and type(chunk) is not bytearray:
+            chunk = memoryview(chunk).tobytes()
+        # Bound each LF search by the next CR so neither scan revisits bytes.
+        cr = chunk.find(b"\r")
+        while start < len(chunk):
+            end = chunk.find(b"\n", start, cr if cr >= 0 else len(chunk))
+            if end < 0:
+                if cr < 0:
+                    break
+                end = cr
+                cr = chunk.find(b"\r", end + 1)
+
             if self._skip_lf and end == start and chunk[end] == 10:
                 self._skip_lf = False
                 start = end + 1
                 continue
             self._skip_lf = False
             self._append(chunk, start, end)
-            line = bytes(self._buffer)
-            self._buffer.clear()
+            line = self._buffer
+            self._buffer = bytearray()
             self._skip_lf = chunk[end] == 13
             start = end + 1
             yield line
@@ -336,10 +429,10 @@ class _SSELineDecoder:
             self._skip_lf = False
             self._append(chunk, start, len(chunk))
 
-    def finish(self) -> Iterator[bytes]:
+    def finish(self) -> Iterator[bytearray]:
         if self._buffer:
-            line = bytes(self._buffer)
-            self._buffer.clear()
+            line = self._buffer
+            self._buffer = bytearray()
             yield line
 
 
@@ -360,11 +453,28 @@ class SSEDecoder:
         self._last_event_id = None
         self._retry = None
 
-    def _decode_lines(self, lines: Iterator[bytes]) -> Iterator[ServerSentEvent]:
-        for raw_line in lines:
-            sse = self.decode(raw_line.decode("utf-8"))
+    def _decode_lines(self, lines: Iterator[bytearray]) -> Iterator[ServerSentEvent]:
+        for line in lines:
+            if (
+                len(line) >= 64 * 1024
+                and line.startswith(b"data:")
+                and type(self) is SSEDecoder
+                and "decode" not in vars(self)
+                and SSEDecoder.decode is _DEFAULT_DECODE
+            ):
+                # Strip the SSE prefix before decoding. A single emoji can make
+                # slicing the decoded value cost four bytes per base64 character.
+                start = 6 if line.startswith(b"data: ") else 5
+                try:
+                    self._data.append(str(memoryview(line)[start:], "utf-8"))
+                except UnicodeDecodeError:
+                    pass  # Decode the full line below to preserve error offsets.
+                else:
+                    continue
+            sse = self.decode(line.decode())
             if sse:
                 yield sse
+                del sse
 
     def iter_bytes(self, iterator: Iterator[bytes]) -> Iterator[ServerSentEvent]:
         """Given raw binary data, yield every event encountered."""
@@ -383,6 +493,7 @@ class SSEDecoder:
             async for chunk in iterator:
                 for sse in self._decode_lines(decoder.feed(chunk)):
                     yield sse
+                    del sse
             for sse in self._decode_lines(decoder.finish()):
                 yield sse
         finally:
@@ -435,6 +546,9 @@ class SSEDecoder:
             pass  # Field is ignored.
 
         return None
+
+
+_DEFAULT_DECODE = SSEDecoder.decode
 
 
 @runtime_checkable

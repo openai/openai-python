@@ -5,6 +5,7 @@ from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
 from ..._models import BaseModel
+from .beta_tool_update import BetaToolUpdate
 from .beta_response_format_text_json_schema_config import BetaResponseFormatTextJSONSchemaConfig
 
 __all__ = [
@@ -79,7 +80,7 @@ class BetaResponseConfigurationUpdateItem(BaseModel):
     """A configuration update for subsequent responses.
 
     Each setting stays in effect
-    until a later update replaces that setting.
+    until a later update changes it.
     """
 
     id: str
@@ -96,3 +97,6 @@ class BetaResponseConfigurationUpdateItem(BaseModel):
 
     text: Optional[Text] = None
     """The text output configuration for subsequent responses."""
+
+    tools: Optional[BetaToolUpdate] = None
+    """The tool changes made by this update."""

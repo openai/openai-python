@@ -14,7 +14,8 @@ class BetaResponseInjectEventParam(TypedDict, total=False):
     """
     Injects input items into an active response over a WebSocket connection.
     The items are validated and committed atomically. Currently, the server
-    accepts client-owned tool outputs that resume a waiting agent.
+    accepts client-owned tool outputs that resume a waiting agent. Function and
+    custom tool outputs can include audio.
     """
 
     input: Required[Iterable[BetaResponseInputItemParam]]

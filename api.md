@@ -872,6 +872,19 @@ Methods:
 
 - <code title="get /agents/sessions/{session_id}/turns/{turn_id}/items">client.beta.agents.sessions.turns.items.<a href="./src/openai/resources/beta/agents/sessions/turns/items.py">list</a>(turn_id, \*, session_id, \*\*<a href="src/openai/types/beta/agents/sessions/turns/item_list_params.py">params</a>) -> <a href="./src/openai/types/beta/agent_session_item.py">SyncConversationCursorPage[AgentSessionItem]</a></code>
 
+#### OutcomeEvaluations
+
+Types:
+
+```python
+from openai.types.beta.agents.sessions import OutcomeEvaluation
+```
+
+Methods:
+
+- <code title="get /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations/{evaluation_id}">client.beta.agents.sessions.outcome_evaluations.<a href="./src/openai/resources/beta/agents/sessions/outcome_evaluations.py">retrieve</a>(evaluation_id, \*, session_id, outcome_id) -> <a href="./src/openai/types/beta/agents/sessions/outcome_evaluation.py">OutcomeEvaluation</a></code>
+- <code title="get /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations">client.beta.agents.sessions.outcome_evaluations.<a href="./src/openai/resources/beta/agents/sessions/outcome_evaluations.py">list</a>(outcome_id, \*, session_id, \*\*<a href="src/openai/types/beta/agents/sessions/outcome_evaluation_list_params.py">params</a>) -> <a href="./src/openai/types/beta/agents/sessions/outcome_evaluation.py">SyncCursorPage[OutcomeEvaluation]</a></code>
+
 ### HistoryStores
 
 Types:
@@ -944,17 +957,24 @@ from openai.types.beta import (
     BetaContainerNetworkPolicyDomainSecret,
     BetaContainerReference,
     BetaCustomTool,
+    BetaCustomToolReference,
     BetaEasyInputMessage,
     BetaFileSearchTool,
     BetaFunctionShellTool,
     BetaFunctionTool,
+    BetaFunctionToolReference,
+    BetaHostedToolReference,
     BetaImageDetail,
+    BetaIncrementalToolUpdate,
     BetaInlineSkill,
     BetaInlineSkillSource,
     BetaLocalEnvironment,
     BetaLocalSkill,
     BetaMcpToolCallError,
+    BetaMcpToolReference,
     BetaNamespaceTool,
+    BetaNamespaceToolReference,
+    BetaReplaceToolUpdate,
     BetaReplayTool,
     BetaResponse,
     BetaResponseApplyPatchToolCall,
@@ -1105,6 +1125,7 @@ from openai.types.beta import (
     BetaResponseTextConfig,
     BetaResponseTextDeltaEvent,
     BetaResponseTextDoneEvent,
+    BetaResponseToolAudio,
     BetaResponseToolSearchCall,
     BetaResponseToolSearchOutputItem,
     BetaResponseToolSearchOutputItemParam,
@@ -1142,8 +1163,14 @@ from openai.types.beta import (
     BetaToolChoiceOptions,
     BetaToolChoiceShell,
     BetaToolChoiceTypes,
+    BetaToolDefinition,
+    BetaToolDefinitionEntry,
+    BetaToolReference,
+    BetaToolReferenceEntry,
     BetaToolSearchOutputNamespaceTool,
     BetaToolSearchTool,
+    BetaToolUpdate,
+    BetaToolUpdateEntry,
     BetaWebSearchPreviewTool,
     BetaWebSearchTool,
 )

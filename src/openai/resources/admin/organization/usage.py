@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import builtins as _path_id_builtins
+import collections.abc as _query_array_abc
 from typing import List, Union, Optional
 from typing_extensions import Literal
 
@@ -518,6 +520,12 @@ class Usage(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
+        if _path_id_builtins.isinstance(model_families, _query_array_abc.Iterable) and not _path_id_builtins.isinstance(
+            model_families, _path_id_builtins.str
+        ):
+            model_families = _path_id_builtins.list(model_families)
+            if _path_id_builtins.len(model_families) < 1:
+                raise _path_id_builtins.ValueError("model_families must contain at least 1 item(s)")
         return self._get(
             "/organization/costs",
             options=make_request_options(
@@ -1642,6 +1650,12 @@ class AsyncUsage(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
+        if _path_id_builtins.isinstance(model_families, _query_array_abc.Iterable) and not _path_id_builtins.isinstance(
+            model_families, _path_id_builtins.str
+        ):
+            model_families = _path_id_builtins.list(model_families)
+            if _path_id_builtins.len(model_families) < 1:
+                raise _path_id_builtins.ValueError("model_families must contain at least 1 item(s)")
         return await self._get(
             "/organization/costs",
             options=make_request_options(

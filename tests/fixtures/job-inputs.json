@@ -1,0 +1,3210 @@
+{
+  "settings": [
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "temperature": 0.3
+      },
+      "codes": ["requires_none_effort"]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "temperature": 0.3
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "future"
+        },
+        "temperature": 0.3
+      },
+      "codes": ["unsupported_effort"]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": {
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      },
+      "codes": ["unsupported_effort"]
+    },
+    {
+      "model": "future-private-secret-model",
+      "settings": {
+        "temperature": 0.3
+      },
+      "codes": ["unknown_model_settings"]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "future_setting": true
+      },
+      "codes": []
+    },
+    {
+      "model": "__proto__",
+      "settings": {},
+      "codes": ["unknown_model_settings"]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": null,
+        "temperature": 0.1
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": null
+        },
+        "temperature": 0.1
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": null,
+      "codes": ["invalid_settings_shape"],
+      "paths": ["/settings"],
+      "allowed": [["object"]]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": 4,
+      "codes": ["invalid_settings_shape"],
+      "paths": ["/settings"],
+      "allowed": [["object"]]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": [],
+      "codes": ["invalid_settings_shape"],
+      "paths": ["/settings"],
+      "allowed": [["object"]]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": "secret",
+      "codes": ["invalid_settings_shape"],
+      "paths": ["/settings"],
+      "allowed": [["object"]]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": {
+        "reasoning": {
+          "effort": "private-secret"
+        }
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning/effort"],
+      "allowed": [["none", "low", "medium", "high"]]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "temperature": null,
+        "unknown": "secret"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_p": 0.2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"]
+    },
+    {
+      "model": "gpt-5.2",
+      "settings": {
+        "reasoning": {
+          "effort": "private-secret"
+        }
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning/effort"],
+      "allowed": [["none", "low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-5.2",
+      "settings": {
+        "reasoning": {
+          "effort": "xhigh"
+        },
+        "temperature": null,
+        "unknown": "secret"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.2",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_p": 0.2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "private-secret"
+        }
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning/effort"],
+      "allowed": [["low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "xhigh"
+        },
+        "temperature": null,
+        "unknown": "secret"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "private-secret"
+        }
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning/effort"],
+      "allowed": [["none", "low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "xhigh"
+        },
+        "temperature": null,
+        "unknown": "secret"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_p": 0.2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "private-secret"
+        }
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning/effort"],
+      "allowed": [["low", "medium", "high", "xhigh", "max"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "max"
+        },
+        "temperature": null,
+        "unknown": "secret"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "high",
+        "temperature": 0
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/temperature"],
+      "allowed": [["omit field", "reasoning_effort=none"]]
+    },
+    {
+      "model": "gpt-5.2",
+      "settings": {
+        "reasoning_effort": "xhigh",
+        "top_p": 0.3,
+        "logprobs": false
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "reasoning_effort=none"]]
+    },
+    {
+      "model": "gpt-5.1",
+      "settings": {
+        "reasoning_effort": "xhigh",
+        "temperature": 0
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["none", "low", "medium", "high"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "minimal",
+        "tools": [{ "type": "function", "function": { "name": "example" } }]
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["none"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": { "reasoning_effort": "medium", "functions": [{ "name": "example" }], "top_p": 0 },
+      "codes": ["unsupported_effort", "requires_none_effort"],
+      "paths": ["/reasoning_effort", "/top_p"],
+      "allowed": [["none"], ["omit field", "set top_p=0.5 with reasoning_effort=none"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": { "messages": [], "tools": [{ "type": "function", "function": { "name": "example" } }] },
+      "codes": []
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "none",
+        "tools": [{ "type": "function", "function": { "name": "example" } }]
+      },
+      "codes": ["unsupported_effort", "unsupported_parameter"],
+      "paths": ["/reasoning_effort", "/tools"],
+      "allowed": [[], []]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "reasoning_effort": "max", "functions": [{ "name": "example" }] },
+      "codes": ["unverified_effort", "unsupported_parameter"],
+      "paths": ["/reasoning_effort", "/functions"],
+      "allowed": [[], []]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "messages": [], "tools": [{ "type": "function", "function": { "name": "example" } }] },
+      "codes": ["unsupported_parameter"],
+      "paths": ["/tools"],
+      "allowed": [[]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "reasoning": { "effort": "max" }, "tools": [{ "type": "function", "name": "example" }] },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "medium",
+        "tools": [{ "type": "custom", "custom": { "name": "example" } }]
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "none"
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "max",
+        "temperature": 0.3
+      },
+      "codes": ["unverified_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "max",
+        "logprobs": true
+      },
+      "codes": ["unverified_effort", "unsupported_parameter"],
+      "paths": ["/reasoning_effort", "/logprobs"],
+      "allowed": [["low", "medium", "high", "xhigh"], ["omit field"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning_effort": "xhigh"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning_effort": "none",
+        "temperature": 0.3
+      },
+      "codes": ["unknown_model_settings"],
+      "paths": ["/model"],
+      "allowed": [[]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "future-secret",
+        "top_p": 0.3
+      },
+      "codes": ["unsupported_effort"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["none", "low", "medium", "high", "xhigh"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": null,
+        "temperature": 0.3
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "none",
+        "temperature": 0.3,
+        "future": "secret"
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "high",
+        "temperature": null,
+        "top_p": null,
+        "logprobs": null
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "high",
+        "reasoning": {
+          "effort": "none"
+        },
+        "temperature": 0.3
+      },
+      "codes": ["ambiguous_reasoning"],
+      "paths": ["/reasoning_effort"]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "high",
+        "logprobs": true,
+        "top_logprobs": 2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit logprobs and top_logprobs", "reasoning_effort=none and logprobs=true"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "high",
+        "top_logprobs": 2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit logprobs and top_logprobs", "reasoning_effort=none and logprobs=true"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "high",
+        "top_logprobs": null,
+        "logprobs": null
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "none",
+        "logprobs": true,
+        "top_logprobs": 2
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": "none",
+        "logprobs": false,
+        "top_logprobs": 0
+      },
+      "codes": ["requires_logprobs"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit top_logprobs", "logprobs=true"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": null,
+        "messages": [
+          {
+            "role": "user",
+            "content": "secret"
+          }
+        ],
+        "top_logprobs": 2
+      },
+      "codes": ["requires_logprobs", "omit_null_field"],
+      "paths": ["/top_logprobs", "/reasoning_effort"],
+      "allowed": [["omit top_logprobs", "logprobs=true"], ["omit field"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "messages": [],
+        "top_logprobs": 2
+      },
+      "codes": ["requires_logprobs"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit top_logprobs", "logprobs=true"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "logprobs": true
+      },
+      "codes": ["unsupported_parameter"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit logprobs"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "none"
+        },
+        "logprobs": true
+      },
+      "codes": ["unsupported_parameter"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit logprobs"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "input": "secret",
+        "logprobs": false
+      },
+      "codes": ["unsupported_parameter"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit logprobs"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "none"
+        },
+        "top_logprobs": 2
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "top_logprobs": 2
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "input": "secret",
+        "reasoning_effort": null,
+        "top_logprobs": 2
+      },
+      "codes": ["omit_null_field"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "input": "secret",
+        "messages": null,
+        "logprobs": true
+      },
+      "codes": ["unsupported_parameter", "omit_null_field"],
+      "paths": ["/logprobs", "/messages"],
+      "allowed": [["omit logprobs"], ["omit field"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "secret"
+          }
+        ],
+        "input": null,
+        "reasoning": null,
+        "top_logprobs": 2
+      },
+      "codes": ["requires_logprobs", "omit_null_field", "omit_null_field"],
+      "paths": ["/top_logprobs", "/input", "/reasoning"],
+      "allowed": [["omit top_logprobs", "logprobs=true"], ["omit field"], ["omit field"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "input": null,
+        "reasoning": null,
+        "logprobs": true
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning_effort": null,
+        "input": "secret",
+        "messages": null,
+        "top_logprobs": 2
+      },
+      "codes": ["requires_none_effort", "omit_null_field", "omit_null_field"],
+      "paths": ["/top_logprobs", "/messages", "/reasoning_effort"],
+      "allowed": [["omit top_logprobs or set it to 0"], ["omit field"], ["omit field"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "input": "secret",
+        "reasoning_effort": "high",
+        "top_logprobs": 2
+      },
+      "codes": ["ambiguous_endpoint"],
+      "paths": ["/settings"],
+      "allowed": [["use fields for one API"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "secret"
+          }
+        ],
+        "reasoning": {
+          "effort": "high"
+        },
+        "temperature": 0.3
+      },
+      "codes": ["ambiguous_endpoint"],
+      "paths": ["/settings"],
+      "allowed": [["use fields for one API"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "secret"
+          }
+        ],
+        "input": "secret",
+        "top_logprobs": 2
+      },
+      "codes": ["ambiguous_endpoint"],
+      "paths": ["/settings"],
+      "allowed": [["use fields for one API"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning": {
+          "effort": "none"
+        },
+        "reasoning_effort": null,
+        "logprobs": true
+      },
+      "codes": ["unsupported_parameter", "omit_null_field"],
+      "paths": ["/logprobs", "/reasoning_effort"],
+      "allowed": [["omit logprobs"], ["omit field"]]
+    },
+    {
+      "model": "gpt-5.4",
+      "settings": {
+        "reasoning_effort": null,
+        "top_logprobs": 2
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 21,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": "2",
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 2,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit top_logprobs or set it to 0"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "include": ["message.output_text.logprobs"]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 0,
+        "include": ["file_search_call.results"]
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "input": "synthetic",
+        "top_logprobs": 2,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": {
+        "reasoning": {
+          "effort": null
+        },
+        "top_logprobs": 2,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 21,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": "2",
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 2,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit top_logprobs or set it to 0"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "include": ["message.output_text.logprobs"]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 0,
+        "include": ["file_search_call.results"]
+      },
+      "codes": []
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "input": "synthetic",
+        "top_logprobs": 2,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "reasoning": {
+          "effort": null
+        },
+        "top_logprobs": 2,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["set top_logprobs=0 and remove every message.output_text.logprobs entry from include"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": {
+        "messages": [],
+        "reasoning_effort": "high",
+        "logprobs": true,
+        "top_logprobs": 2
+      },
+      "codes": ["unsupported_parameter"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit logprobs and top_logprobs"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "reasoning_effort": "high", "temperature": 3 },
+      "codes": ["out_of_range"],
+      "paths": ["/temperature"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "messages": [], "temperature": "secret" },
+      "codes": ["invalid_type"],
+      "paths": ["/temperature"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "settings": { "reasoning": { "effort": "high" }, "temperature": "secret", "top_p": 1.5 },
+      "codes": ["invalid_type", "out_of_range"],
+      "paths": ["/temperature", "/top_p"],
+      "allowed": [["omit field"], ["omit field"]]
+    },
+    {
+      "model": "gpt-5.3-codex",
+      "settings": { "input": "secret", "temperature": 3, "top_p": "secret" },
+      "codes": ["out_of_range", "invalid_type"],
+      "paths": ["/temperature", "/top_p"],
+      "allowed": [["omit field"], ["omit field"]]
+    }
+  ],
+  "images": [
+    {
+      "value": "https://example.com/image?token=secret",
+      "codes": []
+    },
+    {
+      "value": "http://127.0.0.1:8080/image",
+      "codes": []
+    },
+    {
+      "value": "data:image/png;base64,YQ==",
+      "codes": []
+    },
+    {
+      "value": "https://user:secret@example.com/image",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "file:///private/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https:///example.com",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://example.com:0/img",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://example.com:99999/img",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://example.com/secret\n",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png;base64,secret?",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "HTTPS://example.org/image.png",
+      "codes": ["image_url_prefix"],
+      "paths": ["/image_url"],
+      "allowed": [["http://", "https://", "data:image/"]]
+    },
+    {
+      "value": "hTtp://example.org/image.png",
+      "codes": ["image_url_prefix"],
+      "paths": ["/image_url"],
+      "allowed": [["http://", "https://", "data:image/"]]
+    },
+    {
+      "value": "DATA:image/png;base64,YQ==",
+      "codes": ["image_url_prefix"],
+      "paths": ["/image_url"],
+      "allowed": [["http://", "https://", "data:image/"]]
+    },
+    {
+      "value": "data:image/png;base64,A",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png;base64,YQ=",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png;base64,YR==",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png;base64,YWJ=",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png:png;base64,YQ==",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png;base64,YQ===",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "data:image/png;base64,YWI=",
+      "codes": []
+    },
+    {
+      "value": "data:image/png;base64,YWJj",
+      "codes": []
+    },
+    {
+      "value": "data:image/jpeg;base64,/+8=",
+      "codes": []
+    },
+    {
+      "value": "https://bad%zz.test/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://@example.test/secret",
+      "codes": []
+    },
+    {
+      "value": "https://:@[::1]/secret",
+      "codes": []
+    },
+    {
+      "value": "https://:secret@example.test/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://999.999.999.999/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://foo|bar/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://foo%7Cbar/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://[2001:db8::1]:443/secret",
+      "codes": []
+    },
+    {
+      "value": "https://[::ffff:192.0.2.1]/secret",
+      "codes": []
+    },
+    {
+      "value": "https://[::1]bad/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://[::1%|host]/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://[::1%zz]/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://[::1%25eth0]/secret",
+      "codes": ["image_url_syntax"]
+    },
+    {
+      "value": "https://[2001:DB8::ABCD]:8443/secret",
+      "codes": []
+    },
+    {
+      "value": "https://%65xample.test/secret%7Cfile",
+      "codes": []
+    },
+    {
+      "value": "https://例え.test/secret",
+      "codes": []
+    },
+    {
+      "value": "https://192.0.2.1/secret",
+      "codes": []
+    }
+  ],
+  "schemas": [
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": null,
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_all_of"],
+      "paths": ["/schema/properties/@0/anyOf/0/allOf"],
+      "allowed": [["express the same constraints without allOf"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "null",
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_all_of"],
+      "paths": ["/schema/properties/@0/anyOf/0/allOf"],
+      "allowed": [["express the same constraints without allOf"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_composition"],
+      "paths": ["/schema/properties/@0/oneOf"],
+      "allowed": [["express the same constraints without oneOf"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "not": {
+              "type": "number"
+            }
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_composition"],
+      "paths": ["/schema/properties/@0/not"],
+      "allowed": [["express the same constraints without not"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "object",
+            "const": {}
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_literal"],
+      "paths": ["/schema/properties/@0/const"],
+      "allowed": [["use a scalar or describe the structure explicitly"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "enum": [[]]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_literal"],
+      "paths": ["/schema/properties/@0/enum"],
+      "allowed": [["use a scalar or describe the structure explicitly"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "const": "secret"
+            }
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/properties/@0/items/type"],
+      "allowed": [["set the intended schema type"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "enum": ["secret"],
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "const": "secret",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "not": {
+                  "type": "number"
+                },
+                "allOf": [
+                  {
+                    "enum": [{}]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "secret"
+            }
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "enum": ["secret", "other"]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "allOf": {
+            "type": "string"
+          },
+          "secret": {
+            "allOf": [
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": ["allOf", "secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_all_of"],
+      "paths": ["/schema/properties/@1/allOf"],
+      "allowed": [["express the same constraints without allOf"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "allOf": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": ["allOf", "secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "private-secret": {
+            "type": "string"
+          }
+        },
+        "required": ["private-secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "private-secret": {
+            "type": "string"
+          }
+        }
+      },
+      "codes": ["schema_additional_properties", "schema_required"]
+    },
+    {
+      "value": {
+        "type": "string",
+        "anyOf": []
+      },
+      "codes": ["schema_root_type", "schema_root_union"]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "private-secret": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "another-secret": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": ["private-secret"]
+      },
+      "codes": ["schema_additional_properties", "schema_required"],
+      "paths": ["/schema/properties/@0/items/additionalProperties", "/schema/properties/@0/items/required"]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": ["secret", "secret"]
+      },
+      "codes": ["schema_required"],
+      "paths": ["/schema/required"],
+      "allowed": [["all property names"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": null
+      },
+      "codes": ["schema_properties"],
+      "paths": ["/schema/properties"],
+      "allowed": [["object"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": null
+      },
+      "codes": ["schema_required"],
+      "paths": ["/schema/required"],
+      "allowed": [["all property names"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "$defs": {
+          "secret": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/$defs/@0/anyOf/0/additionalProperties"],
+      "allowed": [[false]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "private": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["private"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "codes": ["schema_properties"],
+      "paths": ["/schema/properties"],
+      "allowed": [["object"]]
+    },
+    {
+      "value": {
+        "type": ["object"],
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["object"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_properties"],
+      "paths": ["/schema/properties/@0/properties"],
+      "allowed": [["object"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["null", "object"],
+            "additionalProperties": false,
+            "required": ["secret"]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "object",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "properties": {
+              "secret": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["secret"]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "secret": {
+                    "type": "object",
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["secret"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_properties"],
+      "paths": ["/schema/properties/@0/anyOf/0/properties/@0/properties"],
+      "allowed": [["object"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array"
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["array", "null"]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["array"],
+            "items": true
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": null
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": [
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_properties"],
+      "paths": ["/schema/properties/@0/items/properties"],
+      "allowed": [["object"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "items": {
+              "type": "array"
+            }
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/anyOf/0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "prefixItems": [
+              {
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/properties/@0/prefixItems/0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rows": { "type": "array", "items": { "$ref": "#/$defs/secret" } }
+        },
+        "required": ["rows"]
+      },
+      "codes": ["schema_missing_definition"],
+      "paths": ["/schema/properties/@0/items/$ref"]
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/node",
+        "$defs": {
+          "node": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next": { "anyOf": [{ "$ref": "#/$defs/secret" }, { "type": "null" }] }
+            },
+            "required": ["next"]
+          }
+        }
+      },
+      "codes": ["schema_missing_definition"],
+      "paths": ["/schema/$defs/@0/properties/@0/anyOf/0/$ref"]
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/node",
+        "$defs": {
+          "node": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next": { "anyOf": [{ "$ref": "#/$defs/node" }, { "type": "null" }] }
+            },
+            "required": ["next"]
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/secret",
+        "$defs": {
+          "secret": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/secret"
+            }
+          }
+        },
+        "required": ["secret"],
+        "definitions": {
+          "secret": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "$ref": "#/definitions/secret"
+          }
+        },
+        "required": ["secret"],
+        "$defs": {},
+        "definitions": {
+          "secret": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      "codes": ["schema_missing_definition"],
+      "paths": ["/schema/properties/@0/$ref"],
+      "allowed": [["define the target in the active root map"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "$ref": "#/definitions/secret"
+          }
+        },
+        "required": ["secret"],
+        "$defs": {
+          "secret": {
+            "type": "string"
+          }
+        },
+        "definitions": {
+          "secret": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "$ref": "#/definitions/secret"
+          }
+        },
+        "required": ["secret"],
+        "$defs": {},
+        "definitions": {
+          "secret": {
+            "type": "array"
+          }
+        }
+      },
+      "codes": ["schema_missing_definition"],
+      "paths": ["/schema/properties/@0/$ref"],
+      "allowed": [["define the target in the active root map"]]
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/secret",
+        "$defs": {
+          "secret": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        "definitions": {}
+      },
+      "codes": ["schema_ref_siblings"],
+      "paths": ["/schema/$ref"],
+      "allowed": [["keep only the active root definition map"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "$ref": "#/$defs/secret"
+          }
+        },
+        "required": ["secret"],
+        "$defs": {
+          "secret": {
+            "type": "array"
+          }
+        }
+      },
+      "codes": ["schema_items"],
+      "paths": ["/schema/$defs/@0/items"],
+      "allowed": [["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "properties": {}
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/properties/@0/additionalProperties"],
+      "allowed": [[false]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array"
+        },
+        "properties": {}
+      },
+      "codes": ["schema_additional_properties", "schema_items"],
+      "paths": ["/schema/additionalProperties", "/schema/additionalProperties/items"],
+      "allowed": [[false], ["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false
+        },
+        "properties": {}
+      },
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/additionalProperties"],
+      "allowed": [[false]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "codes": ["schema_additional_properties"],
+      "paths": ["/schema/additionalProperties"],
+      "allowed": [[false]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [false]
+              }
+            ]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_required"],
+      "paths": ["/schema/properties/@0/anyOf/0/required"],
+      "allowed": [["all property names"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["secret", "secret"]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_required"],
+      "paths": ["/schema/properties/@0/required"],
+      "allowed": [["all property names"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": ["object", "array"],
+            "additionalProperties": false,
+            "properties": {},
+            "required": ["secret"]
+          }
+        },
+        "required": ["secret"]
+      },
+      "codes": ["schema_required", "schema_items"],
+      "paths": ["/schema/properties/@0/required", "/schema/properties/@0/items"],
+      "allowed": [["all property names"], ["object schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/properties/@0/items/type"],
+      "allowed": [["set the intended schema type"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "description": "secret",
+              "title": "secret"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/properties/@0/items/type"],
+      "allowed": [["set the intended schema type"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/properties/@0/type"],
+      "allowed": [["set the intended schema type"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/properties/@0/anyOf/0/type"],
+      "allowed": [["set the intended schema type"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "$defs": {
+          "secret": {
+            "description": "secret"
+          }
+        }
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/$defs/@0/type"],
+      "allowed": [["set the intended schema type"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "anyOf": [
+              {
+                "description": "secret"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "secret"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "array",
+            "items": {
+              "enum": ["secret"]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "enum": ["secret"],
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "secret": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false,
+                "required": ["secret"]
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "$ref": "#/$defs/secret",
+        "$defs": {
+          "secret": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        "type": "object"
+      },
+      "codes": ["schema_ref_siblings"],
+      "paths": ["/schema/$ref"],
+      "allowed": [["use a standalone $ref or inline the schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "$ref": "#",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": ["schema_ref_siblings"],
+      "paths": ["/schema/properties/@0/$ref"],
+      "allowed": [["use a standalone $ref or inline the schema"]]
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "anyOf": [
+              {
+                "$ref": "#",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["secret"]
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "const": "v",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {}
+              }
+            ],
+            "type": "string"
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": []
+    },
+    {
+      "value": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "const": "v",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {}
+              }
+            ]
+          }
+        },
+        "required": ["secret"],
+        "additionalProperties": false
+      },
+      "codes": ["schema_missing_type"],
+      "paths": ["/schema/properties/@0/anyOf/1/items/type"]
+    },
+    {
+      "value": null,
+      "codes": ["schema_object"],
+      "paths": ["/schema"]
+    }
+  ],
+  "content": [
+    {
+      "value": [
+        {
+          "type": "text",
+          "text": "secret"
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "https://example.test/secret"
+          }
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "https://bad%zz.test/secret"
+          }
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "HTTPS://example.test/secret"
+          }
+        }
+      ],
+      "codes": ["image_url_syntax", "image_url_prefix"],
+      "paths": ["/content/2/image_url/url", "/content/3/image_url/url"]
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "file_id": "secret",
+          "image_url": null
+        },
+        {
+          "type": "input_image",
+          "image_url": "file:///secret"
+        },
+        {
+          "type": "future",
+          "image_url": "secret"
+        }
+      ],
+      "codes": ["image_url_syntax"],
+      "paths": ["/content/1/image_url"]
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "image_url": "https://example.test/secret.png",
+          "file_id": "file-secret"
+        },
+        {
+          "type": "input_image"
+        },
+        {
+          "type": "input_image",
+          "image_url": null,
+          "file_id": null
+        }
+      ],
+      "codes": ["image_source_count", "image_source_count", "image_source_count"],
+      "paths": ["/content/0", "/content/1", "/content/2"],
+      "allowed": [
+        ["provide exactly one non-null image_url or file_id"],
+        ["provide exactly one non-null image_url or file_id"],
+        ["provide exactly one non-null image_url or file_id"]
+      ]
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "image_url": null
+        },
+        {
+          "type": "input_image",
+          "file_id": null
+        },
+        {
+          "type": "input_image",
+          "image_url": "file:///secret",
+          "file_id": "file-secret"
+        }
+      ],
+      "codes": ["image_source_count", "image_source_count", "image_url_syntax"],
+      "paths": ["/content/0", "/content/1", "/content/2/image_url"],
+      "allowed": [
+        ["provide exactly one non-null image_url or file_id"],
+        ["provide exactly one non-null image_url or file_id"],
+        ["omit image_url and use a valid file_id", "omit file_id and supply a valid image_url"]
+      ]
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "image_url": "https://example.test/secret.png"
+        },
+        {
+          "type": "input_image",
+          "file_id": "file-secret"
+        },
+        {
+          "type": "input_image",
+          "image_url": "https://example.test/secret.png",
+          "file_id": null
+        },
+        {
+          "type": "input_image",
+          "file_id": "file-secret",
+          "image_url": null
+        },
+        {
+          "type": "future",
+          "image_url": "https://example.test/secret.png",
+          "file_id": "file-secret"
+        }
+      ],
+      "codes": [],
+      "paths": [],
+      "allowed": []
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "file_id": "file-secret",
+          "image_url": "HTTPS://example.test/secret"
+        },
+        {
+          "type": "input_image",
+          "file_id": "file-secret",
+          "image_url": 42
+        }
+      ],
+      "codes": ["image_url_prefix", "image_url_syntax"],
+      "paths": ["/content/0/image_url", "/content/1/image_url"],
+      "allowed": [
+        ["omit image_url and use a valid file_id", "omit file_id and supply a valid image_url"],
+        ["omit image_url and use a valid file_id", "omit file_id and supply a valid image_url"]
+      ]
+    },
+    {
+      "value": [
+        {
+          "type": "input_image",
+          "image_url": "data:image/png/path;base64,YQ=="
+        },
+        {
+          "type": "input_image",
+          "image_url": "data:image/png;base64,YQ=="
+        },
+        {
+          "type": "input_image",
+          "image_url": "https://192%EF%B8%8F.0.2.1/a"
+        },
+        {
+          "type": "input_image",
+          "image_url": "https://%EF%B8%8F/a"
+        }
+      ],
+      "codes": ["image_url_syntax", "image_url_syntax"],
+      "paths": ["/content/0/image_url", "/content/3/image_url"]
+    }
+  ],
+  "sampling": [
+    {
+      "settings": {
+        "messages": [],
+        "presence_penalty": 3
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/presence_penalty"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "presence_penalty": -2.1
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/presence_penalty"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "presence_penalty": -2
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "presence_penalty": 2
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "presence_penalty": null
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": []
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "presence_penalty": 3
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "presence_penalty": 3
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "temperature": "secret"
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/temperature"],
+      "allowed": [["omit field", "use a JSON number with reasoning_effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_p": false
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "use a JSON number with reasoning.effort=none"]]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "temperature": true,
+        "top_p": "1"
+      },
+      "codes": ["invalid_type", "invalid_type"],
+      "paths": ["/temperature", "/top_p"],
+      "allowed": [
+        ["omit field", "use a JSON number"],
+        ["omit field", "use a JSON number"]
+      ]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "logprobs": "true"
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit field", "use a JSON boolean"]]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "logprobs": 1,
+        "top_logprobs": "2"
+      },
+      "codes": ["invalid_type", "invalid_type"],
+      "paths": ["/logprobs", "/top_logprobs"],
+      "allowed": [
+        [
+          "omit logprobs and top_logprobs",
+          "set logprobs=true and use an integer for top_logprobs with reasoning_effort=none"
+        ],
+        [
+          "omit logprobs and top_logprobs",
+          "set logprobs=true and use an integer for top_logprobs with reasoning_effort=none"
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "none",
+        "logprobs": false,
+        "top_logprobs": 1.5
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit logprobs and top_logprobs", "set logprobs=true and use an integer for top_logprobs"]]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "top_logprobs": true
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit field", "use a JSON integer such as 0"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "temperature": 0,
+        "top_p": 0.5,
+        "logprobs": true,
+        "top_logprobs": 0
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "temperature": 0.5,
+        "top_p": 1,
+        "top_logprobs": 2
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "reasoning_effort": "none",
+        "temperature": null,
+        "top_p": null,
+        "logprobs": false,
+        "top_logprobs": null
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "temperature": "secret",
+        "logprobs": "secret",
+        "top_logprobs": "secret"
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": "2"
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_logprobs"],
+      "allowed": [
+        ["omit top_logprobs or set it to 0", "use a JSON integer such as 2 with reasoning.effort=none"]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 2
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit top_logprobs or set it to 0", "reasoning.effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 0,
+        "include": ["file_search_call.results", "message.output_text.logprobs.extra"]
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "include": ["message.output_text.logprobs"]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["remove every message.output_text.logprobs entry from include", "reasoning.effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 0,
+        "include": ["message.output_text.logprobs"]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [["remove every message.output_text.logprobs entry from include", "reasoning.effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 2,
+        "include": ["file_search_call.results", "message.output_text.logprobs"]
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/include"],
+      "allowed": [
+        [
+          "set top_logprobs=0 and remove every message.output_text.logprobs entry from include",
+          "reasoning.effort=none"
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": "2",
+        "include": ["file_search_call.results", "message.output_text.logprobs"]
+      },
+      "codes": ["invalid_type"],
+      "paths": ["/top_logprobs"],
+      "allowed": [
+        [
+          "set top_logprobs=0 and remove every message.output_text.logprobs entry from include",
+          "use a JSON integer such as 2 with reasoning.effort=none"
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "none"
+        },
+        "top_logprobs": 2,
+        "include": ["message.output_text.logprobs"]
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "top_logprobs": 2,
+        "include": ["message.output_text.logprobs"]
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "temperature": 2,
+        "top_p": 0.5,
+        "logprobs": true,
+        "top_logprobs": 21
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "temperature": 0,
+        "top_p": 1,
+        "top_logprobs": 20
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "temperature": -1e-17,
+        "top_p": -9e-17
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "use a positive JSON number up to 1, such as 0.5"]]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "temperature": -9.999999999999999e-17,
+        "top_p": -1e-17
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "temperature": -1e-16,
+        "top_p": 1.0000000000000002
+      },
+      "codes": ["out_of_range", "out_of_range"],
+      "paths": ["/temperature", "/top_p"],
+      "allowed": [
+        ["omit field", "use a JSON number from 0 to 2"],
+        ["omit field", "use a positive JSON number up to 1, such as 0.5"]
+      ]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "temperature": 2.0000000000000004,
+        "top_p": -1e-16
+      },
+      "codes": ["out_of_range", "out_of_range"],
+      "paths": ["/temperature", "/top_p"],
+      "allowed": [
+        ["omit field", "use a JSON number from 0 to 2"],
+        ["omit field", "use a JSON number from 0 to 1"]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "temperature": 3
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/temperature"],
+      "allowed": [["omit field", "use a JSON number from 0 to 2 with reasoning_effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_p": -1
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "use a JSON number from 0 to 1 with reasoning.effort=none"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "top_logprobs": -1,
+        "logprobs": true
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [
+        [
+          "omit logprobs and top_logprobs",
+          "set logprobs=true and use a nonnegative integer such as 0 for top_logprobs"
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "top_logprobs": -1,
+        "logprobs": "true"
+      },
+      "codes": ["invalid_type", "out_of_range"],
+      "paths": ["/logprobs", "/top_logprobs"],
+      "allowed": [
+        [
+          "omit logprobs and top_logprobs",
+          "set logprobs=true and use a nonnegative integer such as 0 for top_logprobs with reasoning_effort=none"
+        ],
+        [
+          "omit logprobs and top_logprobs",
+          "set logprobs=true and use a nonnegative integer such as 0 for top_logprobs with reasoning_effort=none"
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "top_logprobs": -1
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit field", "use an integer from 0 to 20"]]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "top_logprobs": 21
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [["omit field", "use an integer from 0 to 20"]]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": -1
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [
+        ["omit top_logprobs or set it to 0", "use an integer from 0 to 20 with reasoning.effort=none"]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 21,
+        "include": [
+          "message.output_text.logprobs",
+          "file_search_call.results",
+          "message.output_text.logprobs"
+        ]
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_logprobs"],
+      "allowed": [
+        [
+          "set top_logprobs=0 and remove every message.output_text.logprobs entry from include",
+          "use an integer from 0 to 20 with reasoning.effort=none"
+        ]
+      ]
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "high"
+        },
+        "top_logprobs": 0,
+        "include": ["file_search_call.results"]
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "reasoning": {
+          "effort": "none"
+        },
+        "top_logprobs": 20,
+        "include": ["message.output_text.logprobs", "file_search_call.results"]
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "top_p": 0
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "set top_p=0.5 with reasoning_effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "top_p": 1e-17
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "set top_p=0.5 with reasoning_effort=none"]]
+    },
+    {
+      "settings": {
+        "reasoning_effort": "high",
+        "top_p": 1e-16
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "reasoning_effort=none"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "top_p": 0
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "use a positive JSON number up to 1, such as 0.5"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "reasoning_effort": "none",
+        "top_p": 1e-17
+      },
+      "codes": ["out_of_range"],
+      "paths": ["/top_p"],
+      "allowed": [["omit field", "use a positive JSON number up to 1, such as 0.5"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "reasoning_effort": "none",
+        "top_p": 1e-16
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "top_p": 0,
+        "temperature": null,
+        "top_logprobs": null
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "reasoning_effort": null,
+        "temperature": null,
+        "top_p": null,
+        "logprobs": null
+      },
+      "codes": ["omit_null_field"],
+      "paths": ["/reasoning_effort"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "reasoning": null,
+        "logprobs": null
+      },
+      "codes": ["omit_null_field"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "settings": {
+        "messages": [],
+        "reasoning_effort": "high",
+        "temperature": 1,
+        "top_p": 1,
+        "logprobs": false
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "messages": [],
+        "reasoning_effort": "high",
+        "logprobs": false,
+        "top_logprobs": 0
+      },
+      "codes": ["requires_none_effort"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit logprobs and top_logprobs", "reasoning_effort=none and logprobs=true"]]
+    },
+    {
+      "settings": {
+        "input": "secret",
+        "reasoning": {
+          "effort": "high"
+        },
+        "temperature": 1,
+        "top_p": 0
+      },
+      "codes": []
+    },
+    {
+      "settings": {
+        "previous_response_id": "resp_synthetic",
+        "reasoning": {
+          "effort": "high"
+        },
+        "logprobs": null
+      },
+      "codes": ["omit_null_field"],
+      "paths": ["/logprobs"],
+      "allowed": [["omit field"]]
+    },
+    {
+      "settings": {
+        "reasoning": null,
+        "logprobs": null
+      },
+      "codes": []
+    }
+  ]
+}

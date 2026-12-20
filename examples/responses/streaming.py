@@ -16,7 +16,7 @@ class MathResponse(BaseModel):
     final_answer: str
 
 
-client = OpenAI()
+client = OpenAI(max_retries=0)
 
 with client.responses.stream(
     input="solve 8x + 31 = 2",
@@ -24,7 +24,16 @@ with client.responses.stream(
     text_format=MathResponse,
 ) as stream:
     for event in stream:
+        if event.type in ("error", "response.failed", "response.incomplete"):
+            raise RuntimeError(f"Response ended with {event.type}.")
+        if event.type == "response.completed":
+            result = event.response
+            break
         if "output_text" in event.type:
             rich.print(event)
+    else:
+        raise RuntimeError("Stream ended before response.completed.")
 
-rich.print(stream.get_final_response())
+if result.status not in (None, "completed") or result.error or result.incomplete_details:
+    raise RuntimeError("The stream ended without a successful response.")
+rich.print(result)

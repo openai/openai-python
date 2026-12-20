@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import gc
 import asyncio
-from typing import Iterable, Iterator, AsyncIterator
+import weakref
+from array import array
+from typing import Iterable, Iterator, AsyncIterator, cast
 from typing_extensions import override
 
 import httpx2
@@ -46,6 +49,14 @@ async def test_every_chunk_boundary(sync: bool, ending: bytes) -> None:
 
 
 @pytest.mark.parametrize("sync", [True, False])
+async def test_buffer_chunks(sync: bool) -> None:
+    # Custom transports can yield other byte buffers despite the bytes annotation.
+    chunks = [memoryview(b"data:he"), array("B", b"llo\r"), memoryview(b"\n\r\n")]
+    events = await _decode(SSEDecoder(), cast(Iterable[bytes], chunks), sync)
+    assert [event.data for event in events] == ["hello"]
+
+
+@pytest.mark.parametrize("sync", [True, False])
 async def test_many_complete_events(sync: bool) -> None:
     events = await _decode(SSEDecoder(), [b"data:ok\n\n" * 2000], sync)
     assert [event.data for event in events] == ["ok"] * 2000
@@ -79,9 +90,10 @@ async def test_large_legitimate_events(sync: bool) -> None:
 
 
 @pytest.mark.parametrize("sync", [True, False])
-async def test_mixed_endings_utf8_and_eof(sync: bool) -> None:
+@pytest.mark.parametrize("fragment_size", [1, 100])
+async def test_mixed_endings_utf8_and_eof(sync: bool, fragment_size: int) -> None:
     frame = "id:one\r\ndata:известни\r\n\ndata:two\n\rdata:unfinished".encode()
-    events = await _decode(SSEDecoder(), _fragment(frame, 1), sync)
+    events = await _decode(SSEDecoder(), _fragment(frame, fragment_size), sync)
     assert [(event.data, event.id) for event in events] == [("известни", "one"), ("two", "one")]
 
 
@@ -106,6 +118,43 @@ async def test_ignored_lines_are_discarded_incrementally(sync: bool, line: bytes
     assert [event.data for event in events] == ["ok"]
 
 
+@pytest.mark.parametrize("sync", [True, False])
+async def test_large_data_fields_preserve_framing_and_error_positions(
+    sync: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    value = "a" * 65536 + "🌊"
+    wire = f"data:  {value}\r\ndata:{value}\n\n".encode()
+    events = await _decode(SSEDecoder(), _fragment(wire, 4096), sync)
+    assert [event.data for event in events] == [f" {value}\n{value}"]
+
+    class CustomDecoder(SSEDecoder):
+        @override
+        def decode(self, line: str) -> ServerSentEvent | None:
+            return super().decode("data: custom" if line.startswith("data:") else line)
+
+    custom = await _decode(CustomDecoder(), [wire], sync)
+    assert [event.data for event in custom] == ["custom\ncustom"]
+
+    decoder = SSEDecoder()
+    original = decoder.decode
+
+    class DecoderProxy:
+        def __getattr__(self, name: str) -> object:
+            return getattr(original, name)
+
+        def __call__(self, line: str) -> ServerSentEvent | None:
+            return original("data: wrapped" if line.startswith("data:") else line)
+
+    monkeypatch.setattr(decoder, "decode", DecoderProxy())
+    wrapped = await _decode(decoder, [wire], sync)
+    assert [event.data for event in wrapped] == ["wrapped\nwrapped"]
+
+    raw = b"data: " + value.encode() + b"\xff"
+    with pytest.raises(UnicodeDecodeError) as error:
+        await _decode(SSEDecoder(), [raw + b"\n\n"], sync)
+    assert error.value.object == raw and error.value.start == len(raw) - 1
+
+
 def test_partial_line_uses_mutable_buffer() -> None:
     decoder = _SSELineDecoder()
     for _ in range(4096):
@@ -114,6 +163,14 @@ def test_partial_line_uses_mutable_buffer() -> None:
     assert len(decoder._buffer) == 4096
     assert list(decoder.feed(b"\n")) == [b"x" * 4096]
     assert not decoder._buffer
+
+
+@pytest.mark.parametrize("sync", [True, False])
+async def test_incomplete_utf8_at_eof(sync: bool) -> None:
+    decoder = SSEDecoder()
+    with pytest.raises(UnicodeDecodeError):
+        await _decode(decoder, [b"data:ok\ndata:", b"\xe2"], sync)
+    assert decoder._data == []
 
 
 class _SyncBody(httpx2.SyncByteStream):
@@ -201,3 +258,37 @@ async def test_context_exit_after_event(sync: bool, client: OpenAI, async_client
         async with AsyncStream(cast_to=object, client=async_client, response=response) as astream:
             assert await astream.__anext__() == {}
     assert response.is_closed
+
+
+@pytest.mark.parametrize("sync", [True, False])
+async def test_raw_event_released_before_reading_next_chunk(
+    sync: bool, client: OpenAI, async_client: AsyncOpenAI
+) -> None:
+    class TrackingDecoder(SSEDecoder):
+        last: weakref.ReferenceType[ServerSentEvent] | None = None
+
+        @override
+        def decode(self, line: str) -> ServerSentEvent | None:
+            event = super().decode(line)
+            if event is not None:
+                self.last = weakref.ref(event)
+            return event
+
+    decoder = TrackingDecoder()
+
+    def chunks() -> Iterator[bytes]:
+        yield b'data:{"image":"first"}\n\n'
+        gc.collect()
+        assert decoder.last is not None and decoder.last() is None
+        yield b'data:{"image":"second"}\n\n'
+
+    if sync:
+        with Stream(cast_to=object, client=client, response=httpx2.Response(200, content=chunks())) as stream:
+            stream._decoder = decoder
+            items = list(stream)
+    else:
+        response = httpx2.Response(200, content=_aiter(chunks()))
+        async with AsyncStream(cast_to=object, client=async_client, response=response) as astream:
+            astream._decoder = decoder
+            items = [item async for item in astream]
+    assert items == [{"image": "first"}, {"image": "second"}]

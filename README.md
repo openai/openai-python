@@ -447,76 +447,72 @@ Nested request parameters are [TypedDicts](https://docs.python.org/3/library/typ
 
 Typed requests and responses provide autocomplete and documentation within your editor. If you would like to see type errors in VS Code to help catch bugs earlier, set `python.analysis.typeCheckingMode` to `basic`.
 
+### Replay compacted history
+
+Convert the entire compacted output to input dictionaries in order. `to_dict()` keeps API field names, omitted fields and explicit nulls, including those in tool definitions. The cast tells the type checker that this history came from `compact()`. It does not validate arbitrary input.
+
+```python
+from typing import cast
+from openai.types.responses import ResponseInputParam
+
+compacted = client.responses.compact(model="gpt-6.2-sol", previous_response_id=response.id)
+history = cast(ResponseInputParam, [item.to_dict() for item in compacted.output])
+history.append({"role": "user", "content": "Continue."})
+client.responses.create(model="gpt-6.2-sol", input=history)
+```
+
+For `client.beta.responses`, use `BetaResponseInputParam` from `openai.types.beta` in the same conversion.
+
 ## Pagination
 
-List methods in the OpenAI API are paginated.
-
-This library provides auto-paginating iterators with each list response, so you do not have to request successive pages manually:
+List methods return one page at a time. To iterate over all files in your project,
+use the iterator returned by `client.files.list()`. The SDK fetches more pages as
+needed. The `limit` parameter sets the page size.
 
 ```python
 from openai import OpenAI
 
 client = OpenAI()
 
-all_jobs = []
-# Automatically fetches more pages as needed.
-for job in client.fine_tuning.jobs.list(
-    limit=20,
-):
-    # Do something with job here
-    all_jobs.append(job)
-print(all_jobs)
+for file in client.files.list(limit=20):
+    print(file.id)
 ```
 
-Or, asynchronously:
+With the async client, use `async for`:
 
 ```python
 import asyncio
 from openai import AsyncOpenAI
 
-client = AsyncOpenAI()
-
 
 async def main() -> None:
-    all_jobs = []
-    # Iterate through items across all pages, issuing requests as needed.
-    async for job in client.fine_tuning.jobs.list(
-        limit=20,
-    ):
-        all_jobs.append(job)
-    print(all_jobs)
+    async with AsyncOpenAI() as client:
+        async for file in client.files.list(limit=20):
+            print(file.id)
 
 
 asyncio.run(main())
 ```
 
-Alternatively, you can use the `.has_next_page()`, `.next_page_info()`, or `.get_next_page()` methods for more granular control working with pages:
+To fetch pages manually, iterate over `page.data` and check `has_next_page()`
+before calling `get_next_page()`:
 
 ```python
-first_page = await client.fine_tuning.jobs.list(
-    limit=20,
-)
-if first_page.has_next_page():
-    print(f"will fetch next page using these details: {first_page.next_page_info()}")
-    next_page = await first_page.get_next_page()
-    print(f"number of items we just fetched: {len(next_page.data)}")
+from openai import OpenAI
 
-# Remove `await` for non-async usage.
+client = OpenAI()
+page = client.files.list(limit=20)
+while True:
+    for file in page.data:
+        print(file.id)
+    if not page.has_next_page():
+        break
+    page = page.get_next_page()
 ```
 
-Or just work directly with the returned data:
-
-```python
-first_page = await client.fine_tuning.jobs.list(
-    limit=20,
-)
-
-print(f"next page cursor: {first_page.after}")  # => "next page cursor: ..."
-for job in first_page.data:
-    print(job.id)
-
-# Remove `await` for non-async usage.
-```
+With `AsyncOpenAI`, use `page = await client.files.list(limit=20)` and
+`page = await page.get_next_page()`. You can also inspect the next request
+with `page.next_page_info()` before fetching it.
 
 ## Nested params
 

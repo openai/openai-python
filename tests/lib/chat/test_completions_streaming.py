@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 from typing import Any, Generic, Callable, Iterator, cast, overload
 from typing_extensions import Literal, TypeVar
 
@@ -19,7 +20,7 @@ import openai
 from openai import OpenAI, AsyncOpenAI
 from tests.respx2 import MockRouter
 from openai._utils import consume_sync_iterator, assert_signatures_in_sync
-from openai._compat import model_copy, model_parse
+from openai._compat import PYDANTIC_V1, model_copy, model_parse
 from openai.types.chat import ChatCompletionChunk
 from openai.lib.streaming.chat import (
     ContentDoneEvent,
@@ -41,6 +42,91 @@ _T = TypeVar("_T")
 # you can update them with
 
 # `OPENAI_LIVE=1 pytest --inline-snapshot=fix -p no:xdist -o addopts=""`
+
+
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("client,async_client", [(False, False)], indirect=True)
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+async def test_chat_chunks_preserve_loose_fields(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
+) -> None:
+    payload = {
+        "id": "chat_test",
+        "object": "chat.completion.chunk",
+        "created": 1,
+        "model": "test-model",
+        "extra_chunk": "one",
+        "choices": [{"index": 0, "extra_choice": 2, "delta": {"content": "Hi", "extra_delta": True}}],
+    }
+    function = {"name": "lookup", "arguments": "{}", "extra_function": 1, "_fields_set": None}
+    delta = {"tool_calls": [{"index": 0, "type": "function", "function": function}]}
+    nested = {**payload, "choices": [{"index": 0, "delta": delta}]}
+    events = [payload, {**payload, "created": "2"}, {**payload, "_fields_set": None}, nested]
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+    respx2_mock.post("/chat/completions").respond(content=wire, headers={"content-type": "text/event-stream"})
+    if sync:
+        with client.chat.completions.create(model="test-model", messages=[], stream=True) as stream:
+            chunk, malformed, reserved, tool_chunk = list(stream)
+    else:
+        async with await async_client.chat.completions.create(model="test-model", messages=[], stream=True) as stream:
+            chunk, malformed, reserved, tool_chunk = [event async for event in stream]
+
+    assert chunk.to_dict() == reserved.to_dict() == payload
+    assert ("extra_chunk" in chunk.model_fields_set) is PYDANTIC_V1
+    assert ("extra_choice" in chunk.choices[0].model_fields_set) is PYDANTIC_V1
+    assert ("extra_delta" in chunk.choices[0].delta.model_fields_set) is PYDANTIC_V1
+    assert cast(object, malformed.created) == "2"
+
+    # The optional tool list is already validated as a unit on Pydantic v2.
+    calls = tool_chunk.choices[0].delta.tool_calls
+    assert calls and calls[0].function is not None
+    expected = {k: v for k, v in function.items() if not PYDANTIC_V1 or k != "_fields_set"}
+    assert calls[0].function.model_fields_set == set(expected)
+    assert calls[0].function.to_dict() == expected
+
+
+def _message_chunk(delta: dict[str, Any]) -> ChatCompletionChunk:
+    return model_parse(
+        ChatCompletionChunk,
+        {
+            "id": "c",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "m",
+            "choices": [{"index": 0, "delta": delta}],
+        },
+    )
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_tool_snapshots_preserve_nested_field_sets(complete: bool) -> None:
+    state = ChatCompletionStreamState()
+    tool = {"index": 0, "type": "function", "function": {"name": "read", "arguments": "", "future": "ok"}}
+    if complete:
+        tool["id"] = "call"
+    state.handle_chunk(_message_chunk({"role": "assistant", "tool_calls": [tool]}))
+    state.handle_chunk(_message_chunk({"tool_calls": [{"index": 0, "function": {"arguments": "{}"}}]}))
+
+    calls = state.current_completion_snapshot.choices[0].message.tool_calls
+    assert calls and calls[0].function.arguments == "{}"
+    assert calls[0].function.to_dict()["future"] == "ok"
+    # The original optional tool list validates when complete, tracking extras.
+    # Missing required fields trigger loose construction instead.
+    assert ("index" in calls[0].model_fields_set) is (complete or PYDANTIC_V1)
+    assert ("future" in calls[0].function.model_fields_set) is (complete or PYDANTIC_V1)
+
+
+def test_stream_message_updates_keep_previous_values_and_extra_fields() -> None:
+    state = ChatCompletionStreamState()
+    messages = []
+    for delta in ({"role": "assistant", "content": "a"}, {"content": "b"}, {"content": "c", "future": "extra"}):
+        state.handle_chunk(_message_chunk(delta))
+        messages.append(state.current_completion_snapshot.choices[0].message)
+
+    assert [msg.content for msg in messages] == ["a", "ab", "abc"]
+    assert "parsed" not in messages[1].model_fields_set
+    assert messages[2].to_dict()["future"] == "extra"
+    assert ("future" in messages[2].model_fields_set) is PYDANTIC_V1
 
 
 @pytest.mark.respx2(base_url=base_url)
@@ -447,6 +533,36 @@ RefusalDoneEvent(refusal="I'm sorry, I can't assist with that request.", type='r
 ]
 """
     )
+
+
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("sync", [True, False])
+async def test_drain_after_first_chunk_keeps_logprobs(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
+) -> None:
+    token = {"token": "x", "logprob": -0.5, "top_logprobs": []}
+    delta = {"index": 0, "delta": {"content": "x"}, "logprobs": {"content": [token]}}
+    choices = [
+        {"index": 0, "delta": {"role": "assistant"}},
+        delta,
+        delta,
+        {"index": 0, "delta": {}, "finish_reason": "stop"},
+    ]
+    chunk = {"id": "test", "created": 0, "model": "test", "object": "chat.completion.chunk"}
+    wire = "".join(f"data: {json.dumps({**chunk, 'choices': [choice]})}\n\n" for choice in choices)
+    respx2_mock.post("/chat/completions").respond(content=wire, headers={"content-type": "text/event-stream"})
+    if sync:
+        with client.chat.completions.stream(model="test", messages=[], logprobs=True) as stream:
+            assert next(stream).type == "chunk"
+            choice = stream.get_final_completion().choices[0]
+    else:
+        async with async_client.chat.completions.stream(model="test", messages=[], logprobs=True) as async_stream:
+            assert (await anext(async_stream)).type == "chunk"
+            choice = (await async_stream.get_final_completion()).choices[0]
+    assert choice.finish_reason == "stop"
+    assert choice.message.content == "xx"
+    assert choice.logprobs and choice.logprobs.content
+    assert [entry.token for entry in choice.logprobs.content] == ["x", "x"]
 
 
 @pytest.mark.respx2(base_url=base_url)

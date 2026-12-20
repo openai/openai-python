@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import TYPE_CHECKING, Any, Iterable, cast
+from functools import cache
 from typing_extensions import TypeVar, TypeGuard, assert_never
 
 import pydantic
@@ -93,6 +94,13 @@ def validate_input_tools(
     return cast(list[ChatCompletionFunctionToolParam], input_tools)
 
 
+@cache
+def _parsed_types() -> tuple[type[ParsedChoice[Any]], type[ParsedChatCompletion[Any]]]:
+    # Specialize the fixed SDK type variable once. Some Pydantic versions
+    # otherwise build new classes in every task's context.
+    return ParsedChoice[ResponseFormatT], ParsedChatCompletion[ResponseFormatT]
+
+
 def parse_chat_completion(
     *,
     response_format: type[ResponseFormatT] | completion_create_params.ResponseFormat | Omit,
@@ -104,6 +112,7 @@ def parse_chat_completion(
     else:
         input_tools = []
 
+    choice_type, completion_type = _parsed_types()
     choices: list[ParsedChoice[ResponseFormatT]] = []
     for choice in chat_completion.choices:
         if choice.finish_reason == "length":
@@ -148,7 +157,7 @@ def parse_chat_completion(
 
         choices.append(
             construct_type_unchecked(
-                type_=ParsedChoice[ResponseFormatT],
+                type_=choice_type,
                 value={
                     **choice.to_dict(),
                     "message": {
@@ -164,7 +173,7 @@ def parse_chat_completion(
         )
 
     return construct_type_unchecked(
-        type_=ParsedChatCompletion[ResponseFormatT],
+        type_=completion_type,
         value={
             **chat_completion.to_dict(),
             "choices": choices,

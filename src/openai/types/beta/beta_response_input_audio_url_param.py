@@ -24,7 +24,7 @@ class PromptCacheBreakpoint(TypedDict, total=False):
 
 
 class BetaResponseInputAudioURLParam(TypedDict, total=False):
-    """An audio input in a user message, supplied as a base64 data URL.
+    """Audio in a user message or tool result, supplied as a base64 data URL.
 
     The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
     """

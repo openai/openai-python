@@ -3,6 +3,8 @@
 from typing import List, Union, Optional
 from typing_extensions import Literal, TypeAlias
 
+from pydantic import StrictInt, StrictStr, StrictBool, StrictFloat
+
 from ..._models import BaseModel
 
 __all__ = [
@@ -40,7 +42,7 @@ class FiltersComparisonFilter(BaseModel):
     - `nin`: not in
     """
 
-    value: Union[str, float, bool, List[Union[str, float]]]
+    value: Union[StrictStr, StrictInt, StrictFloat, StrictBool, List[Union[StrictStr, StrictInt, StrictFloat]]]
     """
     The value to compare against the attribute key; supports string, number, or
     boolean types.
@@ -70,7 +72,7 @@ class FiltersCompoundFilterFilterComparisonFilter(BaseModel):
     - `nin`: not in
     """
 
-    value: Union[str, float, bool, List[Union[str, float]]]
+    value: Union[StrictStr, StrictInt, StrictFloat, StrictBool, List[Union[StrictStr, StrictInt, StrictFloat]]]
     """
     The value to compare against the attribute key; supports string, number, or
     boolean types.

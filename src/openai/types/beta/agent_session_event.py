@@ -1,9 +1,10 @@
 # File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
 
-from typing import Union
-from typing_extensions import Annotated, TypeAlias
+from typing import Union, Optional
+from typing_extensions import Literal, Annotated, TypeAlias
 
 from ..._utils import PropertyInfo
+from ..._models import BaseModel
 from .agent_session_idle_event import AgentSessionIdleEvent
 from .agent_session_error_event import AgentSessionErrorEvent
 from .agent_session_failed_event import AgentSessionFailedEvent
@@ -16,6 +17,7 @@ from .agent_session_budget_reached_event import AgentSessionBudgetReachedEvent
 from .agent_session_turn_cancelled_event import AgentSessionTurnCancelledEvent
 from .agent_session_turn_completed_event import AgentSessionTurnCompletedEvent
 from .agent_session_turn_item_done_event import AgentSessionTurnItemDoneEvent
+from .agents.sessions.outcome_evaluation import OutcomeEvaluation
 from .agent_session_requires_action_event import AgentSessionRequiresActionEvent
 from .agent_session_subagent_active_event import AgentSessionSubagentActiveEvent
 from .agent_session_subagent_closed_event import AgentSessionSubagentClosedEvent
@@ -41,7 +43,129 @@ from .agent_session_turn_reasoning_summary_text_done_event import AgentSessionTu
 from .agent_session_turn_reasoning_summary_part_added_event import AgentSessionTurnReasoningSummaryPartAddedEvent
 from .agent_session_turn_reasoning_summary_text_delta_event import AgentSessionTurnReasoningSummaryTextDeltaEvent
 
-__all__ = ["AgentSessionEvent"]
+__all__ = [
+    "AgentSessionEvent",
+    "SessionEventAgentSessionOutcomeSet",
+    "SessionEventAgentSessionOutcomeCleared",
+    "SessionEventAgentSessionOutcomeEvaluationStarted",
+    "SessionEventAgentSessionOutcomeEvaluationHeartbeat",
+    "SessionEventAgentSessionOutcomeEvaluationCompleted",
+    "SessionEventAgentSessionOutcomeEvaluationFailed",
+    "SessionEventAgentSessionOutcomeEvaluationInterrupted",
+]
+
+
+class SessionEventAgentSessionOutcomeSet(BaseModel):
+    """The outcome is available for evaluation lookups, even before the first turn."""
+
+    event_id: str
+
+    outcome_id: str
+
+    session_id: str
+
+    type: Literal["agent.session.outcome.set"]
+    """The type of the object. Always `agent.session.outcome.set`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
+
+class SessionEventAgentSessionOutcomeCleared(BaseModel):
+    """The outcome removed by a clear_outcome command."""
+
+    event_id: str
+
+    outcome_id: str
+
+    session_id: str
+
+    type: Literal["agent.session.outcome.cleared"]
+    """The type of the object. Always `agent.session.outcome.cleared`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
+
+class SessionEventAgentSessionOutcomeEvaluationStarted(BaseModel):
+    evaluation: OutcomeEvaluation
+
+    event_id: str
+
+    session_id: str
+
+    turn_id: str
+
+    type: Literal["agent.session.outcome.evaluation.started"]
+    """The type of the object. Always `agent.session.outcome.evaluation.started`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
+
+class SessionEventAgentSessionOutcomeEvaluationHeartbeat(BaseModel):
+    evaluation: OutcomeEvaluation
+
+    event_id: str
+
+    session_id: str
+
+    turn_id: str
+
+    type: Literal["agent.session.outcome.evaluation.heartbeat"]
+    """The type of the object. Always `agent.session.outcome.evaluation.heartbeat`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
+
+class SessionEventAgentSessionOutcomeEvaluationCompleted(BaseModel):
+    evaluation: OutcomeEvaluation
+
+    event_id: str
+
+    session_id: str
+
+    turn_id: str
+
+    type: Literal["agent.session.outcome.evaluation.completed"]
+    """The type of the object. Always `agent.session.outcome.evaluation.completed`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
+
+class SessionEventAgentSessionOutcomeEvaluationFailed(BaseModel):
+    evaluation: OutcomeEvaluation
+
+    event_id: str
+
+    session_id: str
+
+    turn_id: str
+
+    type: Literal["agent.session.outcome.evaluation.failed"]
+    """The type of the object. Always `agent.session.outcome.evaluation.failed`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
+
+class SessionEventAgentSessionOutcomeEvaluationInterrupted(BaseModel):
+    evaluation: OutcomeEvaluation
+
+    event_id: str
+
+    session_id: str
+
+    turn_id: str
+
+    type: Literal["agent.session.outcome.evaluation.interrupted"]
+    """The type of the object. Always `agent.session.outcome.evaluation.interrupted`."""
+
+    obfuscation: Optional[str] = None
+    """Random alphanumeric padding. Present when stream obfuscation is enabled."""
+
 
 AgentSessionEvent: TypeAlias = Annotated[
     Union[
@@ -81,6 +205,13 @@ AgentSessionEvent: TypeAlias = Annotated[
         AgentSessionTurnReasoningSummaryPartDoneEvent,
         AgentSessionTurnReasoningSummaryTextDeltaEvent,
         AgentSessionTurnReasoningSummaryTextDoneEvent,
+        SessionEventAgentSessionOutcomeSet,
+        SessionEventAgentSessionOutcomeCleared,
+        SessionEventAgentSessionOutcomeEvaluationStarted,
+        SessionEventAgentSessionOutcomeEvaluationHeartbeat,
+        SessionEventAgentSessionOutcomeEvaluationCompleted,
+        SessionEventAgentSessionOutcomeEvaluationFailed,
+        SessionEventAgentSessionOutcomeEvaluationInterrupted,
     ],
     PropertyInfo(discriminator="type"),
 ]

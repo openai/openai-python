@@ -1453,6 +1453,9 @@ async def test_invalid_response_has_no_side_effects(mode: str, bad_response: dic
             {"background": True},
             {"conversation": "conv_1"},
             {"previous_response_id": "resp_1"},
+            {"input": [{"type": "configuration_update", "tools": {"add": [{"definition": {"type": "web_search"}}]}}]},
+            {"input": [{"type": "configuration_update", "tools": {"replace": []}}]},
+            {"input": [{"type": "additional_tools", "role": "developer", "tools": [{"type": "web_search"}]}]},
             {"tools": None},
             {"tools": [{"type": "function", "name": "exec", "parameters": {}}]},
         ],
@@ -1464,6 +1467,60 @@ async def test_unsupported_request_fails_before_api(mode: str, params: dict[str,
     with pytest.raises(ValueError):
         await run(mode, driver, [], requests, params=params)
     assert not requests and not driver.actions
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("mixed", [False, True])
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"text": {"format": {"type": "text"}}},
+        {"text": {"format": {"type": "json_schema", "name": "A9_-" + "z" * 60, "schema": {"type": "object"}}}},
+        {
+            "reasoning": {"effort": None},
+            "text": {"format": {"type": "json_schema", "name": "answer", "schema": {"type": "object"}, "strict": None}},
+        },
+    ],
+)
+async def test_non_tool_configuration_updates_replay_before_final_message(
+    mode: str, mixed: bool, settings: dict[str, object]
+) -> None:
+    requests: list[dict[str, Any]] = []
+    update = {"id": "cnfu_1", "type": "configuration_update", **settings}
+    reasoning = {"id": "cnfu_2", "type": "configuration_update", "reasoning": {"effort": "high"}}
+    replies = [response([update, call()]), response([reasoning, *FINAL["output"]])]
+    result = await run(mode, Driver(), replies, requests, mixed=mixed)
+    assert update in requests[1]["input"]
+    assert result.output_text == "Done"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("mixed", [False, True])
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"reasoning": {"effort": "invalid"}},
+        {"reasoning": None},
+        {"text": None},
+        {"reasoning": {"effort": "high"}, "text": None},
+        {"reasoning": {"effort": "high", "experimental": None}},
+        {"reasoning": {"experimental": {"persistent": None}}},
+        {"reasoning": {"experimental": {"persistent": {"deadline": "24h"}}}},
+        {"text": {"format": {"type": "json_schema", "name": "answer", "schema": {}, "description": None}}},
+        *(
+            {"text": {"format": {"type": "json_schema", "name": name, "schema": {"type": "object"}}}}
+            for name in ("", "bad name", "café", "x" * 65)
+        ),
+    ],
+)
+async def test_invalid_configuration_update_stops_before_driver(
+    mode: str, mixed: bool, settings: dict[str, object]
+) -> None:
+    driver = Driver()
+    invalid = {"id": "cnfu_1", "type": "configuration_update", **settings}
+    with pytest.raises((ComputerUseError, ToolRunnerError)):
+        await run(mode, driver, [response([call(), invalid]), FINAL], [], mixed=mixed)
+    assert driver.actions == []
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])

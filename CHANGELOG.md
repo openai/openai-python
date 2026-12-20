@@ -6,6 +6,97 @@
 
 * **websockets:** Opt in to SDK errors on connect with `websocket_connection_options={"use_sdk_errors": True}` (default in v4) ([#4384](https://github.com/openai/openai-python/issues/4384)).
 
+## [3.74.1](https://github.com/openai/openai-python/compare/v3.74.0...v3.74.1) (2026-12-18)
+
+
+### Performance Improvements
+
+* avoid copying growing text while draining Responses streams ([#4495](https://github.com/openai/openai-python/issues/4495)) ([0512170](https://github.com/openai/openai-python/commit/0512170184dd7b40a053c1330949388dbce9fd60))
+* avoid copying unused initial WebSocket metadata ([#4501](https://github.com/openai/openai-python/issues/4501)) ([a142b53](https://github.com/openai/openai-python/commit/a142b53ef29695e4023ef15cf723e4445c664660))
+* avoid importing NumPy for the first embedding ([#4484](https://github.com/openai/openai-python/issues/4484)) ([6928eb8](https://github.com/openai/openai-python/commit/6928eb862bbf72d956b9912ca0359971cfb4d262))
+* consider the combined size of inline images ([#4498](https://github.com/openai/openai-python/issues/4498)) ([644a9c1](https://github.com/openai/openai-python/commit/644a9c12bff29fd8e9ce8815b0fa24c02689eb0a))
+* construct concrete response models directly ([#4499](https://github.com/openai/openai-python/issues/4499)) ([7c8ce01](https://github.com/openai/openai-python/commit/7c8ce01751b378d7f7d9524d5ea733b310a65974))
+* defer loading aiohttp until client construction ([#4485](https://github.com/openai/openai-python/issues/4485)) ([0c8a01d](https://github.com/openai/openai-python/commit/0c8a01d4039812febd73cf3c01caa03c30149b28))
+* defer schemas for untyped response fields ([#4475](https://github.com/openai/openai-python/issues/4475)) ([cf1aa79](https://github.com/openai/openai-python/commit/cf1aa792823525017b9b986026a72ba022e5369e))
+* encode large inline media directly to bytes ([#4503](https://github.com/openai/openai-python/issues/4503)) ([367812b](https://github.com/openai/openai-python/commit/367812bc1712a57490e89ae3692519d692d6f912))
+* encode large inline media separately from Unicode text ([#4482](https://github.com/openai/openai-python/issues/4482)) ([d6da9b9](https://github.com/openai/openai-python/commit/d6da9b921dbed70b51d23cbe7a64d989d5afe2c1))
+* free raw stream events before reading the next event ([#4502](https://github.com/openai/openai-python/issues/4502)) ([6e1c982](https://github.com/openai/openai-python/commit/6e1c9820f13df1824e0606bc8498a15522fe3145))
+* keep WebSocket send waiters off the asyncio thread pool ([#4479](https://github.com/openai/openai-python/issues/4479)) ([f1c8f98](https://github.com/openai/openai-python/commit/f1c8f98e068de46bcffe506640c5489f2683af29))
+* parse Chat Completion chunks in one pass ([#4478](https://github.com/openai/openai-python/issues/4478)) ([6afa957](https://github.com/openai/openai-python/commit/6afa9575b5ef884757807d3d7427156a532474b0))
+* parse large JSON responses directly from bytes ([#4483](https://github.com/openai/openai-python/issues/4483)) ([63a89de](https://github.com/openai/openai-python/commit/63a89de1b6b7d7d926e274f801c52f78bca85fdd))
+* release dropped synchronous streams promptly ([#4489](https://github.com/openai/openai-python/issues/4489)) ([3a57f86](https://github.com/openai/openai-python/commit/3a57f86f42cc930a5320e1e7c845327a872823ec))
+* release intermediate snapshots when Responses streams finish ([#4488](https://github.com/openai/openai-python/issues/4488)) ([ef66226](https://github.com/openai/openai-python/commit/ef66226d46d6d6668730e09c9f57ff56d956e65b))
+* release redundant request state in default SSE streams ([#4480](https://github.com/openai/openai-python/issues/4480)) ([35505ce](https://github.com/openai/openai-python/commit/35505cea4dc00070828ce04ec7d8be9ef21abd1d))
+* release upload parts before reading the next chunk ([#4486](https://github.com/openai/openai-python/issues/4486)) ([4883f09](https://github.com/openai/openai-python/commit/4883f0960f18050e12c66e46e09d02fdb1336abf))
+* reuse Chat Completion model types across tasks ([#4476](https://github.com/openai/openai-python/issues/4476)) ([7fdef05](https://github.com/openai/openai-python/commit/7fdef05d0efa6cb54186b30a93e6ddc544fb1e0b))
+* reuse matching response tags for incomplete events ([#4491](https://github.com/openai/openai-python/issues/4491)) ([beb0566](https://github.com/openai/openai-python/commit/beb0566aac3eaf3d41a495705480b2e4ba9e2876))
+* scan SSE line endings with bounded byte searches ([#4481](https://github.com/openai/openai-python/issues/4481)) ([48a3a70](https://github.com/openai/openai-python/commit/48a3a701d36d29507add8d8c9cb582cfea8c7ece))
+* skip copying null model defaults ([#4472](https://github.com/openai/openai-python/issues/4472)) ([daddffa](https://github.com/openai/openai-python/commit/daddffa9f64baede9372a8ea3d36ed26fb757d75))
+* skip copying unused metadata in Responses streams ([#4487](https://github.com/openai/openai-python/issues/4487)) ([6eaea4b](https://github.com/openai/openai-python/commit/6eaea4b7fa629cd166e84b53a7d26c611ea9db20))
+* skip irrelevant TypedDict variants in request unions ([#4492](https://github.com/openai/openai-python/issues/4492)) ([9f328f7](https://github.com/openai/openai-python/commit/9f328f72821687d610be3a44370048a57490059d))
+* skip protocol checks for plain model configurations ([#4474](https://github.com/openai/openai-python/issues/4474)) ([4f2ec4c](https://github.com/openai/openai-python/commit/4f2ec4c0cb9eee686e3f79ace49075df3ab88ae2))
+* skip reparsing typed entries in response lists ([#4494](https://github.com/openai/openai-python/issues/4494)) ([6598306](https://github.com/openai/openai-python/commit/659830611056a131e5f71e844264c141441285e8))
+* skip transformations for plain JSON scalars ([#4470](https://github.com/openai/openai-python/issues/4470)) ([4d54962](https://github.com/openai/openai-python/commit/4d54962d6c06fdca7b4406119a44cc592cb7e9c1))
+* skip type inspection for scalar response fields ([#4473](https://github.com/openai/openai-python/issues/4473)) ([13ee795](https://github.com/openai/openai-python/commit/13ee795bf2d397dd665f535f8b0b83db312a74c2))
+* skip unused Chat Completion events while draining ([#4504](https://github.com/openai/openai-python/issues/4504)) ([ef930a7](https://github.com/openai/openai-python/commit/ef930a7dfd5370318421c74abf6be94feb7ca443))
+* skip unused Responses snapshots when waiting for a result ([#4477](https://github.com/openai/openai-python/issues/4477)) ([9113463](https://github.com/openai/openai-python/commit/91134633e83079f16d08daaa3708d2bf5878b4d4))
+* stop ranking valid input variants during tool replay ([#4493](https://github.com/openai/openai-python/issues/4493)) ([5db3caf](https://github.com/openai/openai-python/commit/5db3caf02edece221a5b7541bc33fe43901b8e85))
+* strip large SSE data prefixes before decoding ([#4497](https://github.com/openai/openai-python/issues/4497)) ([39a4917](https://github.com/openai/openai-python/commit/39a49176957156d25d56537badfd17589e2f3a29))
+* validate accumulated Chat Completion messages in one pass ([#4500](https://github.com/openai/openai-python/issues/4500)) ([33e7097](https://github.com/openai/openai-python/commit/33e70978532997c9195ecceabc390d8d799e13ee))
+* validate nested Responses stream events once ([#4496](https://github.com/openai/openai-python/issues/4496)) ([f81e321](https://github.com/openai/openai-python/commit/f81e321cb7db346fc92bb9c9240b0d818aca40f2))
+* validate response events against the matching model ([#4471](https://github.com/openai/openai-python/issues/4471)) ([174265b](https://github.com/openai/openai-python/commit/174265b5ee7e0189b84501ecc697b511418cfd17))
+
+## [3.74.0](https://github.com/openai/openai-python/compare/v3.73.0...v3.74.0) (2026-12-18)
+
+
+### Features
+
+* **api:** add Live speech eagerness, audio delegation and WebRTC video ([#4469](https://github.com/openai/openai-python/issues/4469)) ([e5c61a9](https://github.com/openai/openai-python/commit/e5c61a964e4c0a20a5018d2bbdc1d17c220ed327))
+* **api:** support Responses tool updates and preserve replayed fields ([#4459](https://github.com/openai/openai-python/issues/4459)) ([1675455](https://github.com/openai/openai-python/commit/16754553ca4abc146c08a5be9e64ce29d44bda0c))
+* **examples:** share embedding billing pauses across local workers ([#4467](https://github.com/openai/openai-python/issues/4467)) ([a271f60](https://github.com/openai/openai-python/commit/a271f60225a19749441079d7bcb7ba2685c477d2))
+
+## [3.73.0](https://github.com/openai/openai-python/compare/v3.72.0...v3.73.0) (2026-12-18)
+
+
+### Features
+
+* **api:** support audio in Responses tool results ([#4461](https://github.com/openai/openai-python/issues/4461)) ([563d025](https://github.com/openai/openai-python/commit/563d025d4042686d7bde53a8360a40bc891c2d51))
+
+
+### Bug Fixes
+
+* check that an upload can be replayed before retrying a 401 ([#4441](https://github.com/openai/openai-python/issues/4441)) ([cd844ea](https://github.com/openai/openai-python/commit/cd844ea3b1b1334aa7003d5367dbe5d39fe99fcb))
+* close paused async stream readers before returning ([#4439](https://github.com/openai/openai-python/issues/4439)) ([b5636ce](https://github.com/openai/openai-python/commit/b5636cedadbc48752046d9407b4d24e35c77f6cf))
+* **examples:** defer Flex retries when a server delay overflows ([#4448](https://github.com/openai/openai-python/issues/4448)) ([ca08785](https://github.com/openai/openai-python/commit/ca0878536aa71f5253723c301e495fac7b99b30d))
+* **examples:** flag malformed image URLs and point to the schema root ([#4452](https://github.com/openai/openai-python/issues/4452)) ([8ddbe48](https://github.com/openai/openai-python/commit/8ddbe48997da1719780deb1adf6272af44c217c9))
+* **examples:** let another key use spare tokens in the embedding queue ([#4456](https://github.com/openai/openai-python/issues/4456)) ([502e553](https://github.com/openai/openai-python/commit/502e55384c68fa689aeb36dd76a9e89e1649f5ae))
+* **examples:** report when a stateless follow-up loses reasoning ([#4450](https://github.com/openai/openai-python/issues/4450)) ([1dbb356](https://github.com/openai/openai-python/commit/1dbb35671be0d14db92653fd92b99014cc55e338))
+* **examples:** run ready embedding jobs while other pools wait ([#4447](https://github.com/openai/openai-python/issues/4447)) ([c0944bb](https://github.com/openai/openai-python/commit/c0944bb84dffd7ab5a31a26d39e65b72121941f2))
+* **examples:** suggest a compatible Chat effort for function tools ([#4458](https://github.com/openai/openai-python/issues/4458)) ([94ba827](https://github.com/openai/openai-python/commit/94ba827edb3950fb8942f70df631528318d0a8d5))
+* **examples:** verify completion before using a streamed answer ([#4453](https://github.com/openai/openai-python/issues/4453)) ([d487596](https://github.com/openai/openai-python/commit/d487596aada41b5f1298bc7fe1d5d8915285d80d))
+* honor retry headers when a buffered response ends early ([#4440](https://github.com/openai/openai-python/issues/4440)) ([c7bee3a](https://github.com/openai/openai-python/commit/c7bee3abf76347e1691189e7f5d3cd7e07af8bba))
+* honor Retry-After when retry-after-ms is negative ([#4438](https://github.com/openai/openai-python/issues/4438)) ([cdbf8a6](https://github.com/openai/openai-python/commit/cdbf8a6c3364e4dd8132b6acbeb0af31256d1ef9))
+* report an explicit retry stop before checking the delay limit ([#4437](https://github.com/openai/openai-python/issues/4437)) ([ddc7e3f](https://github.com/openai/openai-python/commit/ddc7e3f28385b6703e1eda24bbe918e1a63f0cb7))
+* **retries:** honor Retry-After when the millisecond hint is unusable ([#4454](https://github.com/openai/openai-python/issues/4454)) ([4b0cc97](https://github.com/openai/openai-python/commit/4b0cc978fe52c7ef4a8ab2acf989e2cf6ba05cc0))
+
+
+### Documentation
+
+* clarify the offline top_p warning for Responses ([#4462](https://github.com/openai/openai-python/issues/4462)) ([05979ac](https://github.com/openai/openai-python/commit/05979ac248d7e9b57eaf5142ebc113d19a77deea))
+* **examples:** check model access before starting a job ([#4451](https://github.com/openai/openai-python/issues/4451)) ([9f79b30](https://github.com/openai/openai-python/commit/9f79b303c7add8a943320c9b04c29b7b77256f97))
+* show bounded Flex retries and how to resume background responses ([#4436](https://github.com/openai/openai-python/issues/4436)) ([b9a3ef4](https://github.com/openai/openai-python/commit/b9a3ef4ad662e1cb639ae84eac2f8cba55cea38b))
+* show how to check job inputs before making API requests ([#4442](https://github.com/openai/openai-python/issues/4442)) ([b397b08](https://github.com/openai/openai-python/commit/b397b08ffd1e24e0d6501c67346b0f51aa547b59))
+* show how to preserve job progress after API errors and cancellations ([#4443](https://github.com/openai/openai-python/issues/4443)) ([bdd6042](https://github.com/openai/openai-python/commit/bdd60424621c7effae658cb89b4b2265cec54efa))
+* use Files for pagination and retire obsolete helper examples ([#4460](https://github.com/openai/openai-python/issues/4460)) ([a6416a5](https://github.com/openai/openai-python/commit/a6416a5cba17774894a2c63a5863af9fdcf7add0))
+
+## [3.72.0](https://github.com/openai/openai-python/compare/v3.71.0...v3.72.0) (2026-12-16)
+
+
+### Features
+
+* **api:** expose agent session outcome status ([#4426](https://github.com/openai/openai-python/issues/4426)) ([43ed97a](https://github.com/openai/openai-python/commit/43ed97a9f81357944cdb16a380eeaf811767eb4c))
+* **api:** support agent session outcome commands and events ([#4435](https://github.com/openai/openai-python/issues/4435)) ([5a4c302](https://github.com/openai/openai-python/commit/5a4c3022f555750967d2f65f07c2f848db867005))
+
 ## [3.71.0](https://github.com/openai/openai-python/compare/v3.70.0...v3.71.0) (2026-12-16)
 
 

@@ -48,6 +48,23 @@ def is_legacy_httpx_async_client(value: object) -> bool:
     return module is not None and isinstance(value, module.AsyncClient)
 
 
+def uses_default_send(send: object) -> bool:
+    """Only take over buffering when the HTTP client hasn't overridden send()."""
+    # Instrumentation may replace Client.send itself or proxy the original __func__.
+    module = getattr(send, "__module__", None)
+    if (
+        hasattr(send, "__wrapped__")
+        or not isinstance(module, str)
+        or module.partition(".")[0] not in ("httpx", "httpx2")
+    ):
+        return False
+    method = getattr(send, "__func__", None)
+    if method is httpx2.Client.send or method is httpx2.AsyncClient.send:
+        return True
+    legacy = _loaded_legacy_httpx()
+    return legacy is not None and (method is legacy.Client.send or method is legacy.AsyncClient.send)
+
+
 def normalize_httpx_url(value: str | httpx2.URL) -> httpx2.URL:
     if isinstance(value, httpx2.URL):
         return value

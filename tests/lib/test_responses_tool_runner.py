@@ -7,14 +7,15 @@ import traceback
 from copy import deepcopy
 from typing import Any, Callable, cast
 from inspect import getcoroutinestate
-from contextlib import asynccontextmanager
+from contextlib import nullcontext, asynccontextmanager
+from unittest.mock import Mock, AsyncMock, patch
 from collections.abc import Generator, AsyncGenerator
 from typing_extensions import override
 
 import httpx2
 import pytest
 
-from openai import OpenAI, AsyncOpenAI, omit, not_given
+from openai import OpenAI, AsyncOpenAI, APIResponseValidationError, omit, not_given
 from openai._compat import PYDANTIC_V1
 from openai._models import construct_type_unchecked
 from openai.lib.browser import (
@@ -26,12 +27,14 @@ from openai.lib.browser import (
     AsyncBrowserToolset,
     BrowserConfirmContext,
 )
-from openai.lib.computer import ComputerToolset, ComputerActionInput, AsyncComputerToolset
+from openai.lib.computer import ComputerToolset, ComputerUseError, ComputerActionInput, AsyncComputerToolset
 from openai.types.responses import Response, ResponseInputParam, ResponseOutputItem, ResponseFunctionToolCall
+from openai.resources.responses import Responses, AsyncResponses
 from openai.lib.tool_diagnostics import ToolDiagnostic
 from openai.lib.responses_tool_runner import (
     ContextBudget,
     EarlyExecution,
+    FunctionResult,
     ToolRunnerError,
     AsyncContextBudget,
     RegisteredFunction,
@@ -57,7 +60,7 @@ from openai.types.responses.response_code_interpreter_tool_call_param import Res
 from openai.types.responses.response_function_call_output_item_list_param import ResponseFunctionCallOutputItemListParam
 
 from .test_browser import Desktop, AsyncDesktop
-from .test_computer import Driver, AsyncDriver, call as computer_call
+from .test_computer import Driver, AsyncDriver, run as run_computer, call as computer_call
 
 TOOL: FunctionToolParam = {
     "type": "function",
@@ -1815,6 +1818,17 @@ async def test_registered_function_cannot_replace_enabled_browser_member(lane: s
         fn("record", "one", text="duplicate"),
         {**fn("record", "two"), "arguments": "{"},
         {**fn("record", "two"), "arguments": "[]"},
+        {"id": "cnfu_1", "type": "configuration_update", "text": None},
+        {"id": "cnfu_1", "type": "configuration_update", "reasoning": None},
+        {"id": "cnfu_1", "type": "configuration_update", "reasoning": {"effort": "high", "experimental": None}},
+        *(
+            {
+                "id": "cnfu_1",
+                "type": "configuration_update",
+                "text": {"format": {"type": "json_schema", "name": name, "schema": {"type": "object"}}},
+            }
+            for name in ("bad name", "x" * 65)
+        ),
     ],
 )
 async def test_complete_batch_preflight_before_effects(lane: str, stream: bool, second: dict[str, object]) -> None:
@@ -1830,6 +1844,146 @@ async def test_complete_batch_preflight_before_effects(lane: str, stream: bool, 
         )
     assert effects == []
     assert err.value.attempted_call_ids == err.value.completed_call_ids == ()
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("mode", ["function", "computer", "stream-function", "stream-computer"])
+@pytest.mark.parametrize(
+    "strict", [1, 0, "true", False, True, None], ids=["one", "zero", "string", "false", "true", "null"]
+)
+async def test_wire_strict_before_dispatch(lane: str, mode: str, strict: object) -> None:
+    update: dict[str, object] = {
+        "id": "cnfu_1",
+        "type": "configuration_update",
+        "text": {"format": {"type": "json_schema", "name": "answer", "schema": {"type": "object"}, "strict": strict}},
+    }
+    computer = mode.endswith("computer")
+    call = computer_call() if computer else fn("record", "one", text="effect")
+    replies = [resp([call, update], "r"), FINAL]
+    requests: list[dict[str, Any]] = []
+    driver = Driver()
+    effects: list[str] = []
+
+    async def invoke() -> None:
+        if mode == "computer":
+            await run_computer(lane, driver, replies, requests)
+        else:
+            await run(
+                lane,
+                None,
+                replies,
+                requests,
+                effects=effects,
+                stream=mode.startswith("stream"),
+                computer=driver if computer else None,
+            )
+
+    if strict is not None and not isinstance(strict, bool):
+        with pytest.raises(APIResponseValidationError if mode == "computer" else ToolRunnerError):
+            await invoke()
+        assert driver.actions == effects == []
+        assert len(requests) == 1
+    else:
+        await invoke()
+        assert (driver.actions if computer else effects) == (
+            ["click", "type", "screenshot"] if computer else ["effect"]
+        )
+        replay = next(item for item in requests[1]["input"] if item.get("type") == "configuration_update")
+        assert replay["text"]["format"]["strict"] is strict
+
+
+@pytest.mark.parametrize("event", ["response.output_item.done", "response.completed"])
+def test_reject_coerced_strict_in_each_stream_source(event: str) -> None:
+    update: dict[str, object] = {
+        "id": "cnfu_1",
+        "type": "configuration_update",
+        "text": {"format": {"type": "json_schema", "name": "answer", "schema": {}, "strict": 1}},
+    }
+    payload = (
+        {"item": update, "output_index": 0}
+        if event == "response.output_item.done"
+        else {"response": resp([update], "r")}
+    )
+
+    def transport(_: httpx2.Request) -> httpx2.Response:
+        data = {"type": event, "sequence_number": 0, **payload}
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=f"data: {json.dumps(data)}\n\n")
+
+    with OpenAI(api_key="test", http_client=httpx2.Client(transport=httpx2.MockTransport(transport))) as client:
+        with client.responses.create(model="test", input="test", stream=True) as stream:
+            with pytest.raises(APIResponseValidationError, match="strict"):
+                list(stream)
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("computer", [False, True], ids=["function", "computer"])
+async def test_numeric_strict_in_parsed_update_prevents_call(lane: str, computer: bool) -> None:
+    update: dict[str, object] = {
+        "id": "cnfu_1",
+        "type": "configuration_update",
+        "text": {"format": {"type": "json_schema", "name": "answer", "schema": {"type": "object"}, "strict": True}},
+    }
+    call = computer_call() if computer else fn("record", "one", text="effect")
+    parsed = construct_type_unchecked(type_=Response, value=resp([call, update], "first"))
+    # A custom client can return an already parsed response without revalidating it.
+    cast(Any, parsed.output[1]).text.format.strict = 1
+    create = (Mock if lane == "sync" else AsyncMock)(
+        side_effect=[parsed, construct_type_unchecked(type_=Response, value=FINAL)]
+    )
+    driver = Driver()
+    effects: list[str] = []
+    warnings = nullcontext() if PYDANTIC_V1 else pytest.warns(UserWarning, match="Pydantic serializer warnings")
+    with patch.object(Responses if lane == "sync" else AsyncResponses, "create", create), warnings:
+        if computer:
+            with pytest.raises(ComputerUseError, match="configuration update"):
+                await run_computer(lane, driver, [], [])
+        else:
+            with pytest.raises(ToolRunnerError, match="configuration update"):
+                await run(lane, None, [], [], effects=effects)
+    assert driver.actions == effects == []
+    assert create.call_count == 1
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("case", ["missing_clock", "excluded_clock", "explicit_effort"])
+async def test_invalid_persistent_configuration_update_prevents_call(lane: str, stream: bool, case: str) -> None:
+    params = PARAMS.copy()
+    if case != "missing_clock":
+        params["tools"] = [{"type": "clock"}]
+    if case == "excluded_clock":
+        params["tool_choice"] = {
+            "type": "allowed_tools",
+            "mode": "auto",
+            "tools": [{"type": "function", "name": "record"}],
+        }
+    reasoning = {
+        "experimental": {"persistent": {"deadline": "24h"}},
+        "effort": "high" if case == "explicit_effort" else None,
+    }
+    update: dict[str, object] = {"id": "cnfu_1", "type": "configuration_update", "reasoning": reasoning}
+    effects: list[str] = []
+    first = resp([fn("record", "one", text="effect"), update], "r")
+    with pytest.raises(ToolRunnerError, match="configuration update"):
+        await run(lane, None, [first, FINAL], [], params=params, stream=stream, effects=effects)
+    assert effects == []
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("effort", [{}, {"effort": None}])
+async def test_persistent_configuration_update_replays_with_clock(
+    lane: str, stream: bool, effort: dict[str, object]
+) -> None:
+    params: ResponseCreateParamsNonStreaming = {**PARAMS, "tools": [{"type": "clock"}]}
+    reasoning = {"experimental": {"persistent": {"deadline": "24h"}}, **effort}
+    update: dict[str, object] = {"id": "cnfu_1", "type": "configuration_update", "reasoning": reasoning}
+    effects: list[str] = []
+    requests: list[dict[str, Any]] = []
+    first = resp([fn("record", "one", text="once"), update], "r")
+    await run(lane, None, [first, FINAL], requests, params=params, stream=stream, effects=effects)
+    assert effects == ["once"]
+    assert update in requests[1]["input"]
 
 
 @pytest.mark.parametrize("lane", ["sync", "async"])
@@ -2023,6 +2177,90 @@ async def test_replay_reasoning_requires_native_fields(lane: str, mode: str, fie
     assert requests == []
 
 
+_MCP_ENTRY = {
+    "definition": {
+        "type": "mcp",
+        "server_label": "desk",
+        "server_url": "https://fixture.invalid/mcp",
+        "authorization": "synthetic-token",
+        "headers": {"X-Fixture": "synthetic-header"},
+    }
+}
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("mode", ["plain", "ledger", "resume"])
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"type": "configuration_update", "tools": {"remove": [{"type": "function", "name": "record"}]}},
+        {"type": "configuration_update", "tools": {"replace": []}},
+        {"type": "configuration_update", "tools": {"add": [_MCP_ENTRY]}},
+        {"type": "configuration_update", "tools": {"replace": [_MCP_ENTRY]}},
+        {"type": "additional_tools", "role": "developer", "tools": [{"type": "web_search"}]},
+    ],
+)
+async def test_tool_updates_stop_before_request_checkpoint_or_callback(
+    lane: str, mode: str, update: dict[str, object]
+) -> None:
+    history = cast(ResponseInputParam, [update])
+    params: ResponseCreateParamsNonStreaming = {**PARAMS, "input": history}
+    records: list[ResponsesToolCheckpoint] = []
+    resume = None
+    if mode == "resume":
+        await run(lane, None, [FINAL], [], save=records.append)
+        resume = records[0]
+        resume["history"].extend(history)
+        records.clear()
+        params = PARAMS
+
+    requests: list[dict[str, Any]] = []
+    effects: list[str] = []
+    with pytest.raises(ValueError, match="does not support tool updates"):
+        await run(
+            lane,
+            None,
+            [resp([fn("record", "one", text="effect")], "r"), FINAL],
+            requests,
+            params=params,
+            effects=effects,
+            save=records.append if mode != "plain" else None,
+            resume=resume,
+        )
+    assert not requests and not records and not effects
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"id": "cnfu_123", "type": "configuration_update", "tools": {"add": [_MCP_ENTRY]}},
+        {"id": "at_123", "type": "additional_tools", "role": "developer", "tools": [_MCP_ENTRY["definition"]]},
+    ],
+)
+async def test_retained_tool_updates_are_not_checkpointed_or_executed(
+    lane: str, stream: bool, update: dict[str, object]
+) -> None:
+    records: list[ResponsesToolCheckpoint] = []
+    effects: list[str] = []
+    with pytest.raises(ToolRunnerError, match="does not support tool updates"):
+        await run(
+            lane,
+            None,
+            [resp([update, fn("record", "one", text="effect")], "r"), FINAL],
+            [],
+            stream=stream,
+            eager=stream,
+            save=records.append,
+            effects=effects,
+        )
+    assert not effects
+    assert [record["phase"] for record in records] == ["boundary"]
+    assert "synthetic-token" not in json.dumps(records)
+    assert "synthetic-header" not in json.dumps(records)
+
+
 @pytest.mark.parametrize("lane", ["sync", "async"])
 @pytest.mark.parametrize("mode", ["ledger", "budget"])
 async def test_replay_preserves_configuration_updates(lane: str, mode: str) -> None:
@@ -2031,7 +2269,11 @@ async def test_replay_preserves_configuration_updates(lane: str, mode: str) -> N
             "type": "configuration_update",
             "text": {"format": {"type": "json_schema", "name": "answer", "schema": {"type": "object"}}},
         },
+        # Both simple and full message schemas accept this. Replay must keep
+        # the original fields even if the first match treats status as extra.
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Hi"}], "status": "completed"},
         {"role": "user", "content": "Continue"},
+        {"type": "configuration_update", "reasoning": {"effort": "high"}},
         {"type": "configuration_update", "text": {"format": {"type": "text"}}},
     ]
     requests: list[dict[str, Any]] = []
@@ -2177,6 +2419,7 @@ async def iteration(
     stream: bool = False,
     eager: bool = False,
     override: bool = True,
+    result: FunctionResult | None = None,
     cancelled: Callable[[], bool] | None = None,
     save: Callable[[ResponsesToolCheckpoint], None] | None = None,
     early_execution: EarlyExecution | None = None,
@@ -2202,9 +2445,9 @@ async def iteration(
             )
         return httpx2.Response(200, json=data)
 
-    def record(args: dict[str, object]) -> str:
+    def record(args: dict[str, object]) -> FunctionResult:
         effects.append(str(args["text"]))
-        return str(args["text"])
+        return result if result is not None else str(args["text"])
 
     if lane == "sync":
         registration = RegisteredFunction(
@@ -2245,7 +2488,7 @@ async def iteration(
         async def policy(_ctx: BrowserConfirmContext, _url: str) -> bool:
             return True
 
-        async def execute(args: dict[str, object]) -> str:
+        async def execute(args: dict[str, object]) -> FunctionResult:
             return record(args)
 
         registration_async = AsyncRegisteredFunction(
@@ -6490,3 +6733,63 @@ async def test_ledger_rejects_non_json_function_constants(lane: str, mode: str, 
     assert requests == []
     assert len(records) == previous_writes
     assert effects == ([] if mode == "input" else ["first"])
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("replace", [False, True])
+async def test_tool_audio_keeps_order_and_metadata(lane: str, stream: bool, replace: bool) -> None:
+    parts: FunctionResult = [
+        {"type": "input_text", "text": "before"},
+        {"type": "input_audio", "file_id": "file-sound", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "30m"}},
+        {
+            "type": "input_audio",
+            "audio_url": "data:audio/pcm;base64," + "AAAA" * 200,
+            "format": {"type": "audio/pcm", "sample_rate": 24000},
+        },
+        {"type": "input_text", "text": "after"},
+    ]
+    expected = deepcopy(parts)
+    first = resp([fn("record", "one", text="play")], "r")
+    async with iteration(lane, first, stream=stream, result=parts) as rig:
+        turns, _, _, effects, requests, _ = rig
+        turn = await next_turn(turns)
+        if replace:
+            turn.supply_outputs([supplied("one", parts)])
+            parts.clear()
+        final = await next_turn(turns)
+        assert final.final
+        assert effects == ([] if replace else ["play"])
+        assert supplied("one", expected) in requests[1]["input"]
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        {},
+        {"file_id": " "},
+        {"file_id": "file-sensitive", "audio_url": "data:audio/wav;base64,AQID"},
+        {"audio_url": "https://example.org/sensitive"},
+        {"audio_url": "data:audio/wav;base64,!"},
+        {"audio_url": "data:audio/pcm;base64,AAA="},
+        {"file_id": "file-sensitive", "format": {"type": "audio/pcm", "sample_rate": True}},
+        {"file_id": "file-sensitive", "prompt_cache_breakpoint": {"mode": "explicit", "ttl": "5s"}},
+        {"file_id": "file-sensitive", "extra": True},
+    ],
+)
+async def test_tool_audio_rejects_invalid_replacement_before_effects(lane: str, source: dict[str, object]) -> None:
+    first = resp([fn("record", "one", text="never")], "r")
+    async with iteration(lane, first) as rig:
+        turns, _, _, effects, requests, _ = rig
+        turn = await next_turn(turns)
+        turn.supply_outputs([supplied("one", "keep")])
+        with pytest.raises(ValueError) as exc:
+            turn.supply_outputs(
+                [supplied("one", [{"type": "input_text", "text": "before"}, {"type": "input_audio", **source}])]
+            )
+        assert "sensitive" not in str(exc.value) and "base64" not in str(exc.value)
+        assert len(requests) == 1
+        assert (await next_turn(turns)).final
+        assert supplied("one", "keep") in requests[1]["input"]
+        assert effects == []
