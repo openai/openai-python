@@ -354,8 +354,10 @@ def check_image_content(content: object) -> list[dict[str, Any]]:
         url = part.get("image_url")
         path = f"/content/{index}/image_url"
         if part.get("type") == "image_url":
-            url = url.get("url") if isinstance(url, dict) else None
-            path += "/url"
+            # Check a legacy Chat URL string at its original path.
+            if not isinstance(url, str):
+                url = url.get("url") if isinstance(url, dict) else None
+                path += "/url"
         elif part.get("type") == "input_image":
             has_url = url is not None
             has_file = part.get("file_id") is not None
