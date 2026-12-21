@@ -755,6 +755,9 @@ if it finds no positive delay. In version 2.52.0 and later, the SDK honors delay
 up to 120 seconds. For longer delays, it raises the original error without retrying.
 If you [manage retries yourself](https://developers.openai.com/api/docs/guides/rate-limits#when-to-manage-retries-yourself),
 wait for the full delay before retrying a temporary failure.
+For text requests on Flex that you can safely repeat, see how to use the
+[Chat Completions and Responses queue example](examples/README.md#queue-flex-requests-offline)
+as your only retry loop.
 
 If your async Embeddings queue **already manages retries**, its workers can
 [share a billing pause](src/openai/lib/embedding_billing.py) on one event loop.
