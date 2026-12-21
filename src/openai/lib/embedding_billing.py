@@ -34,6 +34,11 @@ change, choose one unsent job and pass the current pause as `probe=before`.
 Keep its result. The probe is a real, potentially billable call. An uncertain
 outcome leaves the pause in place. The application owns delivery and requeueing.
 
+If the probe finds a different billing limit, the original pause stays in
+place and cannot be probed again. A matching denial for another known scope
+without a retry directive returns an unconfirmed BillingIssue with the original
+error. Verify that scope separately before calling `pool.confirm_issue`.
+
 The pool lives in memory. It cannot coordinate separate processes or survive
 a restart. It never changes the client's normal retry settings. To avoid
 losing a received vector to cancellation, the helper schedules the client's
@@ -360,7 +365,7 @@ class _Worker:
                 if after is None:
                     raise
                 return BillingIssue(after, code, error)
-            if "x-should-retry" in headers or probe:
+            if "x-should-retry" in headers or (probe and before.kind == probe.kind):
                 raise
             issue = BillingIssue(before, code, error)
             self._pool._candidates[issue] = self

@@ -257,7 +257,57 @@ async def test_competing_probes_make_only_one_send(cancel: bool) -> None:
         assert sends == 2
 
 
-@pytest.mark.parametrize("outcome", ["billing", "lost", "timeout", "partial", "unverified", "contradiction"])
+@pytest.mark.parametrize("initial", ["credit_balance_exhausted", "project_spend_limit_exceeded"])
+async def test_headerless_probe_can_report_an_independent_key_cap(initial: str) -> None:
+    sent: list[str] = []
+    cap = "api_key_spend_limit_exceeded"
+
+    def respond(req: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(req.content)["input"])
+        if len(sent) == 1:
+            return denial(initial, stop=False)
+        if len(sent) == 2:
+            return denial(cap, stop=False)
+        return answer()
+
+    async with client(httpx2.MockTransport(respond)) as sdk:
+        pool = AsyncEmbeddingBilling(model="demo")
+        source = "shared" if initial == "credit_balance_exhausted" else None
+        a = pool.bind(sdk, key_alias="one", verified_funding_source=source)
+        b = pool.bind(sdk.with_options(api_key="synthetic-peer"), key_alias="two", verified_funding_source=source)
+        first = await a.create(input="first", timeout=2)
+        assert isinstance(first, BillingIssue)
+        hold = pool.confirm_issue(first)
+        assert hold is not None
+
+        second = await a.create(input="probe", timeout=2, probe=hold)
+        assert isinstance(second, BillingIssue) and isinstance(second.error, RateLimitError)
+        assert second.code == second.error.code == cap
+        assert second.state is a.snapshot()["key"] and second.state.code is None
+        spent = b.snapshot()[hold.kind]
+        assert spent.code == initial and spent.probed
+        assert not pool.confirm_change(hold)
+        blocked = await b.create(input="peer", timeout=2, probe=spent)
+        assert isinstance(blocked, BillingIssue) and blocked.error is None
+
+        key_hold = pool.confirm_issue(second)
+        assert key_hold is not None
+        assert pool.confirm_change(spent)
+        peer = await b.create(input="peer", timeout=2)
+        assert not isinstance(peer, BillingIssue) and peer.data[0].embedding == [0.5]
+        blocked = await a.create(input="first", timeout=2)
+        assert isinstance(blocked, BillingIssue) and blocked.state is key_hold and blocked.error is None
+        assert pool.confirm_change(key_hold)
+        assert pool.confirm_issue(second) is None
+        for name in ("first", "probe"):
+            result = await a.create(input=name, timeout=2)
+            assert not isinstance(result, BillingIssue) and result.data[0].embedding == [0.5]
+        assert sent == ["first", "probe", "peer", "first", "probe"]
+
+
+@pytest.mark.parametrize(
+    "outcome", ["billing", "headerless", "cap_with_output", "lost", "timeout", "partial", "unverified", "contradiction"]
+)
 async def test_unproven_probe_never_unlocks_or_retries(outcome: str) -> None:
     from openai import APIConnectionError, APIResponseValidationError
 
@@ -268,6 +318,10 @@ async def test_unproven_probe_never_unlocks_or_retries(outcome: str) -> None:
         sends += 1
         if sends == 1 or outcome == "billing":
             return denial()
+        if outcome == "headerless":
+            return denial(stop=False)
+        if outcome == "cap_with_output":
+            return httpx2.Response(429, json={**answer().json(), **denial("api_key_spend_limit_exceeded").json()})
         if outcome == "lost":
             raise httpx2.ReadError("lost reply")
         if outcome == "timeout":
@@ -288,6 +342,10 @@ async def test_unproven_probe_never_unlocks_or_retries(outcome: str) -> None:
         probe = worker.create(input="probe", timeout=0.05 if outcome == "timeout" else 2, probe=held.state)
         if outcome == "billing":
             assert isinstance(await probe, BillingIssue)
+        elif outcome in ("headerless", "cap_with_output"):
+            with pytest.raises(RateLimitError):
+                await probe
+            assert worker.snapshot()["key"].code is None
         elif outcome in ("unverified", "contradiction"):
             received = await probe
             assert not isinstance(received, BillingIssue) and received.data[0].embedding == [0.5]
