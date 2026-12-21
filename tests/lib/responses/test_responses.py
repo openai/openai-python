@@ -567,6 +567,45 @@ async def test_retrieve_parsed(client: OpenAI, async_client: AsyncOpenAI, respx2
 
 @pytest.mark.respx2(base_url=base_url)
 @pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+@pytest.mark.parametrize("status", ["in_progress", "incomplete"])
+async def test_retrieve_parsed_leaves_unfinished_items_unparsed(
+    client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool, status: str
+) -> None:
+    respx2_mock.get("/responses/resp_123").respond(
+        json=_background_response(
+            _message('{"city": "Paris"}'),
+            _message('{"city": "Os', status=status),
+            _function_call('{"city": "Os', status=status),
+            status=status,
+        )
+    )
+
+    if sync:
+        response = retrieve_parsed(client.responses, "resp_123", text_format=Location, tools=[_weather_tool()])
+    else:
+        response = await async_retrieve_parsed(
+            async_client.responses, "resp_123", text_format=Location, tools=[_weather_tool()]
+        )
+
+    assert response.status == status
+    if status == "incomplete":
+        assert response.incomplete_details is not None
+        assert response.incomplete_details.reason == "max_output_tokens"
+
+    # completed siblings are still parsed
+    assert response.output_parsed == Location(city="Paris")
+    message, function_call = response.output[1:]
+    assert message.type == "message"
+    assert message.content[0].type == "output_text"
+    assert message.content[0].text == '{"city": "Os'
+    assert message.content[0].parsed is None
+    assert function_call.type == "function_call"
+    assert function_call.arguments == '{"city": "Os'
+    assert function_call.parsed_arguments is None
+
+
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
 async def test_retrieve_parsed_validates_completed_output(
     client: OpenAI, async_client: AsyncOpenAI, respx2_mock: MockRouter, sync: bool
 ) -> None:

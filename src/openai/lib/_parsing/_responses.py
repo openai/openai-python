@@ -60,6 +60,8 @@ def parse_response(
     output_list: List[ParsedResponseOutputItem[TextFormatT]] = []
 
     for output in response.output or []:
+        # Unfinished items can hold truncated JSON. Items without a status keep the legacy strict parsing.
+        unfinished = getattr(output, "status", None) in ("in_progress", "incomplete")
         if output.type == "message":
             content_list: List[ParsedContent[TextFormatT]] = []
             for item in output.content or []:
@@ -72,7 +74,9 @@ def parse_response(
                         type_=cast("type[ParsedResponseOutputText[TextFormatT]]", ParsedResponseOutputText),
                         value={
                             **item.to_dict(),
-                            "parsed": parse_text(item.text, text_format=text_format, phase=output.phase),
+                            "parsed": None
+                            if unfinished
+                            else parse_text(item.text, text_format=text_format, phase=output.phase),
                         },
                     )
                 )
@@ -92,9 +96,9 @@ def parse_response(
                     type_=ParsedResponseFunctionToolCall,
                     value={
                         **output.to_dict(),
-                        "parsed_arguments": parse_function_tool_arguments(
-                            input_tools=input_tools, function_call=output
-                        ),
+                        "parsed_arguments": None
+                        if unfinished
+                        else parse_function_tool_arguments(input_tools=input_tools, function_call=output),
                     },
                 )
             )
