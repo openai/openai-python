@@ -15,15 +15,15 @@ on:
 permissions:
   actions: read
   contents: read
-  security-events: write
 
 jobs:
-  analyze:
-    name: Analyze Python
+  analyze_pr:
+    if: github.event_name == 'pull_request'
+    name: Analyze Python PR
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    steps:
+    steps: &analysis
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,3 +36,35 @@ jobs:
 
       - name: Analyze
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          # Preserve the original analysis category across both jobs.
+          category: .github/workflows/codeql.yml:analyze
+
+  analyze:
+    if: github.event_name != 'pull_request'
+    name: Publish Python CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps: *analysis
+
+  codeql_required:
+    name: Analyze Python
+    if: always()
+    needs: [analyze_pr, analyze]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every CodeQL analysis
+        env:
+          ANALYSIS_RESULT: >-
+            ${{ github.event_name == 'pull_request' && needs.analyze_pr.result || needs.analyze.result }}
+        run: |
+          if [[ "$ANALYSIS_RESULT" != "success" ]]; then
+            echo "CodeQL analysis ended with: $ANALYSIS_RESULT"
+            exit 1
+          fi
