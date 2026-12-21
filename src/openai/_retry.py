@@ -5,6 +5,7 @@ import logging
 import concurrent.futures
 from typing import Literal, TypeVar, Callable, Awaitable, Generator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 RetryReason = Literal["http", "connection", "timeout"]
@@ -84,6 +85,30 @@ async def notify_async(callback: Callable[[_EventT], Awaitable[None] | None], ev
         raise
     except Exception:
         log.debug("Ignoring SDK observer exception")
+
+
+_cancellation: ContextVar[tuple[object, Callable[[], None]] | None] = ContextVar("openai_cancellation", default=None)
+
+
+@contextmanager
+def cancellation_scope(client: object, check: Callable[[], None] | None) -> Generator[None, None, None]:
+    if check is None:
+        yield
+        return
+    token = _cancellation.set((client, check))
+    try:
+        yield
+    finally:
+        _cancellation.reset(token)
+
+
+def observe(client: object, enabled: bool) -> "Observation | None":
+    cancellation = _cancellation.get()
+    if cancellation is not None and cancellation[0] is client:
+        # Consume once, before any observer or credential callback can make a nested request.
+        _cancellation.set(None)
+        return Observation(cancellation[1])
+    return Observation() if enabled else None
 
 
 class Observation:

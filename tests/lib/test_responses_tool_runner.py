@@ -3359,6 +3359,63 @@ async def test_stop_during_retry_wait_prevents_another_post(lane: str, stop: boo
             assert summary.outcome == "success"
 
 
+@pytest.mark.parametrize("lane", ["sync", "async"])
+async def test_cancellation_predicate_preserves_custom_auth(lane: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_ADMIN_KEY", raising=False)
+    header = "Bearer fixture"
+    received: list[str] = []
+
+    def transport(request: httpx2.Request) -> httpx2.Response:
+        received.append(request.headers["Authorization"])
+        return httpx2.Response(200, json=FINAL)
+
+    if lane == "sync":
+        with OpenAI(
+            _enforce_credentials=False,
+            default_headers={"Authorization": header},
+            http_client=httpx2.Client(transport=httpx2.MockTransport(transport)),
+        ) as client:
+            for stop in (None, lambda: False):
+                assert ResponsesToolRunner().run(client, PARAMS, cancelled=stop).output_text == "Done"
+    else:
+        async with AsyncOpenAI(
+            _enforce_credentials=False,
+            default_headers={"Authorization": header},
+            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(transport)),
+        ) as async_client:
+            for stop in (None, lambda: False):
+                reply = await AsyncResponsesToolRunner().run(async_client, PARAMS, cancelled=stop)
+                assert reply.output_text == "Done"
+    assert received == [header, header]
+
+
+async def test_runner_stop_does_not_cancel_a_nested_request_on_the_same_client() -> None:
+    stopped = False
+    replies: list[str] = []
+    requests: list[bytes] = []
+
+    def transport(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request.content)
+        if len(requests) == 1:
+            return httpx2.Response(503)
+        return httpx2.Response(200, json=FINAL)
+
+    async def on_retry(_: object) -> None:
+        nonlocal stopped
+        stopped = True
+        reply = await client.responses.create(model="test", input="independent")
+        replies.append(reply.output_text)
+
+    async with AsyncOpenAI(
+        api_key="fixture", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(transport)), on_retry=on_retry
+    ) as client:
+        with pytest.raises(ToolRunnerError, match="cancelled"):
+            await AsyncResponsesToolRunner().run(client, PARAMS, cancelled=lambda: stopped)
+    assert replies == ["Done"]
+    assert len(requests) == 2 and json.loads(requests[1])["input"] == "independent"
+
+
 def test_cancellation_predicate_preserves_strict_response_validation() -> None:
     # The minimal FINAL fixture omits required response fields.
     transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json=FINAL))

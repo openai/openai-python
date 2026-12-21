@@ -23,6 +23,7 @@ import pydantic
 
 from .. import OpenAI, AsyncOpenAI
 from ._tools import ResponsesPydanticFunctionTool
+from .._retry import cancellation_scope
 from .._types import Headers, omit
 from .._utils import is_given, transform
 from .browser import BrowserToolset, AsyncBrowserToolset, _legacy_state_url
@@ -1186,9 +1187,6 @@ def _supplied_result(value: object) -> FunctionResult:
     return cast(ResponseFunctionCallOutputItemListParam, result)
 
 
-_ClientT = TypeVar("_ClientT", OpenAI, AsyncOpenAI)
-
-
 class _Run:
     def __init__(
         self,
@@ -1659,19 +1657,6 @@ class _Run:
         if stopped:
             self.last_error = _CooperativeStop("Tool run was cancelled.", self.attempted, self.completed)
             raise self.last_error
-
-    def request_client(self, client: _ClientT) -> _ClientT:
-        if self.ledger is not None or any(tool["type"] == "mcp" for tool in self.tools):
-            scoped = client.with_options(max_retries=0)
-        elif self.cancelled is not None:
-            scoped = client.with_options(
-                _extra_kwargs={"_strict_response_validation": client._strict_response_validation}
-            )
-        else:
-            return client
-        if self.cancelled is not None:
-            scoped._check_cancelled = self.check
-        return scoped
 
     def begin(self, last_step: bool) -> None:
         self.items = []
@@ -2186,7 +2171,11 @@ class ResponsesToolRunner:
                     computer is not None,
                 )
             selective = early is not None
-            request_client = run.request_client(client)
+            request_client = (
+                client.with_options(max_retries=0)
+                if ledger is not None or any(tool["type"] == "mcp" for tool in run.tools)
+                else client
+            )
         except BaseException:
             self._lifecycle.exit()
             raise
@@ -2235,11 +2224,13 @@ class ResponsesToolRunner:
                     _save_sync(ledger, run.checkpoint(phase))
                     run.check()
                 request_started = monotonic()
+                scope = cancellation_scope(request_client, run.check if cancelled is not None else None)
                 try:
                     if stream:
-                        raw = request_client.responses.create(
-                            **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
-                        )
+                        with scope:
+                            raw = request_client.responses.create(
+                                **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
+                            )
                         with ResponseStream[None](
                             raw_stream=raw, text_format=omit, input_tools=run.tools, starting_after=None
                         ) as events:
@@ -2311,7 +2302,8 @@ class ResponsesToolRunner:
                             settle()
                             response: Response = events.get_final_response()
                     else:
-                        response = request_client.responses.create(**request)
+                        with scope:
+                            response = request_client.responses.create(**request)
                 except (Exception, asyncio.CancelledError) as exc:
                     emit_tool_diagnostic(
                         on_diagnostic,
@@ -2659,7 +2651,11 @@ class AsyncResponsesToolRunner:
                     computer is not None,
                 )
             selective = early is not None
-            request_client = run.request_client(client)
+            request_client = (
+                client.with_options(max_retries=0)
+                if ledger is not None or any(tool["type"] == "mcp" for tool in run.tools)
+                else client
+            )
         except BaseException:
             self._lifecycle.exit()
             raise
@@ -2715,11 +2711,13 @@ class AsyncResponsesToolRunner:
                     await ledger.save(run.checkpoint(phase))
                     run.check()
                 request_started = monotonic()
+                scope = cancellation_scope(request_client, run.check if cancelled is not None else None)
                 try:
                     if stream:
-                        raw = await request_client.responses.create(
-                            **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
-                        )
+                        with scope:
+                            raw = await request_client.responses.create(
+                                **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
+                            )
                         async with AsyncResponseStream[None](
                             raw_stream=raw, text_format=omit, input_tools=run.tools, starting_after=None
                         ) as events:
@@ -2786,7 +2784,8 @@ class AsyncResponsesToolRunner:
                             await settle()
                             response: Response = await events.get_final_response()
                     else:
-                        response = await request_client.responses.create(**request)
+                        with scope:
+                            response = await request_client.responses.create(**request)
                 except (Exception, asyncio.CancelledError) as exc:
                     emit_tool_diagnostic(
                         on_diagnostic,
