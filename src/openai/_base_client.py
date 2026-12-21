@@ -1499,7 +1499,7 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
         stream_cls: type[_StreamT] | None = None,
     ) -> ResponseT | _StreamT:
         observed = self._on_retry is not None or self._on_call_finished is not None or _wants_raw_response(options)
-        observation = _retry.Observation() if observed else None
+        observation = _retry.observe(self, observed)
         try:
             result, response = self._request_with_retries(
                 cast_to, options, stream=stream, stream_cls=stream_cls, observation=observation
@@ -2174,7 +2174,7 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT:
         observed = self._on_retry is not None or self._on_call_finished is not None or _wants_raw_response(options)
-        observation = _retry.Observation() if observed else None
+        observation = _retry.observe(self, observed)
         try:
             result, response = await self._request_with_retries(
                 cast_to, options, stream=stream, stream_cls=stream_cls, observation=observation

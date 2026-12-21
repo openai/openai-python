@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import json
+from typing import Literal, Annotated
 from typing_extensions import TypeVar
 
 import pytest
+from pydantic import Field, BaseModel
 from inline_snapshot import snapshot
 
 from openai import OpenAI, AsyncOpenAI
 from tests.respx2 import MockRouter
 from openai._types import omit
 from openai._utils import assert_signatures_in_sync
+from openai._compat import PYDANTIC_V1
 from openai._models import construct_type, construct_type_unchecked
 from openai.types.responses import (
     Response,
@@ -204,6 +207,65 @@ def test_parse_response_preserves_program_items(item: dict[str, object]) -> None
     parsed = parse_response(text_format=omit, input_tools=omit, response=response)
 
     assert parsed.output[0].to_dict() == item
+
+
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 tagged union schema")
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("client", [False], indirect=True)
+def test_parse_list_of_discriminated_models(client: OpenAI, respx2_mock: MockRouter) -> None:
+    class Text(BaseModel):
+        kind: Literal["text"]
+        value: str
+
+    class Question(BaseModel):
+        kind: Literal["question"]
+        value: str
+
+    class Report(BaseModel):
+        steps: list[Annotated[Text | Question, Field(discriminator="kind")]]
+
+    text = '{"steps":[{"kind":"text","value":"A"},{"kind":"question","value":"B?"}]}'
+    route = respx2_mock.post("/responses").respond(
+        json={"output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}]}
+    )
+    result = client.responses.parse(model="test", input="test", text_format=Report)
+    schema = json.loads(route.calls.last.request.content)["text"]["format"]["schema"]
+    items = schema["properties"]["steps"]["items"]
+    # Early Pydantic v2 releases omit the type on singleton literals.
+    typed_tag = Text.model_json_schema()["properties"]["kind"].get("type") == "string"
+    keyword = "anyOf" if typed_tag else "oneOf"
+    assert items.keys() & {"anyOf", "oneOf"} == {keyword}
+    assert items[keyword] == [{"$ref": "#/$defs/Text"}, {"$ref": "#/$defs/Question"}]
+    assert items["discriminator"]["propertyName"] == "kind"
+    assert result.output_parsed == Report(steps=[Text(kind="text", value="A"), Question(kind="question", value="B?")])
+
+
+@pytest.mark.skipif(PYDANTIC_V1, reason="Pydantic v2 field schema overrides")
+@pytest.mark.respx2(base_url=base_url)
+@pytest.mark.parametrize("client", [False], indirect=True)
+@pytest.mark.parametrize("via_all_of", [False, True])
+def test_parse_preserves_overlapping_union(client: OpenAI, respx2_mock: MockRouter, via_all_of: bool) -> None:
+    class First(BaseModel):
+        kind: Literal["first"]
+
+    class Second(BaseModel):
+        kind: Literal["second"] = Field(
+            json_schema_extra={"allOf": [{"const": "first"}]} if via_all_of else {"const": "first"}
+        )
+
+    # Nested precedes Second in $defs. Normalizing Second can still change its tag.
+    class Nested(BaseModel):
+        choice: First | Second = Field(discriminator="kind")
+
+    class Report(BaseModel):
+        item: Nested
+
+    route = respx2_mock.post("/responses").respond(json={"output": []})
+    client.responses.parse(model="test", input="test", text_format=Report)
+    defs = json.loads(route.calls.last.request.content)["text"]["format"]["schema"]["$defs"]
+    assert defs["Second"]["properties"]["kind"]["const"] == "first"
+    assert "oneOf" in defs["Nested"]["properties"]["choice"]
+    assert "anyOf" not in defs["Nested"]["properties"]["choice"]
 
 
 @pytest.mark.respx2(base_url=base_url)

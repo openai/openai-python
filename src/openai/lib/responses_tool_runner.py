@@ -17,12 +17,13 @@ from contextvars import copy_context
 from dataclasses import field, dataclass
 from collections.abc import Mapping, Generator, AsyncGenerator
 from typing_extensions import Literal, Required, Annotated, TypeAlias, TypedDict
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, CancelledError, ThreadPoolExecutor
 
 import pydantic
 
 from .. import OpenAI, AsyncOpenAI
 from ._tools import ResponsesPydanticFunctionTool
+from .._retry import cancellation_scope
 from .._types import Headers, omit
 from .._utils import is_given, transform
 from .browser import BrowserToolset, AsyncBrowserToolset, _legacy_state_url
@@ -1002,6 +1003,10 @@ class ToolRunnerCancelledError(asyncio.CancelledError):
         self.completed_call_ids = tuple(completed_call_ids)
 
 
+class _CooperativeStop(ToolRunnerError, CancelledError):
+    """Report cancellation to the SDK while preserving the runner's error and receipts."""
+
+
 _TOOL_UPDATE_ERROR = "ResponsesToolRunner does not support tool updates."
 
 
@@ -1642,8 +1647,16 @@ class _Run:
         return self.last_error
 
     def check(self) -> None:
-        if self.cancelled is not None and self.cancelled():
-            raise self.error("Tool run was cancelled.")
+        if self.cancelled is None:
+            return
+        try:
+            stopped = self.cancelled()
+        except Exception:
+            # A predicate failure at dispatch is not a retryable transport error.
+            raise self.error("Tool run stopped before completion.") from None
+        if stopped:
+            self.last_error = _CooperativeStop("Tool run was cancelled.", self.attempted, self.completed)
+            raise self.last_error
 
     def begin(self, last_step: bool) -> None:
         self.items = []
@@ -2211,11 +2224,13 @@ class ResponsesToolRunner:
                     _save_sync(ledger, run.checkpoint(phase))
                     run.check()
                 request_started = monotonic()
+                scope = cancellation_scope(request_client, run.check if cancelled is not None else None)
                 try:
                     if stream:
-                        raw = request_client.responses.create(
-                            **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
-                        )
+                        with scope:
+                            raw = request_client.responses.create(
+                                **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
+                            )
                         with ResponseStream[None](
                             raw_stream=raw, text_format=omit, input_tools=run.tools, starting_after=None
                         ) as events:
@@ -2287,15 +2302,14 @@ class ResponsesToolRunner:
                             settle()
                             response: Response = events.get_final_response()
                     else:
-                        response = request_client.responses.create(**request)
+                        with scope:
+                            response = request_client.responses.create(**request)
                 except (Exception, asyncio.CancelledError) as exc:
                     emit_tool_diagnostic(
                         on_diagnostic,
                         "responses",
                         "request",
-                        "cancelled"
-                        if isinstance(exc, (asyncio.CancelledError, ToolRunnerCancelledError))
-                        else "api_failed",
+                        "cancelled" if isinstance(exc, (asyncio.CancelledError, _CooperativeStop)) else "api_failed",
                         request_started,
                     )
                     raise
@@ -2697,11 +2711,13 @@ class AsyncResponsesToolRunner:
                     await ledger.save(run.checkpoint(phase))
                     run.check()
                 request_started = monotonic()
+                scope = cancellation_scope(request_client, run.check if cancelled is not None else None)
                 try:
                     if stream:
-                        raw = await request_client.responses.create(
-                            **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
-                        )
+                        with scope:
+                            raw = await request_client.responses.create(
+                                **cast(ResponseCreateParamsStreaming, {**request, "stream": True})
+                            )
                         async with AsyncResponseStream[None](
                             raw_stream=raw, text_format=omit, input_tools=run.tools, starting_after=None
                         ) as events:
@@ -2768,15 +2784,14 @@ class AsyncResponsesToolRunner:
                             await settle()
                             response: Response = await events.get_final_response()
                     else:
-                        response = await request_client.responses.create(**request)
+                        with scope:
+                            response = await request_client.responses.create(**request)
                 except (Exception, asyncio.CancelledError) as exc:
                     emit_tool_diagnostic(
                         on_diagnostic,
                         "responses",
                         "request",
-                        "cancelled"
-                        if isinstance(exc, (asyncio.CancelledError, ToolRunnerCancelledError))
-                        else "api_failed",
+                        "cancelled" if isinstance(exc, (asyncio.CancelledError, _CooperativeStop)) else "api_failed",
                         request_started,
                     )
                     raise
