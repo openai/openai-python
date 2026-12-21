@@ -24,6 +24,7 @@ from typing import (
     Generic,
     Mapping,
     TypeVar,
+    Callable,
     Iterable,
     Iterator,
     Optional,
@@ -573,6 +574,7 @@ _DefaultStreamT = TypeVar("_DefaultStreamT", bound=Union[Stream[Any], AsyncStrea
 
 class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
     _client: _HttpxClientT
+    _check_cancelled: Callable[[], None] | None = None
     _version: str
     _configured_base_url: URL
     max_retries: int
@@ -1499,7 +1501,9 @@ class SyncAPIClient(BaseClient[httpx2.Client, Stream[Any]]):
         stream_cls: type[_StreamT] | None = None,
     ) -> ResponseT | _StreamT:
         observed = self._on_retry is not None or self._on_call_finished is not None or _wants_raw_response(options)
-        observation = _retry.Observation() if observed else None
+        observation = (
+            _retry.Observation(self._check_cancelled) if observed or self._check_cancelled is not None else None
+        )
         try:
             result, response = self._request_with_retries(
                 cast_to, options, stream=stream, stream_cls=stream_cls, observation=observation
@@ -2174,7 +2178,9 @@ class AsyncAPIClient(BaseClient[httpx2.AsyncClient, AsyncStream[Any]]):
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT:
         observed = self._on_retry is not None or self._on_call_finished is not None or _wants_raw_response(options)
-        observation = _retry.Observation() if observed else None
+        observation = (
+            _retry.Observation(self._check_cancelled) if observed or self._check_cancelled is not None else None
+        )
         try:
             result, response = await self._request_with_retries(
                 cast_to, options, stream=stream, stream_cls=stream_cls, observation=observation

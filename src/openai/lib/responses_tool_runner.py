@@ -17,7 +17,7 @@ from contextvars import copy_context
 from dataclasses import field, dataclass
 from collections.abc import Mapping, Generator, AsyncGenerator
 from typing_extensions import Literal, Required, Annotated, TypeAlias, TypedDict
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, CancelledError, ThreadPoolExecutor
 
 import pydantic
 
@@ -1002,6 +1002,10 @@ class ToolRunnerCancelledError(asyncio.CancelledError):
         self.completed_call_ids = tuple(completed_call_ids)
 
 
+class _CooperativeStop(ToolRunnerError, CancelledError):
+    """Report cancellation to the SDK while preserving the runner's error and receipts."""
+
+
 _TOOL_UPDATE_ERROR = "ResponsesToolRunner does not support tool updates."
 
 
@@ -1180,6 +1184,9 @@ def _supplied_result(value: object) -> FunctionResult:
                 output["prompt_cache_breakpoint"] = {"mode": "explicit"}
         result.append(output)
     return cast(ResponseFunctionCallOutputItemListParam, result)
+
+
+_ClientT = TypeVar("_ClientT", OpenAI, AsyncOpenAI)
 
 
 class _Run:
@@ -1642,8 +1649,29 @@ class _Run:
         return self.last_error
 
     def check(self) -> None:
-        if self.cancelled is not None and self.cancelled():
-            raise self.error("Tool run was cancelled.")
+        if self.cancelled is None:
+            return
+        try:
+            stopped = self.cancelled()
+        except Exception:
+            # A predicate failure at dispatch is not a retryable transport error.
+            raise self.error("Tool run stopped before completion.") from None
+        if stopped:
+            self.last_error = _CooperativeStop("Tool run was cancelled.", self.attempted, self.completed)
+            raise self.last_error
+
+    def request_client(self, client: _ClientT) -> _ClientT:
+        if self.ledger is not None or any(tool["type"] == "mcp" for tool in self.tools):
+            scoped = client.with_options(max_retries=0)
+        elif self.cancelled is not None:
+            scoped = client.with_options(
+                _extra_kwargs={"_strict_response_validation": client._strict_response_validation}
+            )
+        else:
+            return client
+        if self.cancelled is not None:
+            scoped._check_cancelled = self.check
+        return scoped
 
     def begin(self, last_step: bool) -> None:
         self.items = []
@@ -2158,11 +2186,7 @@ class ResponsesToolRunner:
                     computer is not None,
                 )
             selective = early is not None
-            request_client = (
-                client.with_options(max_retries=0)
-                if ledger is not None or any(tool["type"] == "mcp" for tool in run.tools)
-                else client
-            )
+            request_client = run.request_client(client)
         except BaseException:
             self._lifecycle.exit()
             raise
@@ -2293,9 +2317,7 @@ class ResponsesToolRunner:
                         on_diagnostic,
                         "responses",
                         "request",
-                        "cancelled"
-                        if isinstance(exc, (asyncio.CancelledError, ToolRunnerCancelledError))
-                        else "api_failed",
+                        "cancelled" if isinstance(exc, (asyncio.CancelledError, _CooperativeStop)) else "api_failed",
                         request_started,
                     )
                     raise
@@ -2637,11 +2659,7 @@ class AsyncResponsesToolRunner:
                     computer is not None,
                 )
             selective = early is not None
-            request_client = (
-                client.with_options(max_retries=0)
-                if ledger is not None or any(tool["type"] == "mcp" for tool in run.tools)
-                else client
-            )
+            request_client = run.request_client(client)
         except BaseException:
             self._lifecycle.exit()
             raise
@@ -2774,9 +2792,7 @@ class AsyncResponsesToolRunner:
                         on_diagnostic,
                         "responses",
                         "request",
-                        "cancelled"
-                        if isinstance(exc, (asyncio.CancelledError, ToolRunnerCancelledError))
-                        else "api_failed",
+                        "cancelled" if isinstance(exc, (asyncio.CancelledError, _CooperativeStop)) else "api_failed",
                         request_started,
                     )
                     raise

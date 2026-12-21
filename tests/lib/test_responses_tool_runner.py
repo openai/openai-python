@@ -15,7 +15,7 @@ from typing_extensions import override
 import httpx2
 import pytest
 
-from openai import OpenAI, AsyncOpenAI, APIResponseValidationError, omit, not_given
+from openai import OpenAI, AsyncOpenAI, CallFinishedEvent, APIResponseValidationError, omit, not_given
 from openai._compat import PYDANTIC_V1
 from openai._models import construct_type_unchecked
 from openai.lib.browser import (
@@ -3300,6 +3300,97 @@ async def test_ledger_snapshot_mutation_cannot_retarget_the_private_batch(lane: 
     assert effects == ["intended"]
     assert requests[0]["input"] == [{"role": "user", "content": "original"}]
     assert records[-1]["attempted_call_ids"] == records[-1]["returned_call_ids"] == ["one"]
+
+
+@pytest.mark.parametrize("lane", ["sync", "async"])
+@pytest.mark.parametrize(("stop", "observe"), [(True, True), (True, False), (False, True)])
+async def test_stop_during_retry_wait_prevents_another_post(lane: str, stop: bool, observe: bool) -> None:
+    requests: list[bytes] = []
+    summaries: list[CallFinishedEvent] = []
+    diagnostics: list[ToolDiagnostic] = []
+    stopped = False
+
+    def wait(_: float) -> None:
+        nonlocal stopped
+        stopped = stop
+
+    def transport(request: httpx2.Request) -> httpx2.Response:
+        assert request.method == "POST" and request.url.path == "/v1/responses"
+        requests.append(request.content)
+        if len(requests) == 1:
+            return httpx2.Response(503, headers={"x-request-id": "req_first"})
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=sse(FINAL))
+
+    expected = pytest.raises(ToolRunnerError, match="cancelled") if stop else nullcontext()
+    if lane == "sync":
+        with OpenAI(
+            api_key="fixture",
+            http_client=httpx2.Client(transport=httpx2.MockTransport(transport)),
+            on_call_finished=summaries.append if observe else None,
+        ) as client:
+            with patch("openai._base_client.time.sleep", side_effect=wait), expected:
+                reply = ResponsesToolRunner().run(
+                    client, PARAMS, stream=True, cancelled=lambda: stopped, on_diagnostic=diagnostics.append
+                )
+                assert reply.output_text == "Done"
+    else:
+        async with AsyncOpenAI(
+            api_key="fixture",
+            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(transport)),
+            on_call_finished=summaries.append if observe else None,
+        ) as async_client:
+            with patch("openai._base_client.anyio.sleep", side_effect=wait), expected:
+                reply = await AsyncResponsesToolRunner().run(
+                    async_client, PARAMS, stream=True, cancelled=lambda: stopped, on_diagnostic=diagnostics.append
+                )
+                assert reply.output_text == "Done"
+
+    assert len(requests) == (1 if stop else 2)
+    if stop:
+        assert diagnostics[-1]["reason"] == "cancelled"
+    else:
+        assert requests[0] == requests[1]
+    if observe:
+        (summary,) = summaries
+        assert summary.attempts_sent == len(requests)
+        if stop:
+            assert (summary.outcome, summary.status_code, summary.request_id) == ("cancelled", 503, "req_first")
+        else:
+            assert summary.outcome == "success"
+
+
+def test_cancellation_predicate_preserves_strict_response_validation() -> None:
+    # The minimal FINAL fixture omits required response fields.
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json=FINAL))
+    with OpenAI(
+        api_key="fixture", http_client=httpx2.Client(transport=transport), _strict_response_validation=True
+    ) as client:
+        with pytest.raises(ToolRunnerError, match="stopped before completion"):
+            ResponsesToolRunner().run(client, PARAMS, cancelled=lambda: False)
+
+
+@pytest.mark.parametrize("predicate_fails", [False, True])
+def test_runner_checks_for_a_stop_after_request_preparation(predicate_fails: bool) -> None:
+    prepared = False
+
+    def key() -> str:
+        nonlocal prepared
+        prepared = True
+        return "fixture"
+
+    def cancelled() -> bool:
+        if prepared and predicate_fails:
+            raise httpx2.ReadTimeout("predicate failure")
+        return prepared
+
+    send = Mock(return_value=httpx2.Response(200, json=FINAL))
+    retry = Mock()
+    with OpenAI(api_key=key, http_client=httpx2.Client(transport=httpx2.MockTransport(send)), on_retry=retry) as client:
+        with pytest.raises(ToolRunnerError, match="stopped before completion" if predicate_fails else "cancelled"):
+            ResponsesToolRunner().run(client, PARAMS, cancelled=cancelled)
+        retry.assert_not_called()
+        send.assert_not_called()
+        assert client.responses.create(**PARAMS).output_text == "Done"
 
 
 @pytest.mark.parametrize("lane", ["sync", "async"])
