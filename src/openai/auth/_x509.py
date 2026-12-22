@@ -5,6 +5,7 @@ import math
 import time
 import email.utils
 from typing import Any, Callable, NoReturn, cast
+from contextlib import closing, aclosing
 from contextvars import ContextVar
 from typing_extensions import TypeIs, override
 
@@ -341,12 +342,16 @@ def _token_exchange_request(
     )
 
 
+def _is_transient(response: httpx2.Response) -> bool:
+    status = response.status_code
+    return status not in (400, 401, 403) and (
+        status in (408, 409, 429) or status >= 500 or response.headers.get("x-should-retry") == "true"
+    )
+
+
 def _retry_delay(response: httpx2.Response | None, attempt: int) -> float | None:
     if response is not None:
-        should_retry = response.headers.get("x-should-retry")
-        if response.status_code in (400, 401, 403) or should_retry == "false":
-            return None
-        if should_retry != "true" and response.status_code not in (408, 409, 429) and response.status_code < 500:
+        if response.headers.get("x-should-retry") == "false" or not _is_transient(response):
             return None
 
         retry_after_ms = response.headers.get("retry-after-ms")
@@ -402,6 +407,8 @@ class _X509WorkloadIdentityAuth(_WorkloadIdentityAuth[X509WorkloadIdentity]):
 
     @override
     def _handle_token_response(self, response: httpx2.Response) -> dict[str, Any]:
+        if response.status_code >= 400 and _is_transient(response):
+            raise OpenAIError(f"Token exchange failed with status {response.status_code}")
         if response.status_code not in (400, 401, 403):
             token_data = super()._handle_token_response(response)
             response_body = response.json()
@@ -447,31 +454,45 @@ class _X509WorkloadIdentityAuth(_WorkloadIdentityAuth[X509WorkloadIdentity]):
         try:
             return self._handle_token_response(response)
         except OpenAIError as error:
-            if (
-                response.status_code in (408, 409, 429)
-                or response.status_code >= 500
-                or (response.status_code not in (400, 401, 403) and response.headers.get("x-should-retry") == "true")
-            ):
+            if _is_transient(response):
                 raise _TransientTokenExchangeError(error) from error
             raise
+
+    def _use_issuer_headers(self, response: httpx2.Response, check_retry: Callable[[float], None] | None) -> bool:
+        # An interrupted body must not replace an issuer stop or a budgeted
+        # wait with transport backoff. The check can follow an API or issuer 429.
+        if response.status_code == 429:
+            if response.headers.get("x-should-retry") == "false":
+                return True
+        elif check_retry is None or response.status_code < 400 or not _is_transient(response):
+            return False
+        return (
+            _retry.rate_limit_deadline.get() is not None
+            or isinstance(self, AsyncX509WorkloadIdentityAuth)
+            and anyio.current_effective_deadline() < math.inf
+        )
 
     def _exchange_retry_check(
         self, failure: httpx2.Response | tuple[Exception, httpx2.Request] | None = None, *, limited: bool = False
     ) -> Callable[[float], None] | None:
         _, observation = _EXCHANGE_REQUEST.get()
-        if observation is None:
-            return None
-        if observation.pending_wait is not None:
+        if observation is not None and observation.pending_wait is not None:
             return observation.check_retry
 
-        deadline = _retry.rate_limit_deadline.get()
-        if deadline is None or observation.attempts or failure is None:
+        if failure is None:
             return None
         if not limited and (isinstance(failure, tuple) or failure.status_code != 429):
             return None
+        deadline = _retry.rate_limit_deadline.get()
+        if deadline is None:
+            if not isinstance(self, AsyncX509WorkloadIdentityAuth):
+                return None
+            # A later exchange can acquire a finite AnyIO deadline.
+            deadline = math.inf
 
         def check(delay: float) -> None:
-            observation.check_retry()
+            if observation is not None:
+                observation.check_retry()
             remaining = deadline - time.monotonic()
             if isinstance(self, AsyncX509WorkloadIdentityAuth):
                 remaining = min(remaining, anyio.current_effective_deadline() - anyio.current_time())
@@ -540,7 +561,19 @@ class SyncX509WorkloadIdentityAuth(_X509WorkloadIdentityAuth):
                         exchange_request,
                         auth=None,
                         follow_redirects=False,
+                        stream=True,
                     )
+                    try:
+                        with closing(response):
+                            if not self._use_issuer_headers(response, check_retry):
+                                if response.status_code != 429:
+                                    response.read()
+                                elif not response.is_stream_consumed:
+                                    for _ in response.iter_raw():
+                                        pass
+                    except _transport_errors():
+                        if not self._use_issuer_headers(response, check_retry):
+                            raise
             except _transport_errors() as error:
                 if attempt >= self._max_exchange_retries:
                     _raise_transport_error(error, request=exchange_request)
@@ -624,6 +657,7 @@ class AsyncX509WorkloadIdentityAuth(_X509WorkloadIdentityAuth):
     async def _fetch_token_from_exchange_async(self) -> dict[str, Any]:
         check_retry = self._exchange_retry_check()
         for attempt in range(self._max_exchange_retries + 1):
+            limited = check_retry is not None
             exchange_request = _token_exchange_request(self.workload_identity, http_client=self._http_client)
             try:
                 async with _scoped_async_client(
@@ -638,7 +672,23 @@ class AsyncX509WorkloadIdentityAuth(_X509WorkloadIdentityAuth):
                         exchange_request,
                         auth=None,
                         follow_redirects=False,
+                        stream=True,
                     )
+                    limited = limited or response.status_code == 429
+                    try:
+                        async with aclosing(response):
+                            if not self._use_issuer_headers(response, check_retry):
+                                if response.status_code != 429:
+                                    await response.aread()
+                                elif not response.is_stream_consumed:
+                                    async for _ in response.aiter_raw():
+                                        pass
+                    except _transport_errors():
+                        # A caller deadline can first appear during the read.
+                        if not self._use_issuer_headers(response, check_retry):
+                            raise
+                    if response.status_code == 429 or self._use_issuer_headers(response, check_retry):
+                        await anyio.lowlevel.checkpoint_if_cancelled()
             except _transport_errors() as error:
                 if attempt >= self._max_exchange_retries:
                     _raise_transport_error(error, request=exchange_request)
@@ -651,7 +701,7 @@ class AsyncX509WorkloadIdentityAuth(_X509WorkloadIdentityAuth):
                 failure = response
 
             if delay is not None:
-                check_retry = self._exchange_retry_check(failure, limited=check_retry is not None)
+                check_retry = self._exchange_retry_check(failure, limited=limited)
                 if check_retry is not None:
                     await anyio.lowlevel.checkpoint_if_cancelled()
                     check_retry(delay)

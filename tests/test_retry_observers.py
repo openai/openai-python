@@ -1020,10 +1020,17 @@ async def test_rate_limit_cancellation_while_preparing_the_next_attempt(
         assert (summary.status_code, summary.request_id) == ((None, None) if initial else (429, "limited"))
 
 
-@pytest.mark.parametrize("cancel_on_wake", [False, True])
-async def test_silent_429_still_checks_the_caller_before_renewal(cancel_on_wake: bool) -> None:
+@pytest.mark.parametrize("when", ["cancel_on_wake", "before_headers", "during_read"])
+async def test_silent_429_still_checks_the_caller_before_renewal(when: str) -> None:
     sends = exchanges = 0
     sleep = anyio.sleep
+    cancel_on_wake = when == "cancel_on_wake"
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            scope.deadline = anyio.current_time() + 1
+            yield b"partial"
+            raise httpx2.ReadError("interrupted")
 
     async def wake(delay: float) -> None:
         assert delay == 0.001
@@ -1037,6 +1044,8 @@ async def test_silent_429_still_checks_the_caller_before_renewal(cancel_on_wake:
             exchanges += 1
             if exchanges == 1:
                 return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 0.0001})
+            if when == "during_read":
+                return httpx2.Response(429, headers={"retry-after": "4"}, stream=Body())
             scope.deadline = anyio.current_time() + 1
             return httpx2.Response(429, headers={"retry-after": "4"})
         sends += 1
@@ -1062,11 +1071,27 @@ async def test_silent_429_still_checks_the_caller_before_renewal(cancel_on_wake:
 @pytest.mark.parametrize("is_async", [False, True])
 @pytest.mark.parametrize("initial", [False, True])
 @pytest.mark.parametrize(
-    "budget, native, late",
-    [(10, None, False), (100, None, True), (100, None, False), (None, None, False), (100, 10, False)],
+    "budget, native, late, issuer, status",
+    [
+        (10, None, False, "complete", 429),
+        (100, None, True, "complete", 429),
+        (100, None, False, "complete", 429),
+        (None, None, False, "complete", 429),
+        (100, 10, False, "complete", 429),
+        (None, 10, False, "complete", 429),
+        (10, None, False, "interrupted", 429),
+        (100, None, False, "interrupted", 429),
+        (None, None, False, "interrupted", 429),
+        (None, 10, False, "interrupted", 429),
+        (None, None, False, "stop", 429),
+        (10, None, False, "interrupted", 503),
+        (100, None, False, "interrupted", 503),
+        (None, None, False, "interrupted", 503),
+        (10, None, False, "stop", 503),
+    ],
 )
 async def test_rate_limit_budget_during_x509_token_exchange(
-    is_async: bool, initial: bool, budget: int | None, native: int | None, late: bool
+    is_async: bool, initial: bool, budget: int | None, native: int | None, late: bool, issuer: str, status: int
 ) -> None:
     now = 0.0
     sends: list[float] = []
@@ -1075,6 +1100,8 @@ async def test_rate_limit_budget_during_x509_token_exchange(
     retries: list[RetryEvent] = []
     finished: list[CallFinishedEvent] = []
     body = {"error": {"code": "rate_limit_exceeded", "message": "try later"}}
+    stream = _InterruptedBody(httpx2.ReadError("issuer detail"))
+    interrupted = issuer == "interrupted" or issuer == "stop" and (status == 429 or not initial)
 
     def advance(delay: float) -> None:
         nonlocal now
@@ -1085,9 +1112,12 @@ async def test_rate_limit_budget_during_x509_token_exchange(
         if request.url.path == "/oauth/token":
             exchanges.append(now)
             if len(exchanges) == (1 if initial else 2):
-                return httpx2.Response(
-                    429, headers={"retry-after": "90", "x-request-id": "issuer"}, json={"error": "issuer detail"}
-                )
+                headers = {"retry-after": "90", "x-request-id": "issuer"}
+                if issuer == "stop":
+                    headers["x-should-retry"] = "false"
+                if interrupted:
+                    return httpx2.Response(status, headers=headers, stream=stream)
+                return httpx2.Response(status, headers=headers, json={"error": "issuer detail"})
             return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 0.5})
         sends.append(now)
         if not initial and len(sends) == 1:
@@ -1101,7 +1131,10 @@ async def test_rate_limit_budget_during_x509_token_exchange(
         if is_async
         else OpenAI(workload_identity=identity, http_client=httpx2.Client(transport=transport, trust_env=False))
     )
-    fits = (budget is None or budget > 90) and (not is_async or native is None or native > 90)
+    bounded = budget is not None or (is_async and native is not None)
+    # An interrupted initial 503 still follows ordinary transport backoff.
+    wait = 0.5 if interrupted and (not bounded or status == 503 and initial) else 90.0
+    fits = issuer != "stop" and (budget is None or budget > wait) and (not is_async or native is None or native > wait)
     recover = fits and not late
     try:
         with (
@@ -1120,8 +1153,8 @@ async def test_rate_limit_budget_during_x509_token_exchange(
                 observed = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
                 if recover:
                     assert await send(observed) == {"ok": True}
-                elif initial:
-                    with pytest.raises(OpenAIError, match="^Token exchange failed with status 429$"):
+                elif initial or issuer == "stop":
+                    with pytest.raises(OpenAIError, match=f"^Token exchange failed with status {status}$"):
                         await send(observed)
                 else:
                     with pytest.raises(RateLimitError) as exc:
@@ -1134,40 +1167,98 @@ async def test_rate_limit_budget_during_x509_token_exchange(
                     assert exc.value.response.json() == body
     finally:
         await close(client)
+    if interrupted:
+        assert stream.closed
     (summary,) = finished
     if initial:
-        assert waits == ([90] if fits else [])
-        assert exchanges == ([0, 90] if recover else [0])
-        assert sends == ([90] if recover else [])
+        assert waits == ([wait] if fits else [])
+        assert exchanges == ([0, wait] if recover else [0])
+        assert sends == ([wait] if recover else [])
         assert not retries
         assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (len(sends), 0, 0)
         assert (summary.status_code, summary.request_id) == ((200, "last") if recover else (None, None))
         return
-    assert waits == ([1, 90] if fits else [1])
-    assert exchanges == ([0, 1, 91] if recover else [0, 1])
-    assert sends == ([0, 91] if recover else [0])
+    assert waits == ([1, wait] if fits else [1])
+    assert exchanges == ([0, 1, 1 + wait] if recover else [0, 1])
+    assert sends == ([0, 1 + wait] if recover else [0])
     (event,) = retries
     assert (event.call_id, event.request_id, event.planned_delay) == (summary.call_id, "first", 1)
     assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (len(sends), len(sends) - 1, 1)
+    if issuer == "stop":
+        assert summary.request_id is None and summary.status_code is None
+        return
     assert (summary.status_code, summary.request_id, summary.stop_reason) == (
         (200, "last", "success") if recover else (429, "first", "retry_delay_exceeded")
     )
 
 
 @pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("budget", [10, 100])
+async def test_issuer_429_after_unauthorized_replay_uses_the_shared_budget(is_async: bool, budget: int) -> None:
+    paths: list[str] = []
+    finished: list[CallFinishedEvent] = []
+    replies = iter(
+        [
+            httpx2.Response(200, json={"access_token": "old-token", "expires_in": 3600}),
+            httpx2.Response(401, headers={"x-request-id": "unauthorized"}),
+            httpx2.Response(429, headers={"retry-after": "90"}, stream=_InterruptedBody(httpx2.ReadError("private"))),
+            httpx2.Response(200, json={"access_token": "new-token", "expires_in": 3600}),
+            httpx2.Response(200, headers={"x-request-id": "last"}, json={"data": []}),
+        ]
+    )
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        paths.append(request.url.path)
+        return next(replies)
+
+    identity = x509_workload_identity(identity_provider_id="idp_example", service_account_id="svc_example")
+    transport = httpx2.MockTransport(handle)
+    client = (
+        AsyncOpenAI(workload_identity=identity, http_client=httpx2.AsyncClient(transport=transport, trust_env=False))
+        if is_async
+        else OpenAI(workload_identity=identity, http_client=httpx2.Client(transport=transport, trust_env=False))
+    )
+    try:
+        observed = client.with_options(on_call_finished=finished.append)
+        with (
+            rate_limit_retry_budget(budget),
+            patch("anyio.sleep" if is_async else "openai.auth._x509.time.sleep") as sleep,
+        ):
+            if budget == 10:
+                with pytest.raises(OpenAIError, match="^Token exchange failed with status 429$"):
+                    await send(observed)
+                sleep.assert_not_called()
+            else:
+                assert await send(observed) == {"data": []}
+                sleep.assert_called_once_with(90)
+    finally:
+        await close(client)
+    (event,) = finished
+    expected = ["/oauth/token", "/v1/private-path", "/oauth/token"]
+    assert paths == (expected if budget == 10 else [*expected, "/oauth/token", "/v1/private-path"])
+    assert (event.attempts_sent, event.status_code, event.request_id) == (
+        (1, None, None) if budget == 10 else (2, 200, "last")
+    )
+
+
+@pytest.mark.parametrize("is_async", [False, True])
 @pytest.mark.parametrize(
-    "first, timeout, budget, late, waits, recover",
+    "first, second, budget, late, waits, recover",
     [
-        (429, False, 10, False, [1], False),
-        (429, False, 100, False, [1, 90], True),
-        (429, False, 100, True, [1, 90], False),
-        (429, True, 1.5, False, [1], False),
-        (429, True, 10, False, [1, 1], True),
-        (503, False, 10, False, [1, 90], True),
+        (429, "503", 10, False, [1], False),
+        (429, "503", 100, False, [1, 90], True),
+        (429, "503", 100, True, [1, 90], False),
+        (429, "timeout", 1.5, False, [1], False),
+        (429, "timeout", 10, False, [1, 1], True),
+        (503, "503", 10, False, [1, 90], True),
+        (429, "interrupted 503", 10, False, [1], False),
+        (429, "interrupted 503", 100, False, [1, 90], True),
+        (429, "interrupted 422", 10, False, [1], False),
+        (429, "interrupted 422", 100, False, [1, 90], True),
     ],
 )
 async def test_initial_issuer_budget_survives_a_different_error(
-    is_async: bool, first: int, timeout: bool, budget: float, late: bool, waits: list[int], recover: bool
+    is_async: bool, first: int, second: str, budget: float, late: bool, waits: list[int], recover: bool
 ) -> None:
     now = 0.0
     exchanges: list[float] = []
@@ -1175,6 +1266,7 @@ async def test_initial_issuer_budget_survives_a_different_error(
     delays: list[float] = []
     finished: list[CallFinishedEvent] = []
     failure = httpx2.ReadTimeout("issuer detail")
+    status = 422 if second == "interrupted 422" else 503
 
     def advance(delay: float) -> None:
         nonlocal now
@@ -1187,9 +1279,14 @@ async def test_initial_issuer_budget_survives_a_different_error(
             if len(exchanges) == 1:
                 return httpx2.Response(first, headers={"retry-after": "1"})
             if len(exchanges) == 2:
-                if timeout:
+                if second == "timeout":
                     raise failure
-                return httpx2.Response(503, headers={"retry-after": "90", "x-request-id": "issuer"})
+                headers = {"retry-after": "90", "x-request-id": "issuer"}
+                if status == 422:
+                    headers["x-should-retry"] = "true"
+                if second.startswith("interrupted"):
+                    return httpx2.Response(status, headers=headers, stream=_InterruptedBody(failure))
+                return httpx2.Response(status, headers=headers)
             return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 3600})
         sends.append(now)
         return httpx2.Response(200, headers={"x-request-id": "last"}, json={"ok": True})
@@ -1213,12 +1310,12 @@ async def test_initial_issuer_budget_survives_a_different_error(
             with rate_limit_retry_budget(budget):
                 if recover:
                     assert await send(observed) == {"ok": True}
-                elif timeout:
+                elif second == "timeout":
                     with pytest.raises(APITimeoutError) as exc:
                         await send(observed)
                     assert exc.value.__cause__ is failure
                 else:
-                    with pytest.raises(OpenAIError, match="^Token exchange failed with status 503$"):
+                    with pytest.raises(OpenAIError, match=f"^Token exchange failed with status {status}$"):
                         await send(observed)
     finally:
         await close(client)
@@ -1228,6 +1325,36 @@ async def test_initial_issuer_budget_survives_a_different_error(
     (summary,) = finished
     assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (len(sends), 0, 0)
     assert (summary.status_code, summary.request_id) == ((200, "last") if recover else (None, None))
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+async def test_issuer_429_honors_a_deadline_first_set_during_a_later_read(interrupted: bool) -> None:
+    waits: list[float] = []
+    exchanges: list[str] = []
+
+    class LaterBody(_InterruptedBody):
+        @override
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            scope.deadline = anyio.current_time() + 10
+            async for chunk in super().__aiter__():
+                yield chunk
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        exchanges.append(request.url.path)
+        if len(exchanges) == 1:
+            body = _InterruptedBody(httpx2.ReadError("private")) if interrupted else None
+            return httpx2.Response(429, headers={"retry-after": "1"}, stream=body)
+        return httpx2.Response(503, headers={"retry-after": "90"}, stream=LaterBody(httpx2.ReadError("private")))
+
+    async with AsyncOpenAI(
+        workload_identity=x509_workload_identity(identity_provider_id="idp_example", service_account_id="svc_example"),
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handle), trust_env=False),
+    ) as client:
+        with anyio.CancelScope() as scope, patch("anyio.sleep", side_effect=waits.append):
+            with pytest.raises(OpenAIError, match="^Token exchange failed with status 503$"):
+                await send(client)
+    assert exchanges == ["/oauth/token", "/oauth/token"]
+    assert waits == [0.5 if interrupted else 1]
 
 
 @pytest.mark.parametrize("is_async", [False, True])
