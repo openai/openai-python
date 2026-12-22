@@ -49,6 +49,12 @@ class BetaWebSearchPreviewTool(BaseModel):
     """
 
     search_content_types: Optional[List[Literal["text", "image"]]] = None
+    """Response only.
+
+    Omit this field when using `web_search_preview` or
+    `web_search_preview_2025_03_11`. To choose which content types to search, use
+    `web_search`.
+    """
 
     search_context_size: Optional[Literal["low", "medium", "high"]] = None
     """High level guidance for the amount of context window space to use for the

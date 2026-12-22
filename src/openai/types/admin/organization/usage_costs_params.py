@@ -6,6 +6,7 @@ from typing import List, Union
 from typing_extensions import Literal, Required, TypedDict
 
 from ...._types import SequenceNotStr
+from .cost_model_family_param import CostModelFamilyParam
 
 __all__ = ["UsageCostsParams"]
 
@@ -35,7 +36,7 @@ class UsageCostsParams(TypedDict, total=False):
     """End time (Unix seconds) of the query time range, exclusive."""
 
     group_by: List[
-        Literal["project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window", "model_family"]
+        Literal["project_id", "user_id", "line_item", "api_key_id", "model_family", "api_source", "completion_window"]
     ]
     """Group the costs by the specified fields.
 
@@ -71,7 +72,11 @@ class UsageCostsParams(TypedDict, total=False):
     `gpt-6.3-astra, input_tokens`.
     """
 
-    model_families: Union[str, SequenceNotStr[str]]
+    model_families: Union[
+        str,
+        Literal["gpt-5.5", "gpt-5.4", "gpt-5.2", "gpt-5.1", "gpt-5", "gpt-4.1", "gpt-4o", "o3", "o4-mini"],
+        SequenceNotStr[CostModelFamilyParam],
+    ]
     """Filter by exact billing reporting-family names.
 
     Pass one name or repeat model_families[] for multiple names; any listed name may

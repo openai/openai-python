@@ -15,6 +15,7 @@ class SessionTurnError(BaseModel):
         "max_output_tokens",
         "session_budget_exceeded",
         "usage_limit_exceeded",
+        "api_key_spend_limit_exceeded",
         "project_spend_limit_exceeded",
         "organization_spend_limit_exceeded",
         "organization_usage_limit_exceeded",
@@ -25,6 +26,7 @@ class SessionTurnError(BaseModel):
         "server_overloaded",
         "cyber_policy",
         "misalignment_policy_violation",
+        "audio_input_unavailable",
         "connection_failed",
         "server_error",
         "authentication_error",
@@ -44,6 +46,8 @@ class SessionTurnError(BaseModel):
     - `session_budget_exceeded` - The session has reached its usage budget.
     - `usage_limit_exceeded` - The organization has reached a usage, plan, or
       billing limit.
+    - `api_key_spend_limit_exceeded` - The API key has reached its enforced spend
+      limit.
     - `project_spend_limit_exceeded` - The project has reached its enforced spend
       limit.
     - `organization_spend_limit_exceeded` - The organization has reached its
@@ -58,6 +62,7 @@ class SessionTurnError(BaseModel):
     - `cyber_policy` - The request was rejected by a safety policy.
     - `misalignment_policy_violation` - The request was blocked by the safety
       systems.
+    - `audio_input_unavailable` - Audio input is unavailable for the organization.
     - `connection_failed` - The request could not connect to the model service.
     - `server_error` - The model service encountered an unexpected error.
     - `authentication_error` - The API credentials are invalid or lack the required

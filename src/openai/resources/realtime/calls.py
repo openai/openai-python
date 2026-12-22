@@ -180,13 +180,6 @@ class Calls(SyncAPIResource):
         Accept an incoming SIP call and configure the realtime session that will handle
         it.
 
-        Leave turn detection at its default for automatic voice replies. For manual
-        turns in a Realtime voice call, set `audio.input.turn_detection` to `None`. If
-        enabled, `gpt-live-transcribe` transcribes input audio only. Send
-        `input_audio_buffer.commit` on the sideband WebSocket after each turn. To
-        request a reply from the session’s voice model, send `response.create`. Omit
-        that event for transcription alone.
-
         Args:
           type: The type of session to create. Always `realtime` for the Realtime API.
 
@@ -592,13 +585,6 @@ class AsyncCalls(AsyncAPIResource):
         """
         Accept an incoming SIP call and configure the realtime session that will handle
         it.
-
-        Leave turn detection at its default for automatic voice replies. For manual
-        turns in a Realtime voice call, set `audio.input.turn_detection` to `None`. If
-        enabled, `gpt-live-transcribe` transcribes input audio only. Send
-        `input_audio_buffer.commit` on the sideband WebSocket after each turn. To
-        request a reply from the session’s voice model, send `response.create`. Omit
-        that event for transcription alone.
 
         Args:
           type: The type of session to create. Always `realtime` for the Realtime API.

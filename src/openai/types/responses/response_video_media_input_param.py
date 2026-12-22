@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Optional
+from typing import Iterable
 from typing_extensions import Literal, Required, TypedDict
 
 __all__ = ["ResponseVideoMediaInputParam", "Audio", "Frame", "PromptCacheBreakpoint"]
@@ -40,7 +40,10 @@ class Frame(TypedDict, total=False):
 
 
 class PromptCacheBreakpoint(TypedDict, total=False):
-    """Marks the end of the prompt prefix through all frames and audio in this read."""
+    """Marks the exact end of a reusable prompt prefix.
+
+    When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+    """
 
     mode: Required[Literal["explicit"]]
     """The breakpoint mode. Always `explicit`."""
@@ -62,5 +65,9 @@ class ResponseVideoMediaInputParam(TypedDict, total=False):
     contain only audio or only frames, even when both were requested.
     """
 
-    prompt_cache_breakpoint: Optional[PromptCacheBreakpoint]
-    """Marks the end of the prompt prefix through all frames and audio in this read."""
+    prompt_cache_breakpoint: PromptCacheBreakpoint
+    """Marks the exact end of a reusable prompt prefix.
+
+    When `ttl` is omitted, the breakpoint inherits the request's
+    `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+    """

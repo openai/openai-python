@@ -21,6 +21,7 @@ from ..beta_response_format_text_config_param import BetaResponseFormatTextConfi
 
 __all__ = [
     "InputTokenCountParams",
+    "AccessPrograms",
     "Conversation",
     "Reasoning",
     "ReasoningExperimental",
@@ -32,6 +33,9 @@ __all__ = [
 
 
 class InputTokenCountParams(TypedDict, total=False):
+    access_programs: AccessPrograms
+    """Access-program settings to use when counting input tokens."""
+
     conversation: Optional[Conversation]
     """The conversation that this response belongs to.
 
@@ -117,6 +121,21 @@ class InputTokenCountParams(TypedDict, total=False):
     betas: Annotated[List[Literal["responses_multi_agent=v1"]], PropertyInfo(alias="openai-beta")]
 
 
+class AccessPrograms(TypedDict, total=False):
+    """Access-program settings to use when counting input tokens."""
+
+    cyber: Literal["standard", "daybreak_blue", "daybreak_red"]
+    """The Cyber mode to use when counting input tokens.
+
+    Use the same mode as your generation request. Supported values are `standard`,
+    `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does
+    not automatically select a Daybreak mode from the model or workspace access.
+    Selecting a mode for counting does not authorize generation or grant access to
+    that mode. A generation request independently applies its model and access
+    requirements.
+    """
+
+
 Conversation: TypeAlias = Union[str, BetaResponseConversationParamParam]
 
 
@@ -160,14 +179,21 @@ class Reasoning(TypedDict, total=False):
     """
 
     effort: Optional[Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]]
-    """Constrains effort on reasoning for reasoning models.
+    """Controls how much the model reasons.
 
-    Currently supported values are `none`, `minimal`, `low`, `medium`, `high`,
-    `xhigh`, and `max`. Reducing reasoning effort can result in faster responses and
-    fewer tokens used on reasoning in a response. Not all reasoning models support
-    every value. See the
-    [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) for
-    model-specific support.
+    Lower effort can reduce latency and reasoning token use. Supported values and
+    defaults depend on the model and API. Values can include `none`, `minimal`,
+    `low`, `medium`, `high`, `xhigh`, and `max`.
+
+    The schema lists `medium` as the default. If you omit this field, the model's
+    default can be `none`. If you need `medium`, set it explicitly when supported. A
+    client that inserts `medium` can enable reasoning and cause the API to reject a
+    custom `temperature` or `top_p`.
+
+    When creating a response, use `reasoning.effort`. In Chat Completions, use
+    `reasoning_effort`. The same model can accept `max` on Responses and reject it
+    on Chat Completions. Chat Completions can reject an explicit `null`. See the
+    [reasoning effort examples](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort).
     """
 
     experimental: ReasoningExperimental
@@ -183,6 +209,10 @@ class Reasoning(TypedDict, total=False):
 
     mode: Union[str, Literal["standard", "pro"]]
     """Controls the reasoning execution mode for the request.
+
+    Some models support only `standard`. With those models, omit `reasoning.mode` to
+    use the default. See
+    [reasoning modes](https://developers.openai.com/api/docs/guides/reasoning#reasoning-mode).
 
     When returned on a response, this is the effective execution mode.
     """

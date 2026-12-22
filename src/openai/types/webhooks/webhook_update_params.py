@@ -36,6 +36,7 @@ class WebhookUpdateParams(TypedDict, total=False):
             "agent.environment.expired",
             "agent.session.created",
             "agent.session.action_required",
+            "agent.session.async_action_requested",
             "agent.session.in_progress",
             "agent.session.idle",
             "agent.session.failed",

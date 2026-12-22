@@ -110,6 +110,14 @@ from .text_watermarking import (
     TextWatermarkingWithStreamingResponse,
     AsyncTextWatermarkingWithStreamingResponse,
 )
+from .api_key_expiry_policy import (
+    APIKeyExpiryPolicy,
+    AsyncAPIKeyExpiryPolicy,
+    APIKeyExpiryPolicyWithRawResponse,
+    AsyncAPIKeyExpiryPolicyWithRawResponse,
+    APIKeyExpiryPolicyWithStreamingResponse,
+    AsyncAPIKeyExpiryPolicyWithStreamingResponse,
+)
 from .service_tier_settings import (
     ServiceTierSettings,
     AsyncServiceTierSettings,
@@ -206,6 +214,10 @@ class Projects(SyncAPIResource):
     @cached_property
     def text_watermarking(self) -> TextWatermarking:
         return TextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicy:
+        return APIKeyExpiryPolicy(self._client)
 
     @cached_property
     def with_raw_response(self) -> ProjectsWithRawResponse:
@@ -541,6 +553,10 @@ class AsyncProjects(AsyncAPIResource):
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarking:
         return AsyncTextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicy:
+        return AsyncAPIKeyExpiryPolicy(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncProjectsWithRawResponse:
@@ -896,6 +912,10 @@ class ProjectsWithRawResponse:
     def text_watermarking(self) -> TextWatermarkingWithRawResponse:
         return TextWatermarkingWithRawResponse(self._projects.text_watermarking)
 
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithRawResponse:
+        return APIKeyExpiryPolicyWithRawResponse(self._projects.api_key_expiry_policy)
+
 
 class AsyncProjectsWithRawResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -976,6 +996,10 @@ class AsyncProjectsWithRawResponse:
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
         return AsyncTextWatermarkingWithRawResponse(self._projects.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithRawResponse:
+        return AsyncAPIKeyExpiryPolicyWithRawResponse(self._projects.api_key_expiry_policy)
 
 
 class ProjectsWithStreamingResponse:
@@ -1058,6 +1082,10 @@ class ProjectsWithStreamingResponse:
     def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
         return TextWatermarkingWithStreamingResponse(self._projects.text_watermarking)
 
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithStreamingResponse:
+        return APIKeyExpiryPolicyWithStreamingResponse(self._projects.api_key_expiry_policy)
+
 
 class AsyncProjectsWithStreamingResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -1138,3 +1166,7 @@ class AsyncProjectsWithStreamingResponse:
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
         return AsyncTextWatermarkingWithStreamingResponse(self._projects.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithStreamingResponse:
+        return AsyncAPIKeyExpiryPolicyWithStreamingResponse(self._projects.api_key_expiry_policy)

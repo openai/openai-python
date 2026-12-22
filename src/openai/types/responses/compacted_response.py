@@ -32,6 +32,9 @@ class CompactedResponse(BaseModel):
     array as input in its original order.
     """
 
+    safety_identifier: Optional[str] = None
+    """A stable identifier that was used for safety monitoring and abuse detection."""
+
     usage: ResponseUsage
     """
     Token accounting for the compaction pass, including cached, reasoning, and total
@@ -39,9 +42,6 @@ class CompactedResponse(BaseModel):
     """
 
     image: Optional[Image] = None
-
-    safety_identifier: Optional[str] = None
-    """A stable identifier that was used for safety monitoring and abuse detection."""
 
     service_tier: Optional[str] = None
     """The service tier used for compaction, when reported."""

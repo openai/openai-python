@@ -13,12 +13,11 @@ class RealtimeAudioConfig(BaseModel):
     """Configuration for input and output audio."""
 
     input: Optional[RealtimeAudioConfigInput] = None
-    """
-    Leave turn detection at its default for automatic voice replies. For manual
-    turns, send `input_audio_buffer.commit` after each turn. Input transcription
-    runs separately. Only send `response.create` to request a reply from the voice
-    model in a Realtime session. Transcription-only sessions do not generate
-    replies.
+    """Leave turn detection at its default for automatic replies.
+
+    The example uses manual turns for live transcription. Send
+    `input_audio_buffer.commit` after each turn, then `response.create` to trigger a
+    reply.
     """
 
     output: Optional[RealtimeAudioConfigOutput] = None

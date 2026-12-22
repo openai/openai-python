@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from typing_extensions import overload
+
+import httpx2
+
+from .... import _legacy_response
 from .roles import (
     Roles,
     AsyncRoles,
@@ -26,6 +31,8 @@ from .invites import (
     InvitesWithStreamingResponse,
     AsyncInvitesWithStreamingResponse,
 )
+from ...._types import Body, Omit, Query, Headers, NotGiven, omit, not_given
+from ...._utils import required_args, maybe_transform, async_maybe_transform
 from ...._compat import cached_property
 from .audit_logs import (
     AuditLogs,
@@ -52,6 +59,7 @@ from .users.users import (
     AsyncUsersWithStreamingResponse,
 )
 from ...._resource import SyncAPIResource, AsyncAPIResource
+from ...._response import to_streamed_response_wrapper, async_to_streamed_response_wrapper
 from .certificates import (
     Certificates,
     AsyncCertificates,
@@ -92,6 +100,7 @@ from .health.health import (
     HealthWithStreamingResponse,
     AsyncHealthWithStreamingResponse,
 )
+from ....types.admin import organization_update_params
 from .admin_api_keys import (
     AdminAPIKeys,
     AsyncAdminAPIKeys,
@@ -107,6 +116,15 @@ from .data_retention import (
     AsyncDataRetentionWithRawResponse,
     DataRetentionWithStreamingResponse,
     AsyncDataRetentionWithStreamingResponse,
+)
+from ...._base_client import make_request_options
+from .api_key_settings import (
+    APIKeySettings,
+    AsyncAPIKeySettings,
+    APIKeySettingsWithRawResponse,
+    AsyncAPIKeySettingsWithRawResponse,
+    APIKeySettingsWithStreamingResponse,
+    AsyncAPIKeySettingsWithStreamingResponse,
 )
 from .external_storage import (
     ExternalStorage,
@@ -140,6 +158,23 @@ from .webhooks.webhooks import (
     WebhooksWithStreamingResponse,
     AsyncWebhooksWithStreamingResponse,
 )
+from .api_key_expiry_policy import (
+    APIKeyExpiryPolicy,
+    AsyncAPIKeyExpiryPolicy,
+    APIKeyExpiryPolicyWithRawResponse,
+    AsyncAPIKeyExpiryPolicyWithRawResponse,
+    APIKeyExpiryPolicyWithStreamingResponse,
+    AsyncAPIKeyExpiryPolicyWithStreamingResponse,
+)
+from .service_tier_settings import (
+    ServiceTierSettings,
+    AsyncServiceTierSettings,
+    ServiceTierSettingsWithRawResponse,
+    AsyncServiceTierSettingsWithRawResponse,
+    ServiceTierSettingsWithStreamingResponse,
+    AsyncServiceTierSettingsWithStreamingResponse,
+)
+from ....types.admin.organization_profile import OrganizationProfile
 from .workload_identity_providers.workload_identity_providers import (
     WorkloadIdentityProviders,
     AsyncWorkloadIdentityProviders,
@@ -219,8 +254,20 @@ class Organization(SyncAPIResource):
         return Health(self._client)
 
     @cached_property
+    def service_tier_settings(self) -> ServiceTierSettings:
+        return ServiceTierSettings(self._client)
+
+    @cached_property
+    def api_key_settings(self) -> APIKeySettings:
+        return APIKeySettings(self._client)
+
+    @cached_property
     def text_watermarking(self) -> TextWatermarking:
         return TextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicy:
+        return APIKeyExpiryPolicy(self._client)
 
     @cached_property
     def webhooks(self) -> Webhooks:
@@ -244,6 +291,129 @@ class Organization(SyncAPIResource):
         For more information, see https://www.github.com/openai/openai-python#with_streaming_response
         """
         return OrganizationWithStreamingResponse(self)
+
+    def retrieve(
+        self,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        """Retrieve the organization bound to the Admin API key.
+
+        Requires
+        organization.read.
+        """
+        return self._get(
+            "/organization",
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security={"admin_api_key_auth": True},
+            ),
+            cast_to=OrganizationProfile,
+        )
+
+    @overload
+    def update(
+        self,
+        *,
+        title: str,
+        description: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        """Update the organization bound to the Admin API key.
+
+        Requires organization.write.
+
+        Args:
+          title: Organization display name, with at least one non-whitespace character.
+
+          description: Organization description. Send an empty string to clear it.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        ...
+
+    @overload
+    def update(
+        self,
+        *,
+        description: str,
+        title: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        """Update the organization bound to the Admin API key.
+
+        Requires organization.write.
+
+        Args:
+          description: Organization description. Send an empty string to clear it.
+
+          title: Organization display name, with at least one non-whitespace character.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        ...
+
+    @required_args(["title"], ["description"])
+    def update(
+        self,
+        *,
+        title: str | Omit = omit,
+        description: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        return self._post(
+            "/organization",
+            body=maybe_transform(
+                {
+                    "title": title,
+                    "description": description,
+                },
+                organization_update_params.OrganizationUpdateParams,
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security={"admin_api_key_auth": True},
+            ),
+            cast_to=OrganizationProfile,
+        )
 
 
 class AsyncOrganization(AsyncAPIResource):
@@ -313,8 +483,20 @@ class AsyncOrganization(AsyncAPIResource):
         return AsyncHealth(self._client)
 
     @cached_property
+    def service_tier_settings(self) -> AsyncServiceTierSettings:
+        return AsyncServiceTierSettings(self._client)
+
+    @cached_property
+    def api_key_settings(self) -> AsyncAPIKeySettings:
+        return AsyncAPIKeySettings(self._client)
+
+    @cached_property
     def text_watermarking(self) -> AsyncTextWatermarking:
         return AsyncTextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicy:
+        return AsyncAPIKeyExpiryPolicy(self._client)
 
     @cached_property
     def webhooks(self) -> AsyncWebhooks:
@@ -339,10 +521,140 @@ class AsyncOrganization(AsyncAPIResource):
         """
         return AsyncOrganizationWithStreamingResponse(self)
 
+    async def retrieve(
+        self,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        """Retrieve the organization bound to the Admin API key.
+
+        Requires
+        organization.read.
+        """
+        return await self._get(
+            "/organization",
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security={"admin_api_key_auth": True},
+            ),
+            cast_to=OrganizationProfile,
+        )
+
+    @overload
+    async def update(
+        self,
+        *,
+        title: str,
+        description: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        """Update the organization bound to the Admin API key.
+
+        Requires organization.write.
+
+        Args:
+          title: Organization display name, with at least one non-whitespace character.
+
+          description: Organization description. Send an empty string to clear it.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        ...
+
+    @overload
+    async def update(
+        self,
+        *,
+        description: str,
+        title: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        """Update the organization bound to the Admin API key.
+
+        Requires organization.write.
+
+        Args:
+          description: Organization description. Send an empty string to clear it.
+
+          title: Organization display name, with at least one non-whitespace character.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        ...
+
+    @required_args(["title"], ["description"])
+    async def update(
+        self,
+        *,
+        title: str | Omit = omit,
+        description: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> OrganizationProfile:
+        return await self._post(
+            "/organization",
+            body=await async_maybe_transform(
+                {
+                    "title": title,
+                    "description": description,
+                },
+                organization_update_params.OrganizationUpdateParams,
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                security={"admin_api_key_auth": True},
+            ),
+            cast_to=OrganizationProfile,
+        )
+
 
 class OrganizationWithRawResponse:
     def __init__(self, organization: Organization) -> None:
         self._organization = organization
+
+        self.retrieve = _legacy_response.to_raw_response_wrapper(
+            organization.retrieve,
+        )
+        self.update = _legacy_response.to_raw_response_wrapper(
+            organization.update,
+        )
 
     @cached_property
     def audit_logs(self) -> AuditLogsWithRawResponse:
@@ -410,8 +722,20 @@ class OrganizationWithRawResponse:
         return HealthWithRawResponse(self._organization.health)
 
     @cached_property
+    def service_tier_settings(self) -> ServiceTierSettingsWithRawResponse:
+        return ServiceTierSettingsWithRawResponse(self._organization.service_tier_settings)
+
+    @cached_property
+    def api_key_settings(self) -> APIKeySettingsWithRawResponse:
+        return APIKeySettingsWithRawResponse(self._organization.api_key_settings)
+
+    @cached_property
     def text_watermarking(self) -> TextWatermarkingWithRawResponse:
         return TextWatermarkingWithRawResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithRawResponse:
+        return APIKeyExpiryPolicyWithRawResponse(self._organization.api_key_expiry_policy)
 
     @cached_property
     def webhooks(self) -> WebhooksWithRawResponse:
@@ -421,6 +745,13 @@ class OrganizationWithRawResponse:
 class AsyncOrganizationWithRawResponse:
     def __init__(self, organization: AsyncOrganization) -> None:
         self._organization = organization
+
+        self.retrieve = _legacy_response.async_to_raw_response_wrapper(
+            organization.retrieve,
+        )
+        self.update = _legacy_response.async_to_raw_response_wrapper(
+            organization.update,
+        )
 
     @cached_property
     def audit_logs(self) -> AsyncAuditLogsWithRawResponse:
@@ -488,8 +819,20 @@ class AsyncOrganizationWithRawResponse:
         return AsyncHealthWithRawResponse(self._organization.health)
 
     @cached_property
+    def service_tier_settings(self) -> AsyncServiceTierSettingsWithRawResponse:
+        return AsyncServiceTierSettingsWithRawResponse(self._organization.service_tier_settings)
+
+    @cached_property
+    def api_key_settings(self) -> AsyncAPIKeySettingsWithRawResponse:
+        return AsyncAPIKeySettingsWithRawResponse(self._organization.api_key_settings)
+
+    @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
         return AsyncTextWatermarkingWithRawResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithRawResponse:
+        return AsyncAPIKeyExpiryPolicyWithRawResponse(self._organization.api_key_expiry_policy)
 
     @cached_property
     def webhooks(self) -> AsyncWebhooksWithRawResponse:
@@ -499,6 +842,13 @@ class AsyncOrganizationWithRawResponse:
 class OrganizationWithStreamingResponse:
     def __init__(self, organization: Organization) -> None:
         self._organization = organization
+
+        self.retrieve = to_streamed_response_wrapper(
+            organization.retrieve,
+        )
+        self.update = to_streamed_response_wrapper(
+            organization.update,
+        )
 
     @cached_property
     def audit_logs(self) -> AuditLogsWithStreamingResponse:
@@ -566,8 +916,20 @@ class OrganizationWithStreamingResponse:
         return HealthWithStreamingResponse(self._organization.health)
 
     @cached_property
+    def service_tier_settings(self) -> ServiceTierSettingsWithStreamingResponse:
+        return ServiceTierSettingsWithStreamingResponse(self._organization.service_tier_settings)
+
+    @cached_property
+    def api_key_settings(self) -> APIKeySettingsWithStreamingResponse:
+        return APIKeySettingsWithStreamingResponse(self._organization.api_key_settings)
+
+    @cached_property
     def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
         return TextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithStreamingResponse:
+        return APIKeyExpiryPolicyWithStreamingResponse(self._organization.api_key_expiry_policy)
 
     @cached_property
     def webhooks(self) -> WebhooksWithStreamingResponse:
@@ -577,6 +939,13 @@ class OrganizationWithStreamingResponse:
 class AsyncOrganizationWithStreamingResponse:
     def __init__(self, organization: AsyncOrganization) -> None:
         self._organization = organization
+
+        self.retrieve = async_to_streamed_response_wrapper(
+            organization.retrieve,
+        )
+        self.update = async_to_streamed_response_wrapper(
+            organization.update,
+        )
 
     @cached_property
     def audit_logs(self) -> AsyncAuditLogsWithStreamingResponse:
@@ -644,8 +1013,20 @@ class AsyncOrganizationWithStreamingResponse:
         return AsyncHealthWithStreamingResponse(self._organization.health)
 
     @cached_property
+    def service_tier_settings(self) -> AsyncServiceTierSettingsWithStreamingResponse:
+        return AsyncServiceTierSettingsWithStreamingResponse(self._organization.service_tier_settings)
+
+    @cached_property
+    def api_key_settings(self) -> AsyncAPIKeySettingsWithStreamingResponse:
+        return AsyncAPIKeySettingsWithStreamingResponse(self._organization.api_key_settings)
+
+    @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
         return AsyncTextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithStreamingResponse:
+        return AsyncAPIKeyExpiryPolicyWithStreamingResponse(self._organization.api_key_expiry_policy)
 
     @cached_property
     def webhooks(self) -> AsyncWebhooksWithStreamingResponse:

@@ -40,7 +40,10 @@ class Frame(BaseModel):
 
 
 class PromptCacheBreakpoint(BaseModel):
-    """Marks the end of the prompt prefix through all frames and audio in this read."""
+    """Marks the exact end of a reusable prompt prefix.
+
+    When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+    """
 
     mode: Literal["explicit"]
     """The breakpoint mode. Always `explicit`."""
@@ -63,4 +66,8 @@ class ResponseVideoMediaInput(BaseModel):
     """
 
     prompt_cache_breakpoint: Optional[PromptCacheBreakpoint] = None
-    """Marks the end of the prompt prefix through all frames and audio in this read."""
+    """Marks the exact end of a reusable prompt prefix.
+
+    When `ttl` is omitted, the breakpoint inherits the request's
+    `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+    """

@@ -1,5 +1,6 @@
 # File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
 
+from typing import Dict, Optional
 from typing_extensions import Literal
 
 from ..._models import BaseModel
@@ -13,6 +14,9 @@ class Data(BaseModel):
 
     type: Literal["webrtc"]
     """The session transport."""
+
+    app: Optional[Dict[str, object]] = None
+    """Opaque application data supplied on the activated Instant Connect ticket."""
 
 
 class LiveTransportConnectedWebhookEvent(BaseModel):
