@@ -2,22 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Union, Optional
+from typing import Union, Iterable, Optional
 from typing_extensions import Literal, Required, TypedDict
 
 from .._types import FileTypes, SequenceNotStr
 from .image_model import ImageModel
 
-__all__ = ["ImageEditParamsBase", "Svg", "SvgReasoning", "ImageEditParamsNonStreaming", "ImageEditParamsStreaming"]
+__all__ = [
+    "ImageEditParamsBase",
+    "Image",
+    "Svg",
+    "SvgReasoning",
+    "ImageEditParamsNonStreaming",
+    "ImageEditParamsStreaming",
+]
 
 
 class ImageEditParamsBase(TypedDict, total=False):
-    image: Required[Union[FileTypes, SequenceNotStr[FileTypes]]]
-    """Supply up to 16 input images.
-
-    Each must be a PNG, WebP, or JPEG file smaller than 50 MB.
-    """
-
     prompt: Required[str]
     """A text description of the desired image(s).
 
@@ -45,6 +46,12 @@ class ImageEditParamsBase(TypedDict, total=False):
     the reference image, independently of the SVG author's reasoning.
     """
 
+    encrypted_edit_state: str
+    """To help preserve details, send the latest image and its edit state unchanged.
+
+    Put that image first.
+    """
+
     frame_count: Optional[int]
     """Number of frames for GIF output.
 
@@ -61,6 +68,20 @@ class ImageEditParamsBase(TypedDict, total=False):
     Defaults to 200 when omitted. GIF output rounds to the nearest 10 ms and caps
     the encoded delay at 655,350 ms per frame. Only supported with
     output_format=gif.
+    """
+
+    image: Union[FileTypes, SequenceNotStr[FileTypes]]
+    """Supply up to 16 input images.
+
+    Each must be a PNG, WebP, or JPEG file smaller than 50 MB.
+    """
+
+    images: Iterable[Image]
+    """The images to edit.
+
+    This field is required unless you continue a stored edit with
+    `previous_request_id`. For a standard edit, you can provide up to 16 images as
+    URLs, base64 data URLs, or file IDs.
     """
 
     input_fidelity: Optional[Literal["high", "low"]]
@@ -138,6 +159,15 @@ class ImageEditParamsBase(TypedDict, total=False):
     are generated if the full image is generated more quickly.
     """
 
+    previous_request_id: str
+    """
+    To continue a stored edit in the same project, use the value of its
+    `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+    `images` to reuse the stored images. Your organization must have access to
+    stored edits. If Zero Data Retention (ZDR) applies to your organization or
+    project, the API ignores `previous_request_id` and requires `images`.
+    """
+
     quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]]
     """Output quality defaults to `auto`.
 
@@ -182,6 +212,19 @@ class ImageEditParamsBase(TypedDict, total=False):
       compatibility. Check the selected GPT image model's supported sizes.
     """
 
+    store: bool
+    """
+    Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+    When stored edits are enabled, the API saves eligible first edits on
+    `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+    `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+    days after the first saved edit.
+
+    If Zero Data Retention (ZDR) applies to your organization or project, the API
+    ignores `store` and does not save the edit.
+    """
+
     svg: Optional[Svg]
     """Selects the author model and reasoning effort for `output_format=svg`.
 
@@ -197,6 +240,19 @@ class ImageEditParamsBase(TypedDict, total=False):
     `safety_identifier` is omitted, null, or empty.
     [Learn more](https://developers.openai.com/api/docs/guides/safety-best-practices#implement-safety-identifiers).
     """
+
+
+class Image(TypedDict, total=False):
+    """
+    Reference an input image by either URL or uploaded file ID.
+    Provide exactly one of `image_url` or `file_id`.
+    """
+
+    file_id: str
+    """The File API ID of an uploaded image to use as input."""
+
+    image_url: str
+    """A fully qualified URL or base64-encoded data URL."""
 
 
 class SvgReasoning(TypedDict, total=False):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import typing_extensions
-from typing import Union, Mapping, Optional, cast
+from typing import Union, Mapping, Iterable, Optional, cast
 from typing_extensions import Literal, overload
 
 import httpx2
@@ -149,12 +149,14 @@ class Images(SyncAPIResource):
     def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -164,11 +166,13 @@ class Images(SyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         stream: Optional[Literal[False]] | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
@@ -185,9 +189,6 @@ class Images(SyncAPIResource):
         This endpoint supports GPT Image models.
 
         Args:
-          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
-              than 50 MB.
-
           prompt: A text description of the desired image(s). The maximum length is 32000
               characters for the GPT image models.
 
@@ -205,6 +206,9 @@ class Images(SyncAPIResource):
               the image model's configured default when omitted. For SVG output, controls the
               reference image, independently of the SVG author's reasoning.
 
+          encrypted_edit_state: To help preserve details, send the latest image and its edit state unchanged.
+              Put that image first.
+
           frame_count: Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to
               9 when omitted. Only supported with output_format=gif. The requested size must
               satisfy the selected model's GIF size limits. GIF output does not support
@@ -214,6 +218,13 @@ class Images(SyncAPIResource):
           frame_duration_ms: Requested delay per GIF frame, in milliseconds. Defaults to 200 when omitted.
               GIF output rounds to the nearest 10 ms and caps the encoded delay at 655,350 ms
               per frame. Only supported with output_format=gif.
+
+          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
+              than 50 MB.
+
+          images: The images to edit. This field is required unless you continue a stored edit
+              with `previous_request_id`. For a standard edit, you can provide up to 16 images
+              as URLs, base64 data URLs, or file IDs.
 
           input_fidelity: Legacy control for matching the style and features of input images. Omit this
               parameter for GPT Image 2 and later.
@@ -264,6 +275,12 @@ class Images(SyncAPIResource):
               Note that the final image may be sent before the full number of partial images
               are generated if the full image is generated more quickly.
 
+          previous_request_id: To continue a stored edit in the same project, use the value of its
+              `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+              `images` to reuse the stored images. Your organization must have access to
+              stored edits. If Zero Data Retention (ZDR) applies to your organization or
+              project, the API ignores `previous_request_id` and requires `images`.
+
           quality: Output quality defaults to `auto`. Choose `low`, `medium`, or `high`. GPT Image
               2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
 
@@ -295,6 +312,16 @@ class Images(SyncAPIResource):
               - "256x256", "512x512": This legacy size suggestion is retained for SDK
                 compatibility. Check the selected GPT image model's supported sizes.
 
+          store: Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+              When stored edits are enabled, the API saves eligible first edits on
+              `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+              `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+              days after the first saved edit.
+
+              If Zero Data Retention (ZDR) applies to your organization or project, the API
+              ignores `store` and does not save the edit.
+
           stream: Edit the image in streaming mode. Defaults to `false`. See the
               [Image generation guide](https://developers.openai.com/api/docs/guides/image-generation)
               for more information.
@@ -323,13 +350,15 @@ class Images(SyncAPIResource):
     def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         stream: Literal[True],
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -339,11 +368,13 @@ class Images(SyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -359,9 +390,6 @@ class Images(SyncAPIResource):
         This endpoint supports GPT Image models.
 
         Args:
-          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
-              than 50 MB.
-
           prompt: A text description of the desired image(s). The maximum length is 32000
               characters for the GPT image models.
 
@@ -383,6 +411,9 @@ class Images(SyncAPIResource):
               the image model's configured default when omitted. For SVG output, controls the
               reference image, independently of the SVG author's reasoning.
 
+          encrypted_edit_state: To help preserve details, send the latest image and its edit state unchanged.
+              Put that image first.
+
           frame_count: Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to
               9 when omitted. Only supported with output_format=gif. The requested size must
               satisfy the selected model's GIF size limits. GIF output does not support
@@ -392,6 +423,13 @@ class Images(SyncAPIResource):
           frame_duration_ms: Requested delay per GIF frame, in milliseconds. Defaults to 200 when omitted.
               GIF output rounds to the nearest 10 ms and caps the encoded delay at 655,350 ms
               per frame. Only supported with output_format=gif.
+
+          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
+              than 50 MB.
+
+          images: The images to edit. This field is required unless you continue a stored edit
+              with `previous_request_id`. For a standard edit, you can provide up to 16 images
+              as URLs, base64 data URLs, or file IDs.
 
           input_fidelity: Legacy control for matching the style and features of input images. Omit this
               parameter for GPT Image 2 and later.
@@ -442,6 +480,12 @@ class Images(SyncAPIResource):
               Note that the final image may be sent before the full number of partial images
               are generated if the full image is generated more quickly.
 
+          previous_request_id: To continue a stored edit in the same project, use the value of its
+              `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+              `images` to reuse the stored images. Your organization must have access to
+              stored edits. If Zero Data Retention (ZDR) applies to your organization or
+              project, the API ignores `previous_request_id` and requires `images`.
+
           quality: Output quality defaults to `auto`. Choose `low`, `medium`, or `high`. GPT Image
               2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
 
@@ -472,6 +516,16 @@ class Images(SyncAPIResource):
 
               - "256x256", "512x512": This legacy size suggestion is retained for SDK
                 compatibility. Check the selected GPT image model's supported sizes.
+
+          store: Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+              When stored edits are enabled, the API saves eligible first edits on
+              `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+              `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+              days after the first saved edit.
+
+              If Zero Data Retention (ZDR) applies to your organization or project, the API
+              ignores `store` and does not save the edit.
 
           svg: Selects the author model and reasoning effort for `output_format=svg`. Supply
               `svg.model` when SVG model selection is enabled. Otherwise, omit this object.
@@ -497,13 +551,15 @@ class Images(SyncAPIResource):
     def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         stream: bool,
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -513,11 +569,13 @@ class Images(SyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -533,9 +591,6 @@ class Images(SyncAPIResource):
         This endpoint supports GPT Image models.
 
         Args:
-          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
-              than 50 MB.
-
           prompt: A text description of the desired image(s). The maximum length is 32000
               characters for the GPT image models.
 
@@ -557,6 +612,9 @@ class Images(SyncAPIResource):
               the image model's configured default when omitted. For SVG output, controls the
               reference image, independently of the SVG author's reasoning.
 
+          encrypted_edit_state: To help preserve details, send the latest image and its edit state unchanged.
+              Put that image first.
+
           frame_count: Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to
               9 when omitted. Only supported with output_format=gif. The requested size must
               satisfy the selected model's GIF size limits. GIF output does not support
@@ -566,6 +624,13 @@ class Images(SyncAPIResource):
           frame_duration_ms: Requested delay per GIF frame, in milliseconds. Defaults to 200 when omitted.
               GIF output rounds to the nearest 10 ms and caps the encoded delay at 655,350 ms
               per frame. Only supported with output_format=gif.
+
+          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
+              than 50 MB.
+
+          images: The images to edit. This field is required unless you continue a stored edit
+              with `previous_request_id`. For a standard edit, you can provide up to 16 images
+              as URLs, base64 data URLs, or file IDs.
 
           input_fidelity: Legacy control for matching the style and features of input images. Omit this
               parameter for GPT Image 2 and later.
@@ -616,6 +681,12 @@ class Images(SyncAPIResource):
               Note that the final image may be sent before the full number of partial images
               are generated if the full image is generated more quickly.
 
+          previous_request_id: To continue a stored edit in the same project, use the value of its
+              `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+              `images` to reuse the stored images. Your organization must have access to
+              stored edits. If Zero Data Retention (ZDR) applies to your organization or
+              project, the API ignores `previous_request_id` and requires `images`.
+
           quality: Output quality defaults to `auto`. Choose `low`, `medium`, or `high`. GPT Image
               2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
 
@@ -647,6 +718,16 @@ class Images(SyncAPIResource):
               - "256x256", "512x512": This legacy size suggestion is retained for SDK
                 compatibility. Check the selected GPT image model's supported sizes.
 
+          store: Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+              When stored edits are enabled, the API saves eligible first edits on
+              `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+              `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+              days after the first saved edit.
+
+              If Zero Data Retention (ZDR) applies to your organization or project, the API
+              ignores `store` and does not save the edit.
+
           svg: Selects the author model and reasoning effort for `output_format=svg`. Supply
               `svg.model` when SVG model selection is enabled. Otherwise, omit this object.
               SVG output requires `n=1` and cannot use streaming, partial images, or output
@@ -667,16 +748,18 @@ class Images(SyncAPIResource):
         """
         ...
 
-    @required_args(["image", "prompt"], ["image", "prompt", "stream"])
+    @required_args(["prompt"], ["prompt", "stream"])
     def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -686,11 +769,13 @@ class Images(SyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         stream: Optional[Literal[False]] | Literal[True] | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
@@ -703,12 +788,14 @@ class Images(SyncAPIResource):
     ) -> ImagesResponse | Stream[ImageEditStreamEvent]:
         body = deepcopy_with_paths(
             {
-                "image": image,
                 "prompt": prompt,
                 "background": background,
                 "complexity": complexity,
+                "encrypted_edit_state": encrypted_edit_state,
                 "frame_count": frame_count,
                 "frame_duration_ms": frame_duration_ms,
+                "image": image,
+                "images": images,
                 "input_fidelity": input_fidelity,
                 "markup": markup,
                 "mask": mask,
@@ -718,10 +805,12 @@ class Images(SyncAPIResource):
                 "output_compression": output_compression,
                 "output_format": output_format,
                 "partial_images": partial_images,
+                "previous_request_id": previous_request_id,
                 "quality": quality,
                 "response_format": response_format,
                 "safety_identifier": safety_identifier,
                 "size": size,
+                "store": store,
                 "stream": stream,
                 "svg": svg,
                 "user": user,
@@ -731,10 +820,11 @@ class Images(SyncAPIResource):
         files = extract_files(
             cast(Mapping[str, object], body), paths=[["image"], ["image", "<array>"], ["markup"], ["mask"]]
         )
-        # It should be noted that the actual Content-Type header that will be
-        # sent to the server will contain a `boundary` parameter, e.g.
-        # multipart/form-data; boundary=---abc--
-        extra_headers = {"Content-Type": "multipart/form-data", **(extra_headers or {})}
+        if files:
+            # It should be noted that the actual Content-Type header that will be
+            # sent to the server will contain a `boundary` parameter, e.g.
+            # multipart/form-data; boundary=---abc--
+            extra_headers = {"Content-Type": "multipart/form-data", **(extra_headers or {})}
         return self._post(
             "/images/edits",
             body=maybe_transform(
@@ -1448,12 +1538,14 @@ class AsyncImages(AsyncAPIResource):
     async def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -1463,11 +1555,13 @@ class AsyncImages(AsyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         stream: Optional[Literal[False]] | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
@@ -1484,9 +1578,6 @@ class AsyncImages(AsyncAPIResource):
         This endpoint supports GPT Image models.
 
         Args:
-          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
-              than 50 MB.
-
           prompt: A text description of the desired image(s). The maximum length is 32000
               characters for the GPT image models.
 
@@ -1504,6 +1595,9 @@ class AsyncImages(AsyncAPIResource):
               the image model's configured default when omitted. For SVG output, controls the
               reference image, independently of the SVG author's reasoning.
 
+          encrypted_edit_state: To help preserve details, send the latest image and its edit state unchanged.
+              Put that image first.
+
           frame_count: Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to
               9 when omitted. Only supported with output_format=gif. The requested size must
               satisfy the selected model's GIF size limits. GIF output does not support
@@ -1513,6 +1607,13 @@ class AsyncImages(AsyncAPIResource):
           frame_duration_ms: Requested delay per GIF frame, in milliseconds. Defaults to 200 when omitted.
               GIF output rounds to the nearest 10 ms and caps the encoded delay at 655,350 ms
               per frame. Only supported with output_format=gif.
+
+          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
+              than 50 MB.
+
+          images: The images to edit. This field is required unless you continue a stored edit
+              with `previous_request_id`. For a standard edit, you can provide up to 16 images
+              as URLs, base64 data URLs, or file IDs.
 
           input_fidelity: Legacy control for matching the style and features of input images. Omit this
               parameter for GPT Image 2 and later.
@@ -1563,6 +1664,12 @@ class AsyncImages(AsyncAPIResource):
               Note that the final image may be sent before the full number of partial images
               are generated if the full image is generated more quickly.
 
+          previous_request_id: To continue a stored edit in the same project, use the value of its
+              `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+              `images` to reuse the stored images. Your organization must have access to
+              stored edits. If Zero Data Retention (ZDR) applies to your organization or
+              project, the API ignores `previous_request_id` and requires `images`.
+
           quality: Output quality defaults to `auto`. Choose `low`, `medium`, or `high`. GPT Image
               2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
 
@@ -1594,6 +1701,16 @@ class AsyncImages(AsyncAPIResource):
               - "256x256", "512x512": This legacy size suggestion is retained for SDK
                 compatibility. Check the selected GPT image model's supported sizes.
 
+          store: Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+              When stored edits are enabled, the API saves eligible first edits on
+              `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+              `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+              days after the first saved edit.
+
+              If Zero Data Retention (ZDR) applies to your organization or project, the API
+              ignores `store` and does not save the edit.
+
           stream: Edit the image in streaming mode. Defaults to `false`. See the
               [Image generation guide](https://developers.openai.com/api/docs/guides/image-generation)
               for more information.
@@ -1622,13 +1739,15 @@ class AsyncImages(AsyncAPIResource):
     async def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         stream: Literal[True],
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -1638,11 +1757,13 @@ class AsyncImages(AsyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -1658,9 +1779,6 @@ class AsyncImages(AsyncAPIResource):
         This endpoint supports GPT Image models.
 
         Args:
-          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
-              than 50 MB.
-
           prompt: A text description of the desired image(s). The maximum length is 32000
               characters for the GPT image models.
 
@@ -1682,6 +1800,9 @@ class AsyncImages(AsyncAPIResource):
               the image model's configured default when omitted. For SVG output, controls the
               reference image, independently of the SVG author's reasoning.
 
+          encrypted_edit_state: To help preserve details, send the latest image and its edit state unchanged.
+              Put that image first.
+
           frame_count: Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to
               9 when omitted. Only supported with output_format=gif. The requested size must
               satisfy the selected model's GIF size limits. GIF output does not support
@@ -1691,6 +1812,13 @@ class AsyncImages(AsyncAPIResource):
           frame_duration_ms: Requested delay per GIF frame, in milliseconds. Defaults to 200 when omitted.
               GIF output rounds to the nearest 10 ms and caps the encoded delay at 655,350 ms
               per frame. Only supported with output_format=gif.
+
+          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
+              than 50 MB.
+
+          images: The images to edit. This field is required unless you continue a stored edit
+              with `previous_request_id`. For a standard edit, you can provide up to 16 images
+              as URLs, base64 data URLs, or file IDs.
 
           input_fidelity: Legacy control for matching the style and features of input images. Omit this
               parameter for GPT Image 2 and later.
@@ -1741,6 +1869,12 @@ class AsyncImages(AsyncAPIResource):
               Note that the final image may be sent before the full number of partial images
               are generated if the full image is generated more quickly.
 
+          previous_request_id: To continue a stored edit in the same project, use the value of its
+              `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+              `images` to reuse the stored images. Your organization must have access to
+              stored edits. If Zero Data Retention (ZDR) applies to your organization or
+              project, the API ignores `previous_request_id` and requires `images`.
+
           quality: Output quality defaults to `auto`. Choose `low`, `medium`, or `high`. GPT Image
               2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
 
@@ -1771,6 +1905,16 @@ class AsyncImages(AsyncAPIResource):
 
               - "256x256", "512x512": This legacy size suggestion is retained for SDK
                 compatibility. Check the selected GPT image model's supported sizes.
+
+          store: Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+              When stored edits are enabled, the API saves eligible first edits on
+              `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+              `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+              days after the first saved edit.
+
+              If Zero Data Retention (ZDR) applies to your organization or project, the API
+              ignores `store` and does not save the edit.
 
           svg: Selects the author model and reasoning effort for `output_format=svg`. Supply
               `svg.model` when SVG model selection is enabled. Otherwise, omit this object.
@@ -1796,13 +1940,15 @@ class AsyncImages(AsyncAPIResource):
     async def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         stream: bool,
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -1812,11 +1958,13 @@ class AsyncImages(AsyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -1832,9 +1980,6 @@ class AsyncImages(AsyncAPIResource):
         This endpoint supports GPT Image models.
 
         Args:
-          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
-              than 50 MB.
-
           prompt: A text description of the desired image(s). The maximum length is 32000
               characters for the GPT image models.
 
@@ -1856,6 +2001,9 @@ class AsyncImages(AsyncAPIResource):
               the image model's configured default when omitted. For SVG output, controls the
               reference image, independently of the SVG author's reasoning.
 
+          encrypted_edit_state: To help preserve details, send the latest image and its edit state unchanged.
+              Put that image first.
+
           frame_count: Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to
               9 when omitted. Only supported with output_format=gif. The requested size must
               satisfy the selected model's GIF size limits. GIF output does not support
@@ -1865,6 +2013,13 @@ class AsyncImages(AsyncAPIResource):
           frame_duration_ms: Requested delay per GIF frame, in milliseconds. Defaults to 200 when omitted.
               GIF output rounds to the nearest 10 ms and caps the encoded delay at 655,350 ms
               per frame. Only supported with output_format=gif.
+
+          image: Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller
+              than 50 MB.
+
+          images: The images to edit. This field is required unless you continue a stored edit
+              with `previous_request_id`. For a standard edit, you can provide up to 16 images
+              as URLs, base64 data URLs, or file IDs.
 
           input_fidelity: Legacy control for matching the style and features of input images. Omit this
               parameter for GPT Image 2 and later.
@@ -1915,6 +2070,12 @@ class AsyncImages(AsyncAPIResource):
               Note that the final image may be sent before the full number of partial images
               are generated if the full image is generated more quickly.
 
+          previous_request_id: To continue a stored edit in the same project, use the value of its
+              `x-request-id` response header. Send a new `prompt` in a JSON request. Omit
+              `images` to reuse the stored images. Your organization must have access to
+              stored edits. If Zero Data Retention (ZDR) applies to your organization or
+              project, the API ignores `previous_request_id` and requires `images`.
+
           quality: Output quality defaults to `auto`. Choose `low`, `medium`, or `high`. GPT Image
               2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
 
@@ -1946,6 +2107,16 @@ class AsyncImages(AsyncAPIResource):
               - "256x256", "512x512": This legacy size suggestion is retained for SDK
                 compatibility. Check the selected GPT image model's supported sizes.
 
+          store: Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+              When stored edits are enabled, the API saves eligible first edits on
+              `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set
+              `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30
+              days after the first saved edit.
+
+              If Zero Data Retention (ZDR) applies to your organization or project, the API
+              ignores `store` and does not save the edit.
+
           svg: Selects the author model and reasoning effort for `output_format=svg`. Supply
               `svg.model` when SVG model selection is enabled. Otherwise, omit this object.
               SVG output requires `n=1` and cannot use streaming, partial images, or output
@@ -1966,16 +2137,18 @@ class AsyncImages(AsyncAPIResource):
         """
         ...
 
-    @required_args(["image", "prompt"], ["image", "prompt", "stream"])
+    @required_args(["prompt"], ["prompt", "stream"])
     async def edit(
         self,
         *,
-        image: Union[FileTypes, SequenceNotStr[FileTypes]],
         prompt: str,
         background: Optional[Literal["transparent", "opaque", "auto"]] | Omit = omit,
         complexity: Optional[Literal["low", "medium", "high"]] | Omit = omit,
+        encrypted_edit_state: str | Omit = omit,
         frame_count: Optional[int] | Omit = omit,
         frame_duration_ms: Optional[int] | Omit = omit,
+        image: Union[FileTypes, SequenceNotStr[FileTypes]] | Omit = omit,
+        images: Iterable[image_edit_params.Image] | Omit = omit,
         input_fidelity: Optional[Literal["high", "low"]] | Omit = omit,
         markup: FileTypes | Omit = omit,
         mask: FileTypes | Omit = omit,
@@ -1985,11 +2158,13 @@ class AsyncImages(AsyncAPIResource):
         output_compression: Optional[int] | Omit = omit,
         output_format: Optional[Literal["png", "webp", "jpeg", "gif", "svg"]] | Omit = omit,
         partial_images: Optional[int] | Omit = omit,
+        previous_request_id: str | Omit = omit,
         quality: Optional[Literal["low", "medium", "high", "xhigh", "max", "auto", "standard"]] | Omit = omit,
         response_format: Optional[Literal["url", "b64_json"]] | Omit = omit,
         safety_identifier: Optional[str] | Omit = omit,
         size: Union[str, Literal["1024x1024", "1536x1024", "1024x1536", "auto", "256x256", "512x512"], None]
         | Omit = omit,
+        store: bool | Omit = omit,
         stream: Optional[Literal[False]] | Literal[True] | Omit = omit,
         svg: Optional[image_edit_params.Svg] | Omit = omit,
         user: str | Omit = omit,
@@ -2002,12 +2177,14 @@ class AsyncImages(AsyncAPIResource):
     ) -> ImagesResponse | AsyncStream[ImageEditStreamEvent]:
         body = deepcopy_with_paths(
             {
-                "image": image,
                 "prompt": prompt,
                 "background": background,
                 "complexity": complexity,
+                "encrypted_edit_state": encrypted_edit_state,
                 "frame_count": frame_count,
                 "frame_duration_ms": frame_duration_ms,
+                "image": image,
+                "images": images,
                 "input_fidelity": input_fidelity,
                 "markup": markup,
                 "mask": mask,
@@ -2017,10 +2194,12 @@ class AsyncImages(AsyncAPIResource):
                 "output_compression": output_compression,
                 "output_format": output_format,
                 "partial_images": partial_images,
+                "previous_request_id": previous_request_id,
                 "quality": quality,
                 "response_format": response_format,
                 "safety_identifier": safety_identifier,
                 "size": size,
+                "store": store,
                 "stream": stream,
                 "svg": svg,
                 "user": user,
@@ -2030,10 +2209,11 @@ class AsyncImages(AsyncAPIResource):
         files = extract_files(
             cast(Mapping[str, object], body), paths=[["image"], ["image", "<array>"], ["markup"], ["mask"]]
         )
-        # It should be noted that the actual Content-Type header that will be
-        # sent to the server will contain a `boundary` parameter, e.g.
-        # multipart/form-data; boundary=---abc--
-        extra_headers = {"Content-Type": "multipart/form-data", **(extra_headers or {})}
+        if files:
+            # It should be noted that the actual Content-Type header that will be
+            # sent to the server will contain a `boundary` parameter, e.g.
+            # multipart/form-data; boundary=---abc--
+            extra_headers = {"Content-Type": "multipart/form-data", **(extra_headers or {})}
         return await self._post(
             "/images/edits",
             body=await async_maybe_transform(

@@ -8916,6 +8916,16 @@ paths:
               prompt: Add a watercolor effect to this image
               size: 1024x1024
               quality: high
+              previous_request_id: req_123
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditImageBodyJsonParam'
+            example:
+              model: gpt-image-2.6-flare
+              prompt: Add a watercolor effect to this image
+              size: 1024x1024
+              quality: high
+              previous_request_id: req_123
       responses:
         '200':
           description: OK
@@ -48422,6 +48432,8 @@ components:
           description: A text description of the desired image(s). The maximum length is 32000 characters for the GPT image models.
           type: string
           example: A cute baby sea otter wearing a beret
+        encrypted_edit_state:
+          $ref: '#/components/schemas/encrypted_edit_state'
         mask:
           description: An additional image whose fully transparent areas (e.g. where alpha is zero) indicate where `image` should be edited. If there are multiple images provided, the mask will be applied on the first image. Must be a valid PNG file, less than 4MB, and have the same dimensions as `image`.
           type: string
@@ -48614,9 +48626,21 @@ components:
           $ref: '#/components/schemas/ImageModeration'
           default: auto
           description: Controls content filtering for GPT Image edits. Use `auto` for standard filtering or `low` for less restrictive filtering.
+        previous_request_id:
+          $ref: '#/components/schemas/previous_request_id'
+        store:
+          $ref: '#/components/schemas/ImageEditStore'
+        images:
+          type: array
+          minItems: 1
+          maxItems: 16
+          description: |
+            The images to edit. This field is required unless you continue a stored edit with `previous_request_id`.
+            For a standard edit, you can provide up to 16 images as URLs, base64 data URLs, or file IDs.
+          items:
+            $ref: '#/components/schemas/ImageRefParam'
       required:
       - prompt
-      - image
     CreateImageRequest:
       type: object
       properties:
@@ -50961,8 +50985,7 @@ components:
       description: |
         JSON request body for image edits.
 
-        Use `images` (array of `ImageRefParam`) instead of multipart `image` uploads.
-        You can reference images via external URLs, data URLs, or uploaded file IDs.
+        Send a `prompt` with `images` or use `previous_request_id` to continue a stored edit.
         JSON edits support GPT image models.
       properties:
         frame_count:
@@ -50972,6 +50995,7 @@ components:
         complexity:
           $ref: '#/components/schemas/complexity'
         model:
+          example: gpt-image-2.6-flare
           anyOf:
           - type: string
           - type: string
@@ -51003,20 +51027,25 @@ components:
                 message: 'Announced shutdown date: 2026-12-01. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements.'
           - type: 'null'
           x-oaiTypeLabel: string
-          default: gpt-image-2.6-sunburst
           description: |
             Use `gpt-image-2.6-flare` for quick iterations or `gpt-image-2.6-sunburst` for fine detail.
-            The default is `gpt-image-2.6-sunburst`.
-          example: gpt-image-2.6-flare
+            The default for a new edit is `gpt-image-2.6-sunburst`.
+            With `previous_request_id`, the default is the model from the stored edit.
         images:
           type: array
           minItems: 1
           maxItems: 16
           description: |
-            Input image references to edit.
-            For GPT image models, you can provide up to 16 images.
+            The images to edit. This field is required unless you continue a stored edit with `previous_request_id`.
+            For a standard edit, you can provide up to 16 images as URLs, base64 data URLs, or file IDs.
           items:
             $ref: '#/components/schemas/ImageRefParam'
+        previous_request_id:
+          $ref: '#/components/schemas/previous_request_id'
+        store:
+          $ref: '#/components/schemas/ImageEditStore'
+        encrypted_edit_state:
+          $ref: '#/components/schemas/encrypted_edit_state'
         mask:
           $ref: '#/components/schemas/ImageRefParam'
         markup:
@@ -51147,8 +51176,13 @@ components:
         partial_images:
           $ref: '#/components/schemas/PartialImages'
       required:
-      - images
       - prompt
+      if:
+        required:
+        - previous_request_id
+      else:
+        required:
+        - images
     Embedding:
       type: object
       description: |
@@ -54269,6 +54303,8 @@ components:
         b64_json:
           type: string
           description: The base64-encoded JSON of the generated image. Returned by default for GPT image models, or when `response_format` is set to `b64_json` for models that support that parameter.
+        encrypted_edit_state:
+          $ref: '#/components/schemas/properties-encrypted_edit_state'
         url:
           type: string
           format: uri
@@ -123894,6 +123930,28 @@ components:
       type: object
       required:
       - replace
+    previous_request_id:
+      type: string
+      maxLength: 128
+      minLength: 1
+      description: |-
+        To continue a stored edit in the same project, use the value of its `x-request-id` response header. Send a new `prompt` in a JSON request. Omit `images` to reuse the stored images.
+        Your organization must have access to stored edits. If Zero Data Retention (ZDR) applies to your organization or project, the API ignores `previous_request_id` and requires `images`.
+    ImageEditStore:
+      type: boolean
+      description: |-
+        Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+
+        When stored edits are enabled, the API saves eligible first edits on `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30 days after the first saved edit.
+
+        If Zero Data Retention (ZDR) applies to your organization or project, the API ignores `store` and does not save the edit.
+    properties-encrypted_edit_state:
+      type: string
+      description: Eligible generations and edits can return encrypted edit state. To continue editing, send the image and its edit state unchanged to `POST /v1/images/edits`.
+    encrypted_edit_state:
+      type: string
+      maxLength: 33555456
+      description: To help preserve details, send the latest image and its edit state unchanged. Put that image first.
     ResponseContextInputItem:
       discriminator:
         propertyName: type
