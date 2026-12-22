@@ -643,7 +643,7 @@
     },
     "src/openai/resources/images.py": {
       "mode": "100644",
-      "sha256": "ff78a256d406e195b10a43c29aded1e8fe90eb0f39bef030741c4955110d7584"
+      "sha256": "6f10af3bc9c1c3d3ab9445bdefaa43552365d7ddf8732d08cadfee0f0de08fd3"
     },
     "src/openai/resources/live/__init__.py": {
       "mode": "100644",
@@ -5331,7 +5331,7 @@
     },
     "src/openai/types/image.py": {
       "mode": "100644",
-      "sha256": "b19fb9dd92bc3348ca987706e5ddfbd8440b7cec66957c6905884cf6bf9479dd"
+      "sha256": "b4a218d042d6fd39ab0b044bff62a3db5fd6b38d7c189e09d8282db2f3def5ff"
     },
     "src/openai/types/image_create_variation_params.py": {
       "mode": "100644",
@@ -5343,7 +5343,7 @@
     },
     "src/openai/types/image_edit_params.py": {
       "mode": "100644",
-      "sha256": "aadea6366c1a6778bd2687c256bb0d3e81a27d6c762c95fcc842ac3a19a67cd0"
+      "sha256": "81e27dd87ce33b2937b974e03cdb1952343297bcbcddc282c3677b45af4f4a35"
     },
     "src/openai/types/image_edit_partial_image_event.py": {
       "mode": "100644",
@@ -9319,7 +9319,7 @@
     },
     "tests/api_resources/test_images.py": {
       "mode": "100644",
-      "sha256": "658599b13ec04e71273d116d5950e164b92f8356946a16e82aec64021ee949f8"
+      "sha256": "a9128415e448411a986965085d0c2b52c62951683e8eebff7d58d02a6f9bd863"
     },
     "tests/api_resources/test_live.py": {
       "mode": "100644",

@@ -17,6 +17,13 @@ class Image(BaseModel):
     `b64_json` for models that support that parameter.
     """
 
+    encrypted_edit_state: Optional[str] = None
+    """Eligible generations and edits can return encrypted edit state.
+
+    To continue editing, send the image and its edit state unchanged to
+    `POST /v1/images/edits`.
+    """
+
     revised_prompt: Optional[str] = None
     """
     The revised prompt used to generate the image, for models that support prompt
