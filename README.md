@@ -750,9 +750,11 @@ By default, the SDK retries HTTP requests up to twice for connection errors and
 HTTP 408, 409, 429, and 5xx responses. It retries only if it can safely resend
 the request body.
 
-The SDK checks `retry-after-ms` before `Retry-After` and uses exponential backoff
-if it finds no positive delay. In version 2.52.0 and later, the SDK honors delays
-up to 120 seconds. For longer delays, it raises the original error without retrying.
+On a 429 response, `x-should-retry: false` stops retries even if the server
+also specifies a delay. The SDK checks `retry-after-ms` before `Retry-After`
+in seconds or as an HTTP date. Without a positive delay, it uses exponential
+backoff with jitter. Since version 2.52.0, the default is to honor delays
+up to 120 seconds and raise the original error for longer waits.
 If you [manage retries yourself](https://developers.openai.com/api/docs/guides/rate-limits#when-to-manage-retries-yourself),
 wait for the full delay before retrying a temporary failure.
 
@@ -788,6 +790,56 @@ before a request is sent.
 
 Application exceptions raised by custom transports or hooks propagate unchanged,
 including task-executor cancellation signals.
+
+### Set a deadline for rate limit retries
+
+Use `rate_limit_retry_budget` to limit how long the SDK can wait to retry a 429.
+If the server sends no usable delay, the SDK checks its usual backoff against
+the same deadline. If the wait would reach or pass the deadline, the
+SDK raises the original `RateLimitError` without waiting. It reports
+`retry_delay_exceeded` to `on_call_finished` and skips `on_retry`.
+If time runs out after `on_retry`, the SDK skips the next send and reports
+only the time spent waiting.
+
+```python
+from openai import OpenAI
+from openai.lib import rate_limit_retry_budget
+
+with OpenAI() as client, rate_limit_retry_budget(10):
+    client.models.list()
+```
+
+The budget is in seconds and starts when you enter the block. All SDK calls
+in that context share the deadline, including calls in child tasks. A nested
+budget can only shorten it. An explicit budget can allow waits longer than
+120 seconds. For example, a 300-second wait needs more than 300 seconds left.
+
+`AsyncOpenAI` also honors an earlier AnyIO deadline, such as one set by
+`anyio.fail_after`. The SDK can't see an `asyncio.timeout` deadline, so include
+an explicit budget if you use that timeout.
+
+This budget applies only to retries after a 429. Each attempt still has its
+own HTTP `timeout` and can finish after the retry deadline.
+
+With X.509 authentication, an explicit budget also applies if the token
+issuer returns a 429 before the first API send. If the issuer retry cannot
+fit and no cached token is usable, the SDK raises a token exchange error
+without an API request ID. The issuer's 120-second wait limit still applies.
+
+Before retrying a streaming request, the SDK briefly tries to save the 429
+and closes the response to free the connection. If the retry then misses
+its deadline, the `RateLimitError` still has the status and request ID.
+Its body and code are available if the SDK saved the complete error.
+
+The default allowance for this optional copy is 4 MiB of decoded data.
+Use `rate_limit_retry_budget(10, max_saved_error_bytes=16 * 1024 * 1024)`
+to allow 16 MiB, or set `max_saved_error_bytes=0` to skip the read.
+Nested scopes can only lower an explicit allowance. A larger allowance
+doesn't extend the time for the read. The SDK skips the optional copy for
+legacy HTTPX streams because their decoders can expand a whole chunk at once.
+Buffered responses and ordinary terminal errors keep their full bodies
+regardless of this setting. Custom transports must honor read timeouts or
+async cancellation.
 
 ### Observing retries
 
