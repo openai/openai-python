@@ -1,16 +1,21 @@
 from __future__ import annotations
 
 import os
+import gzip
+import time
 import asyncio
 import importlib
 import threading
+import contextlib
 from typing import Any, cast
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from unittest.mock import patch
 from typing_extensions import override
 
 import pytest
 
-from openai import OpenAI, AsyncOpenAI
+from openai import OpenAI, AsyncOpenAI, RateLimitError
+from openai.lib import rate_limit_retry_budget
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("OPENAI_TEST_LEGACY_HTTPX") != "1", reason="requires the dedicated legacy HTTPX compatibility lane"
@@ -51,6 +56,53 @@ async def test_external_legacy_async_httpx_client_is_supported() -> None:
         response = await client.models.list()
 
     assert response.data is not None
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("outcome", ["recover", "late", "buffered", "terminal", "unfit"])
+async def test_optional_retry_copy_does_not_decode_legacy_streams(is_async: bool, outcome: str) -> None:
+    httpx = cast(Any, importlib.import_module("httpx"))
+    error = b'{"error":{"code":"rate_limit_exceeded"}}'
+    headers = {"content-encoding": "gzip", "retry-after-ms": "1", "x-request-id": "limited"}
+    if outcome == "terminal":
+        headers["x-should-retry"] = "false"
+    limited = httpx.Response(429, headers=headers, stream=httpx.ByteStream(gzip.compress(error)))
+    if outcome == "buffered":
+        limited.read()
+    replies = iter([limited, httpx.Response(200, json={})])
+    transport = httpx.MockTransport(lambda _: next(replies))
+
+    def on_retry(_: object) -> None:
+        if outcome != "recover":
+            clock.monotonic.return_value = 11
+
+    with (
+        patch("openai._retry.time", wraps=time) as clock,
+        patch("openai._base_client.time", clock),
+    ):
+        clock.monotonic.return_value = 0
+        with (
+            rate_limit_retry_budget(0 if outcome == "unfit" else 10),
+            contextlib.nullcontext() if outcome == "recover" else pytest.raises(RateLimitError) as caught,
+        ):
+            if is_async:
+                async with AsyncOpenAI(
+                    api_key="test", http_client=httpx.AsyncClient(transport=transport), on_retry=on_retry
+                ) as async_client:
+                    async with async_client.models.with_streaming_response.list():
+                        pass
+            else:
+                with OpenAI(api_key="test", http_client=httpx.Client(transport=transport), on_retry=on_retry) as client:
+                    with client.models.with_streaming_response.list():
+                        pass
+    assert limited.is_closed
+    assert limited.is_stream_consumed == (outcome not in ("recover", "late"))
+    if caught is not None:
+        assert caught.value.status_code == 429 and caught.value.request_id == "limited"
+        if outcome == "late":
+            assert caught.value.code is None and caught.value.body is None
+        else:
+            assert caught.value.code == "rate_limit_exceeded" and caught.value.response.content == error
 
 
 async def test_external_legacy_aiohttp_client_is_supported() -> None:

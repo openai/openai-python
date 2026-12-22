@@ -307,7 +307,7 @@ def sync_send_with_auth_retry(
         authorization = request.headers.get("Authorization")
         if authorization == f"Bearer {_sdk_client.WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER}":
             used_access_token = (
-                x509_auth.get_token_for_request(request)
+                x509_auth.get_token_for_request(request, observation)
                 if isinstance(x509_auth, _sdk_client.SyncX509WorkloadIdentityAuth)
                 else x509_auth.get_token()
             )
@@ -796,7 +796,7 @@ async def async_send_with_auth_retry(
         authorization = request.headers.get("Authorization")
         if authorization == f"Bearer {_sdk_client.WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER}":
             used_access_token = (
-                await x509_auth.get_token_for_request(request)
+                await x509_auth.get_token_for_request(request, observation)
                 if isinstance(x509_auth, _sdk_client.AsyncX509WorkloadIdentityAuth)
                 else await x509_auth.get_token_async()
             )
@@ -804,7 +804,7 @@ async def async_send_with_auth_retry(
             replay = _RequestBodyReplay.from_request(request, is_async=True)
     if isinstance(x509_auth, _sdk_client.AsyncX509WorkloadIdentityAuth):
         if observation is not None:
-            observation.begin_attempt()
+            await observation.begin_async_attempt()
         response = await x509_auth.send_api_request(
             request,
             expected_origin=self.base_url,
@@ -838,6 +838,11 @@ async def async_send_request(
     observation: _retry.Observation | None = None,
     **kwargs: Unpack[HttpxSendArgs],
 ) -> httpx2.Response:
+    if observation is None:
+        # A silent call may still have a pending API 429 during token renewal.
+        send = _retry.unobserved_send.get()
+        if send is not None and send.request is request:
+            observation = send.observation
     response = await self._send_with_auth_retry(request, stream=stream, observation=observation, **kwargs)
     if self._provider_runtime is not None:
         if self._provider_runtime.normalize_async_response is not None:

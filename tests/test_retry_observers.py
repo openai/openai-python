@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import io
 import json
+import time
+import zlib
 import asyncio
 import inspect
+import threading
 import contextlib
+import email.utils
 import email.parser
 import email.policy
 import collections.abc
@@ -11,6 +16,7 @@ import concurrent.futures
 from typing import Any, Callable, get_args, get_type_hints
 from functools import wraps
 from dataclasses import FrozenInstanceError
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from unittest.mock import patch
 from collections.abc import Iterator, AsyncIterator
 from typing_extensions import override
@@ -23,12 +29,15 @@ from openai import (
     OpenAI,
     RetryEvent,
     AsyncOpenAI,
+    OpenAIError,
+    APIStatusError,
     RateLimitError,
     APITimeoutError,
     CallFinishedEvent,
     APIConnectionError,
 )
-from openai.auth import WorkloadIdentity, WorkloadIdentityAuth
+from openai.lib import rate_limit_retry_budget
+from openai.auth import WorkloadIdentity, WorkloadIdentityAuth, x509_workload_identity
 from openai._compat import PYDANTIC_V1
 
 BASE_URL = "https://retry.test/v1"
@@ -161,6 +170,7 @@ async def test_waits_and_completion(is_async: bool) -> None:
         ({"x-should-retry": "false", "retry-after": "1e999"}, 2, "non_retryable"),
         ({"x-should-retry": "false"}, 2, "non_retryable"),
         ({"x-should-retry": "false"}, 0, "non_retryable"),
+        ({"x-should-retry": "true"}, 0, "retries_exhausted"),
         ({}, 0, "retries_exhausted"),
     ],
 )
@@ -214,6 +224,1196 @@ async def test_pre_stream_retry_stop_preserves_final_billing_error(is_async: boo
     (summary,) = finished
     assert (summary.outcome, summary.stop_reason, summary.request_id) == ("error", "non_retryable", "req_stop")
     assert (summary.attempts_sent, summary.retries_sent) == (len(sends), len(retries))
+
+
+@pytest.mark.parametrize("backend", ["asyncio", "trio"])
+@pytest.mark.parametrize("explicit", [False, True])
+@pytest.mark.parametrize("delay, callback_time", [(90, 0), (4, 7), (9, 2), (None, 0), (None, 9.75)])
+def test_rate_limit_respects_anyio_deadline(
+    backend: str, explicit: bool, delay: int | None, callback_time: float
+) -> None:
+    async def run() -> None:
+        sends = 0
+        body = {"error": {"code": "rate_limit_exceeded", "message": "try later"}}
+        retries: list[RetryEvent] = []
+        finished: list[CallFinishedEvent] = []
+
+        def handle(_: httpx2.Request) -> httpx2.Response:
+            nonlocal sends
+            sends += 1
+            headers = {"x-request-id": "limited"}
+            if delay is not None:
+                headers["retry-after"] = str(delay)
+            return httpx2.Response(
+                429,
+                headers=headers,
+                stream=httpx2.ByteStream(json.dumps(body).encode()),
+            )
+
+        def on_retry(event: RetryEvent) -> None:
+            retries.append(event)
+            clock.return_value += callback_time
+
+        client = client_for(True, handle)
+        assert isinstance(client, AsyncOpenAI)
+        async with client:
+            observed = client.with_options(on_retry=on_retry, on_call_finished=finished.append)
+            remaining = 0.01 if delay is None and not callback_time else 10
+            with (
+                rate_limit_retry_budget(310) if explicit else contextlib.nullcontext(),
+                anyio.fail_after(10) as scope,
+                patch("anyio.current_time", return_value=scope.deadline - remaining) as clock,
+                patch("openai._base_client.random", return_value=0.8) as jitter,
+                patch("anyio.sleep") as sleep,
+                pytest.raises(RateLimitError) as exc,
+            ):
+                await observed.responses.create(model="synthetic", input="test", stream=True)
+
+        assert sends == 1 and [r.planned_delay for r in retries] == ([delay or 0.4] if callback_time else [])
+        if delay is None:
+            jitter.assert_called_once_with()
+        sleep.assert_not_called()
+        assert (exc.value.status_code, exc.value.request_id, exc.value.code) == (429, "limited", "rate_limit_exceeded")
+        assert exc.value.response.json() == body and exc.value.body == body["error"]
+        (summary,) = finished
+        assert (summary.outcome, summary.stop_reason) == ("error", "retry_delay_exceeded")
+        assert (summary.status_code, summary.request_id) == (429, "limited")
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (1, 0, 0)
+
+    anyio.run(run, backend=backend)
+
+
+@pytest.mark.parametrize("is_async, native", [(False, False), (True, False), (True, True)])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize(
+    "read_time, callback_time, policy",
+    [
+        (2, 0, None),
+        (2, 2, None),
+        (0, 2, None),
+        (0, 9, None),
+        (9, 0, None),
+        (10, 0, None),
+        (9, 0, "delegate"),
+        (9, 0, "longer"),
+        (8, 0, "delegate"),
+        (8, 0, "extend"),
+        (8, 0, "extend-fits"),
+    ],
+)
+async def test_retry_date_after_reading_rate_limit_body(
+    is_async: bool, native: bool, stream: bool, read_time: int, callback_time: int, policy: str | None
+) -> None:
+    now = 1767225600.0
+    seconds = 121 if native and read_time else 9
+    date = email.utils.formatdate(now + seconds, usegmt=True)
+    policy_time = 1 if read_time == 8 else 0
+    expired = (read_time == 10 or policy in ("longer", "extend")) and not native
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    class SlowBody(httpx2.SyncByteStream, httpx2.AsyncByteStream):
+        @override
+        def __iter__(self) -> Iterator[bytes]:
+            advance(read_time)
+            yield b'{"error":{"code":"rate_limit_exceeded"}}'
+
+        @override
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            for chunk in self:
+                yield chunk
+
+    responses = iter(
+        [httpx2.Response(429, headers={"retry-after": date}, stream=SlowBody()), httpx2.Response(200, json={})]
+    )
+    events: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def on_retry(event: RetryEvent) -> None:
+        events.append(event)
+        advance(callback_time)
+
+    client = client_for(is_async, lambda _: next(responses)).with_options(
+        on_retry=on_retry, on_call_finished=finished.append
+    )
+    default = client._calculate_retry_timeout
+
+    def timeout(*args: Any) -> float:
+        advance(policy_time)
+        if policy == "longer":
+            return 0.4
+        return default(*args) + (0.4 if policy in ("extend", "extend-fits") else 0)
+
+    try:
+        with (
+            patch.object(client, "_calculate_retry_timeout", side_effect=timeout)
+            if policy
+            else contextlib.nullcontext(),
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("anyio.sleep" if is_async else "openai._base_client.time.sleep", side_effect=advance) as sleep,
+        ):
+            clock.monotonic.side_effect = clock.time.side_effect = lambda: now
+            with (
+                anyio.fail_after(130)
+                if native
+                else rate_limit_retry_budget(10 if policy in (None, "extend-fits") else 9.25),
+                pytest.raises(RateLimitError) if expired else contextlib.nullcontext(),
+            ):
+                if not stream:
+                    await send(client)
+                elif isinstance(client, AsyncOpenAI):
+                    async with client.models.with_streaming_response.list():
+                        pass
+                else:
+                    with client.models.with_streaming_response.list():
+                        pass
+    finally:
+        await close(client)
+    (summary,) = finished
+    if expired:
+        sleep.assert_not_called()
+        assert not events and summary.stop_reason == "retry_delay_exceeded" and summary.attempts_sent == 1
+        return
+    (event,) = events
+    delay = seconds - read_time - policy_time
+    if policy in ("extend", "extend-fits"):
+        sleep.assert_called_once_with(delay + 0.4)
+        assert (event.delay_source, event.server_delay, event.planned_delay) == ("backoff", delay, delay + 0.4)
+        assert summary.attempts_sent == 2 and summary.elapsed == pytest.approx(seconds + 0.4)
+        return
+    sleep.assert_called_once_with(delay - callback_time)
+    assert (event.delay_source, event.server_delay, event.planned_delay) == ("retry-after", delay, delay)
+    assert (summary.attempts_sent, summary.total_wait, summary.elapsed) == (2, delay - callback_time, seconds)
+
+
+@pytest.mark.parametrize(
+    "mode, late", [("sync", False), ("async", False), ("anyio", False), ("sync", True), ("async", True)]
+)
+@pytest.mark.parametrize("trickle", [False, True])
+async def test_streamed_rate_limit_releases_a_stalled_connection(mode: str, late: bool, trickle: bool) -> None:
+    done = threading.Event()
+    paths: list[str] = []
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self) -> None:
+            paths.append(self.path)
+            if len(paths) > 1:
+                self.send_response(200)
+                self.send_header("X-Request-ID", "success")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(429)
+            self.send_header("Retry-After-Ms", "invalid" if trickle else "25")
+            self.send_header("X-Request-ID", "limited")
+            self.send_header("Content-Length", "300")
+            self.end_headers()
+            self.close_connection = True
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                for _ in range(300):
+                    self.wfile.write(b" ")
+                    if done.wait(0.01 if trickle else 3):
+                        break
+
+    with (
+        ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server,
+        patch("openai._base_client.time", wraps=time) as clock,
+        patch("openai._base_client.random", return_value=0.8) as draw,
+        contextlib.ExitStack() as stack,
+    ):
+        if trickle:
+            # Hold the retry budget at 450 ms when the headers arrive without
+            # making the HTTP peer or its read timeout depend on a fake clock.
+            remaining = OpenAI._remaining_rate_limit_budget
+            stack.enter_context(
+                patch(
+                    "openai._base_client.BaseClient._remaining_rate_limit_budget",
+                    lambda sdk: min(remaining(sdk), 0.425 if retries else 0.450),
+                )
+            )
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{server.server_port}"
+        limits = httpx2.Limits(max_connections=1)
+
+        def on_retry(event: RetryEvent) -> None:
+            retries.append(event)
+            if late:
+                clock.monotonic.return_value = time.monotonic() + 2
+
+        try:
+            if mode == "sync":
+                http = httpx2.Client(timeout=2, trust_env=False, limits=limits)
+                with OpenAI(
+                    api_key="synthetic",
+                    base_url=url,
+                    http_client=http,
+                    on_retry=on_retry,
+                    on_call_finished=finished.append,
+                ) as client:
+                    with rate_limit_retry_budget(1.5), client.models.with_streaming_response.list() as result:
+                        assert not late and result.status_code == 200
+            else:
+                async_http = httpx2.AsyncClient(timeout=2, trust_env=False, limits=limits)
+                async with AsyncOpenAI(
+                    api_key="synthetic",
+                    base_url=url,
+                    http_client=async_http,
+                    on_retry=on_retry,
+                    on_call_finished=finished.append,
+                ) as async_client:
+                    with anyio.fail_after(1.5) if mode == "anyio" else rate_limit_retry_budget(1.5):
+                        async with async_client.models.with_streaming_response.list() as async_result:
+                            assert not late and async_result.status_code == 200
+        except RateLimitError as error:
+            assert late and (error.status_code, error.request_id, error.body) == (429, "limited", None)
+        finally:
+            done.set()
+            server.shutdown()
+            thread.join()
+    assert paths == ["/models"] * (1 if late else 2)
+    (retry,) = retries
+    (end,) = finished
+    assert (retry.status_code, retry.request_id, retry.reason) == (429, "limited", "http")
+    if trickle:
+        draw.assert_called_once()
+        assert (retry.delay_source, retry.planned_delay, retry.server_delay) == ("backoff", 0.4, None)
+    else:
+        draw.assert_not_called()
+        assert retry.planned_delay == 0.025
+    assert end.call_id == retry.call_id
+    if late:
+        assert (end.stop_reason, end.attempts_sent, end.request_id, end.total_wait) == (
+            "retry_delay_exceeded",
+            1,
+            "limited",
+            0,
+        )
+    else:
+        assert (end.outcome, end.attempts_sent, end.request_id) == ("success", 2, "success")
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        "late",
+        "single",
+        "recover",
+        "terminal",
+        "buffered",
+        "larger",
+        "disabled",
+        "disabled-delegated",
+        "terminal-delegated",
+        "disabled-eligibility",
+        "terminal-eligibility",
+        "unfit",
+    ],
+)
+async def test_large_rate_limit_body_before_stream_retry(is_async: bool, outcome: str) -> None:
+    outcome, _, override_kind = outcome.partition("-")
+    # A small compressed stream expands into a parseable JSON prefix and
+    # several MiB of trailing whitespace. Measure the optional read only.
+    encoder = zlib.compressobj(wbits=31)
+    chunks = [encoder.compress(b'{"error":{"code":"rate_limit_exceeded"}}')]
+    for _ in range(8):
+        chunk = encoder.compress(b" " * (1 << 20))
+        chunks.append(chunk if outcome == "single" else chunk + encoder.flush(zlib.Z_SYNC_FLUSH))
+    chunks.append(encoder.flush())
+    if outcome == "single":
+        # Corrupt the trailing checksum. Inflating the entire chunk in one
+        # operation would raise before the SDK could enforce the allowance.
+        compressed = bytearray(b"".join(chunks))
+        compressed[-8] ^= 1
+        chunks = [bytes(compressed)]
+        with pytest.raises(zlib.error):
+            zlib.decompress(chunks[0], wbits=31)
+    yielded = 0
+
+    class Body(httpx2.SyncByteStream, httpx2.AsyncByteStream):
+        @override
+        def __iter__(self) -> Iterator[bytes]:
+            nonlocal yielded
+            for chunk in chunks:
+                yielded += 1
+                yield chunk
+
+        @override
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            for chunk in self:
+                yield chunk
+
+    headers = {
+        "retry-after-ms": "1",
+        "content-encoding": "gzip",
+        "content-length": str(sum(map(len, chunks))),
+        "x-request-id": "limited",
+    }
+    if outcome == "terminal" and override_kind != "eligibility":
+        headers["x-should-retry"] = "false"
+    limited = httpx2.Response(429, headers=headers, stream=Body())
+    if outcome == "buffered":
+        limited.read()
+    responses = iter([limited, httpx2.Response(200, headers={"x-request-id": "ok"}, json={})])
+    finished: list[CallFinishedEvent] = []
+    retries: list[RetryEvent] = []
+
+    def on_retry(event: RetryEvent) -> None:
+        retries.append(event)
+        if outcome != "recover":
+            clock.monotonic.return_value = 11
+
+    client = client_for(is_async, lambda _: next(responses)).with_options(
+        on_retry=on_retry, on_call_finished=finished.append
+    )
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch.object(client, "_calculate_retry_timeout", wraps=client._calculate_retry_timeout)
+            if override_kind == "delegated" or outcome == "unfit"
+            else contextlib.nullcontext() as policy,
+            patch.object(client, "_should_retry", wraps=client._should_retry)
+            if override_kind == "eligibility"
+            else contextlib.nullcontext() as eligibility,
+        ):
+            clock.monotonic.return_value = 0
+            if policy is not None and outcome == "unfit":
+                policy.return_value = 11
+            if eligibility is not None and outcome == "terminal":
+                eligibility.return_value = False
+            with (
+                rate_limit_retry_budget(
+                    10, max_saved_error_bytes=0 if outcome in ("disabled", "terminal", "buffered", "unfit") else None
+                ),
+                rate_limit_retry_budget(10, max_saved_error_bytes=9 << 20)
+                if outcome in ("larger", "disabled")
+                else contextlib.nullcontext(),
+                contextlib.nullcontext() if outcome == "recover" else pytest.raises(RateLimitError) as caught,
+            ):
+                # Exiting a stricter inner scope must restore the outer allowance.
+                with rate_limit_retry_budget(1, max_saved_error_bytes=0):
+                    pass
+                if isinstance(client, AsyncOpenAI):
+                    async with client.models.with_streaming_response.list():
+                        pass
+                else:
+                    with client.models.with_streaming_response.list():
+                        pass
+    finally:
+        await close(client)
+    (summary,) = finished
+    assert limited.is_closed and len(retries) == (0 if outcome in ("terminal", "unfit") else 1)
+    if policy is not None:
+        assert policy.call_count == (0 if outcome == "terminal" else 1)
+    if eligibility is not None:
+        eligibility.assert_called_once_with(limited)
+    if outcome in ("late", "recover"):
+        assert yielded < len(chunks)
+    if outcome == "single":
+        assert yielded == 1 and retries[0].reason == "http"
+    if outcome == "disabled":
+        assert yielded == 0
+    if outcome == "recover":
+        assert (summary.attempts_sent, summary.request_id) == (2, "ok")
+    else:
+        assert (summary.attempts_sent, summary.status_code, summary.request_id) == (1, 429, "limited")
+        assert caught is not None and caught.value.request_id == "limited"
+        if outcome in ("late", "single", "disabled"):
+            assert caught.value.body is None and caught.value.code is None
+        else:
+            assert caught.value.code == "rate_limit_exceeded"
+            assert caught.value.response.content == b'{"error":{"code":"rate_limit_exceeded"}}' + b" " * (8 << 20)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_streamed_rate_limit_policy_error_does_not_cause_another_send(is_async: bool) -> None:
+    limited = httpx2.Response(
+        429, headers={"retry-after-ms": "1", "x-request-id": "limited"}, stream=httpx2.ByteStream(b"")
+    )
+    responses = iter([limited, httpx2.Response(200, json={})])
+    finished: list[CallFinishedEvent] = []
+    client = client_for(is_async, lambda _: next(responses)).with_options(on_call_finished=finished.append)
+    error = httpx2.ConnectError("policy failed")
+    try:
+        with (
+            rate_limit_retry_budget(10),
+            patch.object(client, "_calculate_retry_timeout", side_effect=[error, 0.001]),
+            pytest.raises(httpx2.ConnectError) as caught,
+        ):
+            if isinstance(client, AsyncOpenAI):
+                async with client.models.with_streaming_response.list():
+                    pass
+            else:
+                with client.models.with_streaming_response.list():
+                    pass
+    finally:
+        await close(client)
+    (summary,) = finished
+    assert limited.is_closed and caught.value is error
+    assert (summary.attempts_sent, summary.status_code, summary.request_id) == (1, 429, "limited")
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("expire", [False, True])
+async def test_rate_limit_budget_with_incomplete_body(is_async: bool, stream: bool, expire: bool) -> None:
+    error = httpx2.ReadTimeout("incomplete")
+    body = _InterruptedBody(error)
+    responses = iter(
+        [
+            httpx2.Response(429, headers={"retry-after": "9", "x-request-id": "limited"}, stream=body),
+            httpx2.Response(200, headers={"x-request-id": "ok"}, json={}),
+        ]
+    )
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def on_retry(event: RetryEvent) -> None:
+        retries.append(event)
+        if expire:
+            clock.monotonic.return_value += 2
+
+    client = client_for(is_async, lambda _: next(responses)).with_options(
+        on_retry=on_retry, on_call_finished=finished.append
+    )
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+        ):
+            clock.monotonic.return_value = 0
+            with (
+                rate_limit_retry_budget(10),
+                pytest.raises(APITimeoutError) if expire else contextlib.nullcontext() as caught,
+            ):
+                if not stream:
+                    await send(client)
+                elif isinstance(client, AsyncOpenAI):
+                    async with client.models.with_streaming_response.list():
+                        pass
+                else:
+                    with client.models.with_streaming_response.list():
+                        pass
+    finally:
+        await close(client)
+
+    (retry,) = retries
+    (summary,) = finished
+    assert body.closed and (retry.reason, retry.status_code, retry.request_id) == ("timeout", 429, "limited")
+    if expire:
+        assert caught is not None and caught.value.__cause__ is error
+        assert (summary.stop_reason, summary.status_code, summary.request_id) == (
+            "retry_delay_exceeded",
+            429,
+            "limited",
+        )
+        assert summary.attempts_sent == 1
+        sleep.assert_not_called()
+    else:
+        assert (summary.attempts_sent, summary.request_id) == (2, "ok")
+        sleep.assert_called_once_with(9)
+
+
+@pytest.mark.parametrize("headers", [{"retry-after": "1"}, {}])
+@pytest.mark.parametrize("in_policy", [False, True])
+async def test_rate_limit_after_cancellation_does_not_schedule_retry(headers: dict[str, str], in_policy: bool) -> None:
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def handle(_: httpx2.Request) -> httpx2.Response:
+        if not in_policy:
+            scope.cancel()
+        return httpx2.Response(429, headers={"x-request-id": "limited", **headers})
+
+    def policy(*_: object) -> float:
+        scope.cancel()
+        return 1
+
+    client = client_for(True, handle)
+    assert isinstance(client, AsyncOpenAI)
+    async with client:
+        child = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+        with anyio.CancelScope() as scope, contextlib.ExitStack() as stack:
+            if in_policy:
+                stack.enter_context(rate_limit_retry_budget(10))
+                stack.enter_context(patch.object(child, "_calculate_retry_timeout", side_effect=policy))
+            await send(child)
+    assert scope.cancelled_caught and not retries
+    (summary,) = finished
+    assert (summary.outcome, summary.attempts_sent, summary.retries_sent, summary.total_wait) == ("cancelled", 1, 0, 0)
+    assert (summary.status_code, summary.request_id) == (429, "limited")
+
+
+@pytest.mark.parametrize("observed", [False, True])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "refused",
+        "interrupted",
+        "interrupted_late",
+        "recover",
+        "date",
+        "date_late",
+        "past_late",
+        "numeric_late",
+        "cancel",
+    ],
+)
+async def test_rate_limit_deadline_set_during_the_first_send(case: str, observed: bool) -> None:
+    sends = 0
+    finished: list[CallFinishedEvent] = []
+    started = anyio.current_time()
+    elapsed = 0
+    failure = httpx2.RemoteProtocolError("interrupted")
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            nonlocal elapsed
+            elapsed = 9
+            if case.endswith("_late"):
+                scope.deadline = started + 9.1
+            if case.startswith("interrupted"):
+                raise failure
+            yield b'{"error":{"code":"rate_limit_exceeded"}}'
+
+    def handle(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 2:
+            return httpx2.Response(200, headers={"x-request-id": "ok"}, json={"data": []})
+        if not case.endswith("_late"):
+            scope.deadline = started + (10 if case == "recover" else 9.1)
+        if case == "cancel":
+            scope.cancel()
+        headers = {"x-request-id": "limited"}
+        if case in {"date", "date_late"}:
+            headers["retry-after"] = email.utils.formatdate(10, usegmt=True)
+        elif case == "past_late":
+            headers["retry-after"] = email.utils.formatdate(0, usegmt=True)
+        elif case == "numeric_late":
+            headers["retry-after"] = "9"
+        return httpx2.Response(429, headers=headers, stream=Body())
+
+    client = client_for(True, handle)
+    assert isinstance(client, AsyncOpenAI)
+    async with client.with_options(on_call_finished=finished.append if observed else None) as client:
+        with (
+            anyio.CancelScope() as scope,
+            patch("anyio.sleep") as sleep,
+            patch("anyio.current_time", side_effect=lambda: started + elapsed),
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+        ):
+            clock.time.side_effect = lambda: 1 + elapsed
+            if case in {"refused", "past_late", "numeric_late"}:
+                with pytest.raises(RateLimitError) as error:
+                    await client.models.list()
+                assert (error.value.status_code, error.value.code, error.value.request_id) == (
+                    429,
+                    "rate_limit_exceeded",
+                    "limited",
+                )
+            elif case.startswith("interrupted"):
+                with pytest.raises(APIConnectionError) as interrupted:
+                    await client.models.list()
+                assert interrupted.value.__cause__ is failure
+            else:
+                assert (await client.models.list()).data == []
+    assert scope.cancelled_caught == (case == "cancel")
+    assert sends == (2 if case in {"recover", "date", "date_late"} else 1)
+    assert sleep.call_count == sends - 1
+    if case == "recover":
+        assert 0.375 <= sleep.call_args.args[0] <= 0.5
+    if case in {"date", "date_late"}:
+        sleep.assert_awaited_once_with(0)
+    if observed:
+        (summary,) = finished
+        assert summary.attempts_sent == sends
+        assert (summary.status_code, summary.request_id) == ((200, "ok") if sends == 2 else (429, "limited"))
+
+
+@pytest.mark.parametrize("budgeted", [False, True])
+@pytest.mark.parametrize("case", ["seconds", "backoff", "broken", "stream", "cancel", "date", "recover"])
+async def test_rate_limit_deadline_set_by_retry_callback(case: str, budgeted: bool) -> None:
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+    failure = httpx2.ReadError("interrupted")
+    sends = 0
+
+    def handle(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 2:
+            return httpx2.Response(200, headers={"x-request-id": "ok"}, json={"data": []})
+        headers = {"x-request-id": "limited"}
+        if case not in {"broken", "backoff"}:
+            headers["retry-after"] = email.utils.formatdate(4, usegmt=True) if case == "date" else "4"
+        body = _InterruptedBody(failure) if case == "broken" else httpx2.ByteStream(b'{"error":{"code":"limited"}}')
+        return httpx2.Response(429, headers=headers, stream=body)
+
+    async def on_retry(event: RetryEvent) -> None:
+        retries.append(event)
+        clock.time.return_value = 4
+        scope.deadline = anyio.current_time() + (5 if case == "recover" else 0.1)
+        if case == "cancel":
+            scope.cancel()
+
+    client = client_for(True, handle)
+    assert isinstance(client, AsyncOpenAI)
+    async with client.with_options(on_retry=on_retry, on_call_finished=finished.append) as client:
+        with (
+            anyio.CancelScope() as scope,
+            rate_limit_retry_budget(10) if budgeted else contextlib.nullcontext(),
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("openai._base_client.random", return_value=0.8) as jitter,
+            patch("anyio.sleep") as sleep,
+        ):
+            clock.time.return_value = 0
+            if case == "broken":
+                with pytest.raises(APIConnectionError) as interrupted:
+                    await client.models.list()
+                assert interrupted.value.__cause__ is failure
+            elif case in {"seconds", "backoff", "stream"}:
+                with pytest.raises(RateLimitError) as limited:
+                    if case == "stream":
+                        async with client.models.with_streaming_response.list():
+                            pytest.fail("unexpected success")
+                    else:
+                        await client.models.list()
+                assert (limited.value.status_code, limited.value.request_id) == (429, "limited")
+                assert limited.value.code == (None if case == "stream" and not budgeted else "limited")
+            else:
+                assert (await client.models.list()).data == []
+    (retry,) = retries
+    (summary,) = finished
+    assert retry.request_id == "limited" and summary.call_id == retry.call_id
+    assert jitter.call_count == int(case in {"backoff", "broken"})
+    assert scope.cancelled_caught == (case == "cancel")
+    if case in {"date", "recover"}:
+        sleep.assert_awaited_once_with(0 if case == "date" else 4)
+        assert sends == summary.attempts_sent == 2 and summary.request_id == "ok"
+    else:
+        sleep.assert_not_called()
+        assert sends == summary.attempts_sent == 1 and summary.request_id == "limited"
+        assert summary.stop_reason == ("cancelled" if case == "cancel" else "retry_delay_exceeded")
+
+
+@pytest.mark.parametrize("observed", [False, True])
+@pytest.mark.parametrize("case", ["seconds", "backoff", "date", "recover", "cancel"])
+async def test_rate_limit_deadline_set_while_closing_the_stream(case: str, observed: bool) -> None:
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+    sends = 0
+
+    class Body(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            pytest.fail("the SDK should release the stream without reading it")
+            yield b""
+
+        async def aclose(self) -> None:
+            clock.time.return_value = 4
+            scope.deadline = anyio.current_time() + (5 if case == "recover" else 0.1)
+            if case == "cancel":
+                scope.cancel()
+
+    def handle(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 2:
+            return httpx2.Response(200, headers={"x-request-id": "ok"}, json={"data": []})
+        headers = {"x-request-id": "limited"}
+        if case != "backoff":
+            headers["retry-after"] = email.utils.formatdate(4, usegmt=True) if case == "date" else "4"
+        return httpx2.Response(429, headers=headers, stream=Body())
+
+    client = client_for(True, handle)
+    assert isinstance(client, AsyncOpenAI)
+    async with client.with_options(
+        on_retry=retries.append if observed else None, on_call_finished=finished.append if observed else None
+    ) as client:
+        with (
+            anyio.CancelScope() as scope,
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("anyio.sleep") as sleep,
+        ):
+            clock.time.return_value = 0
+            if case in {"seconds", "backoff"}:
+                with pytest.raises(RateLimitError) as limited:
+                    async with client.models.with_streaming_response.list():
+                        pytest.fail("unexpected success")
+                assert (limited.value.status_code, limited.value.request_id, limited.value.code) == (
+                    429,
+                    "limited",
+                    None,
+                )
+            else:
+                async with client.models.with_streaming_response.list() as result:
+                    assert (await result.parse()).data == []
+    assert scope.cancelled_caught == (case == "cancel")
+    if case in {"date", "recover"}:
+        assert sends == 2
+        sleep.assert_awaited_once_with(0 if case == "date" else 4)
+    else:
+        assert sends == 1
+        sleep.assert_not_called()
+    if observed:
+        (summary,) = finished
+        assert summary.attempts_sent == sends and len(retries) == sends - 1
+        assert summary.request_id == ("ok" if sends == 2 else "limited")
+
+
+@pytest.mark.parametrize("observed", [False, True])
+@pytest.mark.parametrize(
+    "x509, initial, budgeted",
+    [(False, False, True), (True, False, True), (True, True, True), (False, False, False), (True, False, False)],
+)
+async def test_rate_limit_cancellation_while_preparing_the_next_attempt(
+    x509: bool, initial: bool, budgeted: bool, observed: bool
+) -> None:
+    finished: list[CallFinishedEvent] = []
+    sends = exchanges = 0
+
+    async def key() -> str:
+        if sends:
+            scope.cancel()
+        return "synthetic-key"
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends, exchanges
+        if request.url.path == "/oauth/token":
+            exchanges += 1
+            if initial and exchanges == 1:
+                return httpx2.Response(429, headers={"retry-after-ms": "1", "x-request-id": "issuer"})
+            if sends or initial:
+                scope.cancel()
+            return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 0.0001})
+        sends += 1
+        return httpx2.Response(429, headers={"retry-after-ms": "1", "x-request-id": "limited"})
+
+    client = AsyncOpenAI(
+        api_key=None if x509 else key,
+        workload_identity=x509_workload_identity(identity_provider_id="idp_example", service_account_id="svc_example")
+        if x509
+        else None,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handle), trust_env=False),
+        on_call_finished=finished.append if observed else None,
+    )
+    async with client:
+        with anyio.CancelScope() as scope, rate_limit_retry_budget(10) if budgeted else contextlib.nullcontext():
+            await client.models.list()
+    assert scope.cancelled_caught and sends == (0 if initial else 1)
+    if observed:
+        (summary,) = finished
+        assert (summary.outcome, summary.stop_reason, summary.attempts_sent) == ("cancelled", "cancelled", sends)
+        assert (summary.status_code, summary.request_id) == ((None, None) if initial else (429, "limited"))
+
+
+@pytest.mark.parametrize("cancel_on_wake", [False, True])
+async def test_silent_429_still_checks_the_caller_before_renewal(cancel_on_wake: bool) -> None:
+    sends = exchanges = 0
+    sleep = anyio.sleep
+
+    async def wake(delay: float) -> None:
+        assert delay == 0.001
+        await sleep(delay)
+        if cancel_on_wake:
+            scope.cancel()
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends, exchanges
+        if request.url.path == "/oauth/token":
+            exchanges += 1
+            if exchanges == 1:
+                return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 0.0001})
+            scope.deadline = anyio.current_time() + 1
+            return httpx2.Response(429, headers={"retry-after": "4"})
+        sends += 1
+        return httpx2.Response(
+            429, headers={"retry-after-ms": "1", "x-request-id": "first"}, json={"error": {"code": "limited"}}
+        )
+
+    async with AsyncOpenAI(
+        workload_identity=x509_workload_identity(identity_provider_id="idp_example", service_account_id="svc_example"),
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handle), trust_env=False),
+    ) as client:
+        with anyio.CancelScope() as scope, patch("anyio.sleep", side_effect=wake):
+            if cancel_on_wake:
+                await client.models.list()
+            else:
+                with pytest.raises(RateLimitError) as limited:
+                    await client.models.list()
+                assert (limited.value.code, limited.value.request_id) == ("limited", "first")
+    assert scope.cancelled_caught == cancel_on_wake
+    assert sends == 1 and exchanges == (1 if cancel_on_wake else 2)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("initial", [False, True])
+@pytest.mark.parametrize(
+    "budget, native, late",
+    [(10, None, False), (100, None, True), (100, None, False), (None, None, False), (100, 10, False)],
+)
+async def test_rate_limit_budget_during_x509_token_exchange(
+    is_async: bool, initial: bool, budget: int | None, native: int | None, late: bool
+) -> None:
+    now = 0.0
+    sends: list[float] = []
+    exchanges: list[float] = []
+    waits: list[float] = []
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+    body = {"error": {"code": "rate_limit_exceeded", "message": "try later"}}
+
+    def advance(delay: float) -> None:
+        nonlocal now
+        waits.append(delay)
+        now += delay + (10 if late and delay == 90 else 0)
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/oauth/token":
+            exchanges.append(now)
+            if len(exchanges) == (1 if initial else 2):
+                return httpx2.Response(
+                    429, headers={"retry-after": "90", "x-request-id": "issuer"}, json={"error": "issuer detail"}
+                )
+            return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 0.5})
+        sends.append(now)
+        if not initial and len(sends) == 1:
+            return httpx2.Response(429, headers={"retry-after": "1", "x-request-id": "first"}, json=body)
+        return httpx2.Response(200, headers={"x-request-id": "last"}, json={"ok": True})
+
+    identity = x509_workload_identity(identity_provider_id="idp_example", service_account_id="svc_example")
+    transport = httpx2.MockTransport(handle)
+    client = (
+        AsyncOpenAI(workload_identity=identity, http_client=httpx2.AsyncClient(transport=transport, trust_env=False))
+        if is_async
+        else OpenAI(workload_identity=identity, http_client=httpx2.Client(transport=transport, trust_env=False))
+    )
+    fits = (budget is None or budget > 90) and (not is_async or native is None or native > 90)
+    recover = fits and not late
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("openai.auth._workload.time", clock),
+            patch("openai.auth._x509.time", clock),
+            patch("anyio.sleep", side_effect=advance),
+        ):
+            clock.monotonic.side_effect = lambda: now
+            clock.sleep.side_effect = advance
+            with (
+                rate_limit_retry_budget(budget) if budget is not None else contextlib.nullcontext(),
+                anyio.fail_after(native) if native is not None else contextlib.nullcontext(),
+            ):
+                observed = client.with_options(on_retry=retries.append, on_call_finished=finished.append)
+                if recover:
+                    assert await send(observed) == {"ok": True}
+                elif initial:
+                    with pytest.raises(OpenAIError, match="^Token exchange failed with status 429$"):
+                        await send(observed)
+                else:
+                    with pytest.raises(RateLimitError) as exc:
+                        await send(observed)
+                    assert (exc.value.status_code, exc.value.code, exc.value.request_id) == (
+                        429,
+                        "rate_limit_exceeded",
+                        "first",
+                    )
+                    assert exc.value.response.json() == body
+    finally:
+        await close(client)
+    (summary,) = finished
+    if initial:
+        assert waits == ([90] if fits else [])
+        assert exchanges == ([0, 90] if recover else [0])
+        assert sends == ([90] if recover else [])
+        assert not retries
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (len(sends), 0, 0)
+        assert (summary.status_code, summary.request_id) == ((200, "last") if recover else (None, None))
+        return
+    assert waits == ([1, 90] if fits else [1])
+    assert exchanges == ([0, 1, 91] if recover else [0, 1])
+    assert sends == ([0, 91] if recover else [0])
+    (event,) = retries
+    assert (event.call_id, event.request_id, event.planned_delay) == (summary.call_id, "first", 1)
+    assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (len(sends), len(sends) - 1, 1)
+    assert (summary.status_code, summary.request_id, summary.stop_reason) == (
+        (200, "last", "success") if recover else (429, "first", "retry_delay_exceeded")
+    )
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize(
+    "first, timeout, budget, late, waits, recover",
+    [
+        (429, False, 10, False, [1], False),
+        (429, False, 100, False, [1, 90], True),
+        (429, False, 100, True, [1, 90], False),
+        (429, True, 1.5, False, [1], False),
+        (429, True, 10, False, [1, 1], True),
+        (503, False, 10, False, [1, 90], True),
+    ],
+)
+async def test_initial_issuer_budget_survives_a_different_error(
+    is_async: bool, first: int, timeout: bool, budget: float, late: bool, waits: list[int], recover: bool
+) -> None:
+    now = 0.0
+    exchanges: list[float] = []
+    sends: list[float] = []
+    delays: list[float] = []
+    finished: list[CallFinishedEvent] = []
+    failure = httpx2.ReadTimeout("issuer detail")
+
+    def advance(delay: float) -> None:
+        nonlocal now
+        delays.append(delay)
+        now += delay + (10 if late and len(delays) == 2 else 0)
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/oauth/token":
+            exchanges.append(now)
+            if len(exchanges) == 1:
+                return httpx2.Response(first, headers={"retry-after": "1"})
+            if len(exchanges) == 2:
+                if timeout:
+                    raise failure
+                return httpx2.Response(503, headers={"retry-after": "90", "x-request-id": "issuer"})
+            return httpx2.Response(200, json={"access_token": "synthetic-token", "expires_in": 3600})
+        sends.append(now)
+        return httpx2.Response(200, headers={"x-request-id": "last"}, json={"ok": True})
+
+    identity = x509_workload_identity(identity_provider_id="idp_example", service_account_id="svc_example")
+    transport = httpx2.MockTransport(handle)
+    client = (
+        AsyncOpenAI(workload_identity=identity, http_client=httpx2.AsyncClient(transport=transport, trust_env=False))
+        if is_async
+        else OpenAI(workload_identity=identity, http_client=httpx2.Client(transport=transport, trust_env=False))
+    )
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai.auth._x509.time", clock),
+            patch("anyio.sleep", side_effect=advance),
+        ):
+            clock.monotonic.side_effect = lambda: now
+            clock.sleep.side_effect = advance
+            observed = client.with_options(on_call_finished=finished.append)
+            with rate_limit_retry_budget(budget):
+                if recover:
+                    assert await send(observed) == {"ok": True}
+                elif timeout:
+                    with pytest.raises(APITimeoutError) as exc:
+                        await send(observed)
+                    assert exc.value.__cause__ is failure
+                else:
+                    with pytest.raises(OpenAIError, match="^Token exchange failed with status 503$"):
+                        await send(observed)
+    finally:
+        await close(client)
+    assert delays == waits
+    assert exchanges == ([0, 1, sum(waits)] if recover else [0, 1])
+    assert sends == ([sum(waits)] if recover else [])
+    (summary,) = finished
+    assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (len(sends), 0, 0)
+    assert (summary.status_code, summary.request_id) == ((200, "last") if recover else (None, None))
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize(
+    "budget, status, headers, code, delay, source",
+    [
+        (11, 429, {"retry-after": "90"}, "rate_limit_exceeded", None, "retry_delay_exceeded"),
+        (91, 429, {"retry-after": "90"}, "rate_limit_exceeded", None, "retry_delay_exceeded"),
+        (100, 429, {"retry-after": "90"}, "rate_limit_exceeded", 90, "retry-after"),
+        (310, 429, {"retry-after": "300"}, "flex_unavailable", 300, "retry-after"),
+        (
+            310,
+            429,
+            {"retry-after-ms": "-1", "retry-after": "Thu, 01 Jan 2026 00:05:00 GMT"},
+            "unknown",
+            300,
+            "retry-after",
+        ),
+        (310, 503, {"retry-after": "300"}, "overloaded", None, "retry_delay_exceeded"),
+        (310, 429, {"retry-after": "1e999"}, "unknown", None, "retry_delay_exceeded"),
+        (310, 429, {"retry-after-ms": "150_000", "retry-after": "300"}, "unknown", None, "retry_delay_exceeded"),
+        (310, 429, {"x-should-retry": "false", "retry-after": "300"}, "rate_limit_exceeded", None, "non_retryable"),
+        (11, 429, {"retry-after-ms": "250", "retry-after": "90"}, "insufficient_quota", 0.25, "retry-after-ms"),
+        (11, 429, {"retry-after-ms": "NaN", "retry-after": "90"}, "unknown", None, "retry_delay_exceeded"),
+        (11, 429, {}, "insufficient_quota", 0.5, "backoff"),
+        (11, 429, {"retry-after": "invalid", "x-ratelimit-reset-requests": "90s"}, "unknown", 0.5, "backoff"),
+        (11, 404, {"x-should-retry": "true", "retry-after": "90"}, "unknown", 90, "retry-after"),
+        (1.01, 429, {}, "insufficient_quota", None, "retry_delay_exceeded"),
+        (1.01, 429, {"retry-after": "invalid"}, "unknown", None, "retry_delay_exceeded"),
+    ],
+)
+async def test_rate_limit_retry_budget(
+    is_async: bool, budget: float, status: int, headers: dict[str, str], code: str, delay: float | None, source: str
+) -> None:
+    now = 0.0
+    sends: list[float] = []
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+    body = {"error": {"code": code, "message": "try later"}}
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    def handle(_: httpx2.Request) -> httpx2.Response:
+        sends.append(now)
+        if len(sends) == 1:
+            advance(1)
+            return httpx2.Response(status, headers={**headers, "x-request-id": "first"}, json=body)
+        return httpx2.Response(200, headers={"x-request-id": "last"}, json={"ok": True})
+
+    client = client_for(is_async, handle)
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("openai._base_client.random", return_value=0.8 if budget == 1.01 else 0) as jitter,
+            patch("anyio.sleep", side_effect=advance),
+        ):
+            clock.monotonic.side_effect = lambda: now
+            clock.time.return_value = 1767225600
+            clock.sleep.side_effect = advance
+            with rate_limit_retry_budget(budget):
+                observed = client.with_options(timeout=2, on_retry=retries.append, on_call_finished=finished.append)
+                if delay is None:
+                    with pytest.raises(RateLimitError if status == 429 else APIStatusError) as exc:
+                        await send(observed)
+                    assert (exc.value.status_code, exc.value.code, exc.value.request_id) == (status, code, "first")
+                    assert exc.value.response.json() == body and exc.value.body == body["error"]
+                else:
+                    assert await send(observed) == {"ok": True}
+    finally:
+        await close(client)
+
+    (summary,) = finished
+    if source == "backoff" or budget == 1.01:
+        jitter.assert_called_once_with()
+    assert summary.call_id and summary.elapsed == now
+    if delay is None:
+        assert sends == [0] and retries == []
+        assert (summary.status_code, summary.request_id, summary.outcome, summary.stop_reason) == (
+            status,
+            "first",
+            "error",
+            source,
+        )
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait, now) == (1, 0, 0, 1)
+    else:
+        assert sends == [0, 1 + delay]
+        (event,) = retries
+        assert (event.call_id, event.status_code, event.request_id) == (summary.call_id, status, "first")
+        assert (event.attempt, event.next_attempt, event.max_attempts, event.reason) == (1, 2, 3, "http")
+        assert (event.planned_delay, event.delay_source) == (delay, source)
+        assert event.server_delay == (None if source == "backoff" else delay)
+        assert (summary.status_code, summary.request_id, summary.outcome) == (200, "last", "success")
+        assert (summary.attempts_sent, summary.retries_sent, summary.total_wait) == (2, 1, delay)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_rate_limit_budget_nests_and_resets_without_observers(is_async: bool) -> None:
+    client = client_for(is_async, lambda _: httpx2.Response(429, headers={"retry-after": "300"}))
+    try:
+        with patch("anyio.sleep" if is_async else "time.sleep") as wait:
+            with rate_limit_retry_budget(310):
+                with rate_limit_retry_budget(10), rate_limit_retry_budget(310), pytest.raises(RateLimitError):
+                    await send(client)
+                wait.assert_not_called()
+                with pytest.raises(RateLimitError):
+                    await send(client.with_options(max_retries=1))
+                wait.assert_called_once_with(300)
+            with pytest.raises(RateLimitError):
+                await send(client)
+            wait.assert_called_once_with(300)
+    finally:
+        await close(client)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("overrun", ["callback", "sleep", "prepare"])
+async def test_rate_limit_budget_expiring_after_notification(is_async: bool, overrun: str) -> None:
+    now = 0.0
+    sends = 0
+    finished: list[CallFinishedEvent] = []
+    body = b'{"error":{"code":"rate_limit_exceeded","message":"try later"}}'
+    response = httpx2.Response(
+        429, headers={"retry-after": "90", "x-request-id": "limited"}, stream=httpx2.ByteStream(body)
+    )
+
+    def handle(_: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        return response if sends == 1 else httpx2.Response(200)
+
+    def on_retry(_: RetryEvent) -> None:
+        nonlocal now
+        if overrun == "callback":
+            now += 20
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        assert response.is_closed
+        now += seconds + (20 if overrun == "sleep" else 0)
+
+    def prepare(_: httpx2.Request) -> None:
+        nonlocal now
+        if overrun == "prepare" and sends:
+            now += 20
+
+    client = client_for(is_async, handle).with_options(on_retry=on_retry, on_call_finished=finished.append)
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch.object(client, "_prepare_request", side_effect=prepare),
+            patch("anyio.sleep", side_effect=sleep),
+        ):
+            clock.monotonic.side_effect = lambda: now
+            clock.sleep.side_effect = sleep
+            with rate_limit_retry_budget(100), pytest.raises(RateLimitError) as exc:
+                if isinstance(client, AsyncOpenAI):
+                    await client.responses.create(model="synthetic", input="test", stream=True)
+                else:
+                    client.responses.create(model="synthetic", input="test", stream=True)
+    finally:
+        await close(client)
+    assert sends == 1 and response.is_closed and exc.value.response.content == body
+    assert (exc.value.code, exc.value.request_id) == ("rate_limit_exceeded", "limited")
+    (summary,) = finished
+    assert (summary.stop_reason, summary.status_code, summary.request_id) == ("retry_delay_exceeded", 429, "limited")
+    assert (summary.attempts_sent, summary.retries_sent) == (1, 0)
+    assert summary.total_wait == {"callback": 0, "sleep": 110, "prepare": 90}[overrun]
+
+
+@pytest.mark.parametrize("seconds", [-1, float("nan"), float("inf"), 1e99])
+def test_invalid_rate_limit_retry_budget(seconds: float) -> None:
+    with pytest.raises(ValueError), rate_limit_retry_budget(seconds):
+        pytest.fail("an invalid budget should be rejected")
+
+
+@pytest.mark.parametrize("size", [-1, 0.5, True])
+def test_invalid_saved_error_allowance(size: int) -> None:
+    with (
+        pytest.raises(ValueError, match="max_saved_error_bytes"),
+        rate_limit_retry_budget(10, max_saved_error_bytes=size),
+    ):
+        pytest.fail("an invalid byte allowance should be rejected")
 
 
 @pytest.mark.parametrize("is_async", [False, True])
@@ -468,7 +1668,7 @@ async def test_token_timeout_positions(is_async: bool, initial_503: bool) -> Non
 def test_one_shot_body_suppresses_retry() -> None:
     retries: list[RetryEvent] = []
     finished: list[CallFinishedEvent] = []
-    transport = httpx2.MockTransport(lambda _request: httpx2.Response(429))
+    transport = httpx2.MockTransport(lambda _request: httpx2.Response(429, headers={"x-should-retry": "true"}))
     with (
         OpenAI(
             api_key="synthetic-key",
@@ -484,6 +1684,58 @@ def test_one_shot_body_suppresses_retry() -> None:
     assert not retries
     (event,) = finished
     assert (event.stop_reason, event.attempts_sent) == ("streaming_body", 1)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("rewind_fails", [False, True])
+async def test_streamed_429_checks_multipart_rewind_before_timeout_policy(is_async: bool, rewind_fails: bool) -> None:
+    upload = io.BytesIO(b"synthetic upload")
+    data = b'{"error":{"code":"rate_limit_exceeded"}}'
+    limited = httpx2.Response(
+        429, headers={"retry-after": "1", "x-request-id": "first"}, stream=httpx2.ByteStream(data)
+    )
+    requests: list[bytes] = []
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request.content)
+        if rewind_fails:
+            upload.close()
+        return limited if len(requests) == 1 else httpx2.Response(200, headers={"x-request-id": "ok"}, json={})
+
+    client = client_for(is_async, handle).with_options(on_retry=retries.append, on_call_finished=finished.append)
+    try:
+        with (
+            rate_limit_retry_budget(10, max_saved_error_bytes=0),
+            patch.object(client, "_calculate_retry_timeout", wraps=client._calculate_retry_timeout) as policy,
+            patch("anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+            pytest.raises(RateLimitError) if rewind_fails else contextlib.nullcontext() as caught,
+        ):
+            if isinstance(client, AsyncOpenAI):
+                async with client.files.with_streaming_response.create(
+                    file=("upload.txt", upload), purpose="assistants"
+                ):
+                    pass
+            else:
+                with client.files.with_streaming_response.create(file=("upload.txt", upload), purpose="assistants"):
+                    pass
+    finally:
+        await close(client)
+        upload.close()
+    (summary,) = finished
+    assert limited.is_closed and all(b"synthetic upload" in body for body in requests)
+    assert summary.attempts_sent == len(requests) == (1 if rewind_fails else 2)
+    if caught is not None:
+        assert caught.value.response.content == data and caught.value.code == "rate_limit_exceeded"
+        assert (caught.value.status_code, caught.value.request_id) == (429, "first")
+        assert summary.stop_reason == "streaming_body" and not retries
+        policy.assert_not_called()
+        sleep.assert_not_called()
+    else:
+        assert not limited.is_stream_consumed and summary.request_id == "ok"
+        assert len(retries) == policy.call_count == 1
+        sleep.assert_called_once_with(1)
 
 
 @pytest.mark.parametrize("is_async", [False, True])
@@ -799,6 +2051,171 @@ async def test_observing_does_not_change_retry_policy(is_async: bool, observed: 
     assert [event.stop_reason for event in finished] == (["retries_exhausted"] if observed else [])
 
 
+@pytest.mark.parametrize("is_async, native", [(False, False), (True, False), (True, True)])
+@pytest.mark.parametrize("observed", [False, True])
+@pytest.mark.parametrize(
+    "hint, policy, budget, wait",
+    [
+        ("25", 0.037, 30, 25),
+        ("25", 0.037, 10, None),
+        ("2", 4, 10, 4),
+        ("date", 4, 10, 4),
+        ("slow-policy-date", 0.037, 10, 7),
+        ("delegated-date", None, 10, 8.999),
+        ("extended-seconds", None, 305, None),
+        ("extended-ms", None, 305, None),
+        ("extended-ms", None, 315, 310),
+        ("2", 12, 10, None),
+        (None, 0.037, 10, 0.037),
+    ],
+)
+async def test_bounded_rate_limit_uses_the_timeout_policy(
+    is_async: bool,
+    native: bool,
+    observed: bool,
+    hint: str | None,
+    policy: float | None,
+    budget: float,
+    wait: float | None,
+) -> None:
+    now = 0.0
+    server_delay = None
+    headers = {"x-request-id": "first"}
+    if hint in ("date", "slow-policy-date", "delegated-date"):
+        server_delay = 2 if hint == "date" else wait
+        headers["retry-after"] = email.utils.formatdate(now + (2 if hint == "date" else 9), usegmt=True)
+    elif hint in ("extended-seconds", "extended-ms"):
+        server_delay = 300
+        if hint == "extended-ms":
+            headers["retry-after-ms"] = "300000"
+        else:
+            headers["retry-after"] = "300"
+        if native:
+            # The default two-minute cap still applies without an explicit budget.
+            wait = None
+    elif hint is not None:
+        server_delay = float(hint)
+        headers["retry-after"] = hint
+    responses = iter(
+        [
+            httpx2.Response(429, headers=headers, json={"error": {"code": "rate_limit_exceeded"}}),
+            httpx2.Response(200, json={"ok": True}),
+        ]
+    )
+    retries: list[RetryEvent] = []
+
+    def on_retry(event: RetryEvent) -> None:
+        nonlocal now
+        retries.append(event)
+        if hint == "date":
+            now += 1
+        if hint == "delegated-date":
+            now += 2
+
+    def timeout(*args: Any) -> float:
+        nonlocal now
+        if policy is None:
+            delay = default_policy(*args)
+            if hint in ("extended-seconds", "extended-ms"):
+                return delay + 10
+            now += 0.001
+            return delay
+        if hint == "slow-policy-date":
+            now += 2
+        return policy
+
+    client = client_for(is_async, lambda _: next(responses)).with_options(on_retry=on_retry if observed else None)
+    default_policy = client._calculate_retry_timeout
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch.object(client, "_calculate_retry_timeout", side_effect=timeout) as calculate,
+            patch("anyio.sleep" if is_async else "openai._base_client.time.sleep") as sleep,
+            contextlib.ExitStack() as stack,
+        ):
+            clock.monotonic.side_effect = clock.time.side_effect = lambda: now
+            if native:
+                scope = stack.enter_context(anyio.fail_after(budget))
+                start = scope.deadline - budget - now
+                stack.enter_context(patch("anyio.current_time", side_effect=lambda: start + now))
+            else:
+                stack.enter_context(rate_limit_retry_budget(budget))
+            if wait is None:
+                with pytest.raises(RateLimitError) as exc:
+                    await send(client)
+                assert (exc.value.code, exc.value.request_id) == ("rate_limit_exceeded", "first")
+                sleep.assert_not_called()
+                assert not retries
+            else:
+                assert await send(client) == {"ok": True}
+                sleep.assert_called_once_with(wait - (2 if observed and hint == "delegated-date" else 0))
+                if observed:
+                    (retry,) = retries
+                    assert retry.server_delay == server_delay
+                    assert retry.planned_delay == wait
+                    assert retry.delay_source == ("retry-after" if wait == server_delay else "backoff")
+            refused_hint = server_delay and (server_delay >= budget or native and server_delay > 120)
+            assert calculate.call_count == (0 if refused_hint else 1)
+    finally:
+        await close(client)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("phase", ["decision", "plan"])
+@pytest.mark.parametrize("date", [False, True])
+async def test_rate_limit_date_includes_time_spent_planning(is_async: bool, phase: str, date: bool) -> None:
+    now = 0.0
+    sends: list[float] = []
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        sends.append(now)
+        if len(sends) == 1:
+            hint = email.utils.formatdate(9, usegmt=True) if date else "9"
+            return httpx2.Response(
+                429, headers={"retry-after": hint, "x-request-id": "first"}, json={"error": {"code": "limited"}}
+            )
+        return httpx2.Response(200, json={"ok": True})
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    client = client_for(is_async, handler)
+    method = "_http_stop_reason" if phase == "decision" else "_retry_plan"
+    original = getattr(client, method)
+
+    def pause(*args: Any, **kwargs: Any) -> Any:
+        if phase == "decision" and now == 0:
+            sleep(0.06)
+        result = original(*args, **kwargs)
+        if phase == "plan":
+            sleep(0.06)
+        return result
+
+    try:
+        with (
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch.object(client, method, side_effect=pause),
+            patch("anyio.sleep" if is_async else "openai._base_client.time.sleep", side_effect=sleep) as wait,
+        ):
+            clock.time.side_effect = clock.monotonic.side_effect = lambda: now
+            with rate_limit_retry_budget(9.05):
+                if date:
+                    assert await send(client) == {"ok": True}
+                    wait.assert_called_once_with(8.94)
+                    assert sends == [0, 9]
+                else:
+                    with pytest.raises(RateLimitError) as exc:
+                        await send(client)
+                    assert (exc.value.code, exc.value.request_id) == ("limited", "first")
+                    wait.assert_not_called()
+                    assert sends == [0]
+    finally:
+        await close(client)
+
+
 def test_retry_date_preserves_the_scheduled_delay() -> None:
     retries: list[RetryEvent] = []
     headers = {"retry-after": "Thu, 01 Jan 1970 00:00:25 GMT"}
@@ -1100,3 +2517,79 @@ async def test_incomplete_body_without_stop_can_still_recover(
         assert retry.server_delay == (None if source == "backoff" else delay)
         (summary,) = finished
         assert (summary.attempts_sent, summary.status_code, summary.request_id) == (2, 200, "last")
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("stage", ["auth", "backoff", "late", "recover", "no_hint", "unbounded"])
+async def test_rate_limit_deadline_survives_token_timeout_before_dispatch(is_async: bool, stage: str) -> None:
+    now = 0.0
+    tokens = 0
+    sends = 0
+    retries: list[RetryEvent] = []
+    finished: list[CallFinishedEvent] = []
+    body = {"error": {"code": "rate_limit_exceeded", "message": "try later"}}
+
+    def token() -> str:
+        nonlocal tokens, now
+        tokens += 1
+        if tokens == 2:
+            now += {"auth": 7, "backoff": 5.5, "no_hint": 11, "unbounded": 11}.get(stage, 0)
+            raise httpx2.ReadTimeout("synthetic token timeout")
+        return "synthetic"
+
+    def handler(_request: httpx2.Request) -> httpx2.Response:
+        nonlocal sends
+        sends += 1
+        if sends == 1:
+            headers = {"x-request-id": "limited"}
+            if stage not in ("no_hint", "unbounded"):
+                headers["retry-after"] = "4"
+            return httpx2.Response(429, headers=headers, json=body)
+        return httpx2.Response(200, headers={"x-request-id": "success"}, json={})
+
+    def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay + (7 if stage == "late" and tokens == 2 else 0)
+
+    identity = WorkloadIdentity(
+        identity_provider_id="idp_example",
+        service_account_id="sa_example",
+        provider={"token_type": "jwt", "get_token": lambda: "synthetic"},
+    )
+    transport = httpx2.MockTransport(handler)
+    client = (
+        AsyncOpenAI(workload_identity=identity, http_client=httpx2.AsyncClient(transport=transport, trust_env=False))
+        if is_async
+        else OpenAI(workload_identity=identity, http_client=httpx2.Client(transport=transport, trust_env=False))
+    )
+    try:
+        observed = client.with_options(max_retries=2, on_retry=retries.append, on_call_finished=finished.append)
+        with (
+            patch.object(WorkloadIdentityAuth, "get_token", side_effect=token),
+            patch("openai._retry.time", wraps=time) as clock,
+            patch("openai._base_client.time", clock),
+            patch("openai._base_client.random", return_value=0.0),
+            patch("anyio.sleep", side_effect=sleep),
+        ):
+            clock.monotonic.side_effect = lambda: now
+            clock.sleep.side_effect = sleep
+            with rate_limit_retry_budget(10) if stage != "unbounded" else contextlib.nullcontext():
+                if stage in ("recover", "unbounded"):
+                    await send(observed)
+                else:
+                    with pytest.raises(RateLimitError) as error:
+                        await send(observed)
+                    assert error.value.response.json() == body
+                    assert (error.value.code, error.value.request_id) == ("rate_limit_exceeded", "limited")
+    finally:
+        await close(client)
+    first_delay = 0.5 if stage in ("no_hint", "unbounded") else 4
+    assert [retry.planned_delay for retry in retries] == (
+        [first_delay] if stage in ("auth", "backoff", "no_hint") else [first_delay, 1]
+    )
+    (end,) = finished
+    assert (end.attempts_sent, end.retries_sent) == (sends, sends - 1)
+    if stage in ("recover", "unbounded"):
+        assert (sends, end.status_code, end.request_id, end.outcome) == (2, 200, "success", "success")
+    else:
+        assert (sends, end.status_code, end.request_id, end.stop_reason) == (1, 429, "limited", "retry_delay_exceeded")
