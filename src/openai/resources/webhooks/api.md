@@ -9,6 +9,7 @@ from openai.types.webhooks import (
     AgentEnvironmentReadyWebhookEvent,
     AgentEnvironmentSuspendedWebhookEvent,
     AgentSessionActionRequiredWebhookEvent,
+    AgentSessionAsyncActionRequestedWebhookEvent,
     AgentSessionCreatedWebhookEvent,
     AgentSessionFailedWebhookEvent,
     AgentSessionIdleWebhookEvent,

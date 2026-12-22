@@ -48,6 +48,7 @@ class InputTokens(SyncAPIResource):
     def count(
         self,
         *,
+        access_programs: input_token_count_params.AccessPrograms | Omit = omit,
         conversation: Optional[input_token_count_params.Conversation] | Omit = omit,
         input: Union[str, Iterable[ResponseContextInputItemParam], None] | Omit = omit,
         instructions: Optional[str] | Omit = omit,
@@ -74,6 +75,8 @@ class InputTokens(SyncAPIResource):
         `input_tokens` count.
 
         Args:
+          access_programs: Access-program settings to use when counting input tokens.
+
           conversation: The conversation that this response belongs to. Items from this conversation are
               prepended to `input_items` for this response request. Input items and output
               items from this response are automatically added to this conversation after this
@@ -140,6 +143,7 @@ class InputTokens(SyncAPIResource):
             body=maybe_transform(
                 {
                     "model": model,
+                    "access_programs": access_programs,
                     "conversation": conversation,
                     "input": input,
                     "instructions": instructions,
@@ -190,6 +194,7 @@ class AsyncInputTokens(AsyncAPIResource):
     async def count(
         self,
         *,
+        access_programs: input_token_count_params.AccessPrograms | Omit = omit,
         conversation: Optional[input_token_count_params.Conversation] | Omit = omit,
         input: Union[str, Iterable[ResponseContextInputItemParam], None] | Omit = omit,
         instructions: Optional[str] | Omit = omit,
@@ -216,6 +221,8 @@ class AsyncInputTokens(AsyncAPIResource):
         `input_tokens` count.
 
         Args:
+          access_programs: Access-program settings to use when counting input tokens.
+
           conversation: The conversation that this response belongs to. Items from this conversation are
               prepended to `input_items` for this response request. Input items and output
               items from this response are automatically added to this conversation after this
@@ -282,6 +289,7 @@ class AsyncInputTokens(AsyncAPIResource):
             body=await async_maybe_transform(
                 {
                     "model": model,
+                    "access_programs": access_programs,
                     "conversation": conversation,
                     "input": input,
                     "instructions": instructions,

@@ -12,6 +12,7 @@ from ..agent_tool_param import AgentToolParam
 from ..environment_param import EnvironmentParam
 from ..hosted_skill_param import HostedSkillParam
 from ..hosted_plugin_param import HostedPluginParam
+from ..input_content_param import InputContentParam
 from ..setup_command_param import SetupCommandParam
 from ..agent_reasoning_param import AgentReasoningParam
 from ..agent_session_input_param import AgentSessionInputParam
@@ -34,6 +35,14 @@ __all__ = [
     "AgentExperimental",
     "AgentMultiAgent",
     "AgentMultiAgentReplay",
+    "InputUnionMember1SessionMessageParamUser",
+    "InputUnionMember1SessionMessageParamDeveloper",
+    "InputSessionMessageParamDeveloperContentSessionTextParamInputTextParts",
+    "InputUnionMember1SessionMessageParamAssistant",
+    "InputSessionMessageParamAssistantContentSessionTextParamInputTextParts",
+    "InputSessionMessageParamAssistantContentAssistantTextParamOutputTextParts",
+    "InputUnionMember1SessionFunctionParamFunctionCall",
+    "InputUnionMember1SessionFunctionParamFunctionCallOutput",
     "PromptCacheOptions",
     "SpendControl",
     "StreamOptions",
@@ -83,7 +92,20 @@ class SessionCreateParamsBase(TypedDict, total=False):
     field. Even null is rejected.
     """
 
-    input: Union[str, Iterable[AgentSessionInputMessageParam], None]
+    input: Union[
+        str,
+        Iterable[
+            Union[
+                InputUnionMember1SessionMessageParamUser,
+                InputUnionMember1SessionMessageParamDeveloper,
+                InputUnionMember1SessionMessageParamAssistant,
+                InputUnionMember1SessionFunctionParamFunctionCall,
+                InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                AgentSessionInputMessageParam,
+            ]
+        ],
+        None,
+    ]
     """Initial input to submit when the session is created.
 
     A string is shorthand for a single user message. Required when
@@ -370,6 +392,98 @@ class Agent(TypedDict, total=False):
 
     updated_at: int
     """Ignored when passing an agent returned by GET."""
+
+
+class InputUnionMember1SessionMessageParamUser(TypedDict, total=False):
+    """A user message with text or structured content."""
+
+    content: Required[Union[str, Iterable[InputContentParam]]]
+    """The content of the message."""
+
+    role: Required[Literal["user"]]
+    """The type of the object. Always `user`."""
+
+    type: Literal["message"]
+    """The type of a message item."""
+
+
+class InputSessionMessageParamDeveloperContentSessionTextParamInputTextParts(TypedDict, total=False):
+    text: Required[str]
+
+    type: Required[Literal["input_text"]]
+    """The type of the object. Always `input_text`."""
+
+
+class InputUnionMember1SessionMessageParamDeveloper(TypedDict, total=False):
+    content: Required[Union[str, Iterable[InputSessionMessageParamDeveloperContentSessionTextParamInputTextParts]]]
+
+    role: Required[Literal["developer"]]
+    """The type of the object. Always `developer`."""
+
+    type: Literal["message"]
+    """The type of a message item."""
+
+
+class InputSessionMessageParamAssistantContentSessionTextParamInputTextParts(TypedDict, total=False):
+    text: Required[str]
+
+    type: Required[Literal["input_text"]]
+    """The type of the object. Always `input_text`."""
+
+
+class InputSessionMessageParamAssistantContentAssistantTextParamOutputTextParts(TypedDict, total=False):
+    text: Required[str]
+
+    type: Required[Literal["output_text"]]
+    """The type of the object. Always `output_text`."""
+
+
+class InputUnionMember1SessionMessageParamAssistant(TypedDict, total=False):
+    content: Required[
+        Union[
+            str,
+            Iterable[InputSessionMessageParamAssistantContentSessionTextParamInputTextParts],
+            Iterable[InputSessionMessageParamAssistantContentAssistantTextParamOutputTextParts],
+        ]
+    ]
+
+    role: Required[Literal["assistant"]]
+    """The type of the object. Always `assistant`."""
+
+    phase: Optional[Literal["commentary", "final_answer"]]
+    """The phase of an assistant message.
+
+    - `commentary` - Commentary produced while the agent works.
+    - `final_answer` - The agent's final answer.
+    """
+
+    type: Literal["message"]
+    """The type of a message item."""
+
+
+class InputUnionMember1SessionFunctionParamFunctionCall(TypedDict, total=False):
+    """A historical call.
+
+    If a result is supplied, it must follow the call and use its ID.
+    """
+
+    arguments: Required[str]
+
+    call_id: Required[str]
+
+    name: Required[str]
+
+    type: Required[Literal["function_call"]]
+    """The type of the object. Always `function_call`."""
+
+
+class InputUnionMember1SessionFunctionParamFunctionCallOutput(TypedDict, total=False):
+    call_id: Required[str]
+
+    output: Required[str]
+
+    type: Required[Literal["function_call_output"]]
+    """The type of the object. Always `function_call_output`."""
 
 
 class PromptCacheOptions(TypedDict, total=False):

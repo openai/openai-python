@@ -10,7 +10,10 @@ __all__ = ["ChatCompletionContentPartImage", "ImageURL", "PromptCacheBreakpoint"
 
 class ImageURL(BaseModel):
     url: str
-    """Either a URL of the image or the base64 encoded image data."""
+    """A fully qualified image URL or a Base64 data URL with the image's media type.
+
+    For a PNG, prefix the Base64 data with `data:image/png;base64,`.
+    """
 
     detail: Optional[Literal["auto", "low", "high", "original"]] = None
     """Specifies the detail level of the image.

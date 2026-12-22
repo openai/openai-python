@@ -66,7 +66,7 @@ class Videos(SyncAPIResource):
         """
         return VideosWithStreamingResponse(self)
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def create(
         self,
         *,
@@ -135,7 +135,7 @@ class Videos(SyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def retrieve(
         self,
         video_id: str,
@@ -173,7 +173,7 @@ class Videos(SyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def list(
         self,
         *,
@@ -227,7 +227,7 @@ class Videos(SyncAPIResource):
             model=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def delete(
         self,
         video_id: str,
@@ -265,7 +265,7 @@ class Videos(SyncAPIResource):
             cast_to=VideoDeleteResponse,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def create_character(
         self,
         *,
@@ -320,7 +320,7 @@ class Videos(SyncAPIResource):
             cast_to=VideoCreateCharacterResponse,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def download_content(
         self,
         video_id: str,
@@ -365,7 +365,7 @@ class Videos(SyncAPIResource):
             cast_to=_legacy_response.HttpxBinaryResponseContent,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def edit(
         self,
         *,
@@ -421,7 +421,7 @@ class Videos(SyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def extend(
         self,
         *,
@@ -481,7 +481,7 @@ class Videos(SyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def get_character(
         self,
         character_id: str,
@@ -519,7 +519,7 @@ class Videos(SyncAPIResource):
             cast_to=VideoGetCharacterResponse,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def remix(
         self,
         video_id: str,
@@ -561,7 +561,7 @@ class Videos(SyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def create_and_poll(
         self,
         *,
@@ -594,7 +594,7 @@ class Videos(SyncAPIResource):
             poll_interval_ms=poll_interval_ms,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def poll(
         self,
         video_id: str,
@@ -651,7 +651,7 @@ class AsyncVideos(AsyncAPIResource):
         """
         return AsyncVideosWithStreamingResponse(self)
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def create(
         self,
         *,
@@ -720,7 +720,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def retrieve(
         self,
         video_id: str,
@@ -758,7 +758,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     def list(
         self,
         *,
@@ -812,7 +812,7 @@ class AsyncVideos(AsyncAPIResource):
             model=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def delete(
         self,
         video_id: str,
@@ -850,7 +850,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=VideoDeleteResponse,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def create_character(
         self,
         *,
@@ -905,7 +905,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=VideoCreateCharacterResponse,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def download_content(
         self,
         video_id: str,
@@ -952,7 +952,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=_legacy_response.HttpxBinaryResponseContent,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def edit(
         self,
         *,
@@ -1008,7 +1008,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def extend(
         self,
         *,
@@ -1068,7 +1068,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def get_character(
         self,
         character_id: str,
@@ -1106,7 +1106,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=VideoGetCharacterResponse,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def remix(
         self,
         video_id: str,
@@ -1148,7 +1148,7 @@ class AsyncVideos(AsyncAPIResource):
             cast_to=Video,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def create_and_poll(
         self,
         *,
@@ -1181,7 +1181,7 @@ class AsyncVideos(AsyncAPIResource):
             poll_interval_ms=poll_interval_ms,
         )
 
-    @typing_extensions.deprecated("The Sora API is scheduled to permanently shut down on September 24, 2026.")
+    @typing_extensions.deprecated("The Sora API shut down on September 24, 2026.")
     async def poll(
         self,
         video_id: str,

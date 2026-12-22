@@ -49,6 +49,12 @@ class BetaWebSearchPreviewToolParam(TypedDict, total=False):
     """
 
     search_content_types: List[Literal["text", "image"]]
+    """Response only.
+
+    Omit this field when using `web_search_preview` or
+    `web_search_preview_2025_03_11`. To choose which content types to search, use
+    `web_search`.
+    """
 
     search_context_size: Literal["low", "medium", "high"]
     """High level guidance for the amount of context window space to use for the

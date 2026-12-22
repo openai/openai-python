@@ -115,6 +115,14 @@ if _t.TYPE_CHECKING:
         TextWatermarkingWithStreamingResponse as TextWatermarkingWithStreamingResponse,
         AsyncTextWatermarkingWithStreamingResponse as AsyncTextWatermarkingWithStreamingResponse,
     )
+    from .api_key_expiry_policy import (
+        APIKeyExpiryPolicy as APIKeyExpiryPolicy,
+        AsyncAPIKeyExpiryPolicy as AsyncAPIKeyExpiryPolicy,
+        APIKeyExpiryPolicyWithRawResponse as APIKeyExpiryPolicyWithRawResponse,
+        AsyncAPIKeyExpiryPolicyWithRawResponse as AsyncAPIKeyExpiryPolicyWithRawResponse,
+        APIKeyExpiryPolicyWithStreamingResponse as APIKeyExpiryPolicyWithStreamingResponse,
+        AsyncAPIKeyExpiryPolicyWithStreamingResponse as AsyncAPIKeyExpiryPolicyWithStreamingResponse,
+    )
     from .service_tier_settings import (
         ServiceTierSettings as ServiceTierSettings,
         AsyncServiceTierSettings as AsyncServiceTierSettings,
@@ -248,6 +256,18 @@ else:
             ".text_watermarking",
             "AsyncTextWatermarkingWithStreamingResponse",
         ),
+        "APIKeyExpiryPolicy": (".api_key_expiry_policy", "APIKeyExpiryPolicy"),
+        "AsyncAPIKeyExpiryPolicy": (".api_key_expiry_policy", "AsyncAPIKeyExpiryPolicy"),
+        "APIKeyExpiryPolicyWithRawResponse": (".api_key_expiry_policy", "APIKeyExpiryPolicyWithRawResponse"),
+        "AsyncAPIKeyExpiryPolicyWithRawResponse": (".api_key_expiry_policy", "AsyncAPIKeyExpiryPolicyWithRawResponse"),
+        "APIKeyExpiryPolicyWithStreamingResponse": (
+            ".api_key_expiry_policy",
+            "APIKeyExpiryPolicyWithStreamingResponse",
+        ),
+        "AsyncAPIKeyExpiryPolicyWithStreamingResponse": (
+            ".api_key_expiry_policy",
+            "AsyncAPIKeyExpiryPolicyWithStreamingResponse",
+        ),
         "Projects": (".projects", "Projects"),
         "AsyncProjects": (".projects", "AsyncProjects"),
         "ProjectsWithRawResponse": (".projects", "ProjectsWithRawResponse"),
@@ -256,6 +276,7 @@ else:
         "AsyncProjectsWithStreamingResponse": (".projects", "AsyncProjectsWithStreamingResponse"),
     }
     _SUBMODULES = {
+        "api_key_expiry_policy",
         "api_keys",
         "certificates",
         "data_retention",
@@ -382,6 +403,12 @@ __all__ = [
     "AsyncTextWatermarkingWithRawResponse",
     "TextWatermarkingWithStreamingResponse",
     "AsyncTextWatermarkingWithStreamingResponse",
+    "APIKeyExpiryPolicy",
+    "AsyncAPIKeyExpiryPolicy",
+    "APIKeyExpiryPolicyWithRawResponse",
+    "AsyncAPIKeyExpiryPolicyWithRawResponse",
+    "APIKeyExpiryPolicyWithStreamingResponse",
+    "AsyncAPIKeyExpiryPolicyWithStreamingResponse",
     "Projects",
     "AsyncProjects",
     "ProjectsWithRawResponse",

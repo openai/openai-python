@@ -2,20 +2,88 @@
 
 from __future__ import annotations
 
+from typing import Any, Callable, Awaitable, cast
+from collections.abc import Generator
+from typing_extensions import Self, Literal, ParamSpec, override
+
 import httpx2
 
 from .. import _legacy_response
-from .._types import Body, Query, Headers, NotGiven, not_given
-from .._utils import path_template
+from ..types import model_list_params
+from .._types import Body, Omit, Query, Headers, NotGiven, RequestOptions, omit, not_given
+from .._utils import path_template, maybe_transform
 from .._compat import cached_property
+from .._models import FinalRequestOptions
 from .._resource import SyncAPIResource, AsyncAPIResource
 from .._response import to_streamed_response_wrapper, async_to_streamed_response_wrapper
-from ..pagination import SyncPage, AsyncPage
+from ..pagination import SyncPage, AsyncPage, SyncConversationCursorPage, AsyncConversationCursorPage
 from ..types.model import Model
 from .._base_client import AsyncPaginator, make_request_options
 from ..types.model_deleted import ModelDeleted
 
 __all__ = ["Models", "AsyncModels"]
+
+
+class SyncModelsPage(SyncConversationCursorPage[Model], SyncPage[Model]):
+    first_id: str | None = None
+
+    @override
+    def next_page_info(self) -> None:
+        # Keep the released SyncPage contract. Cursor iteration uses the cursor base directly.
+        return None
+
+    @override
+    def has_next_page(self) -> bool:
+        return self.has_more is not False and bool(self.data) and super().next_page_info() is not None
+
+    @override
+    def get_next_page(self) -> Self:
+        info = super().next_page_info() if self.has_more is not False else None
+        if info is None:
+            return super().get_next_page()
+        return self._client._request_api_list(self._model, page=type(self), options=self._info_to_options(info))
+
+
+class AsyncModelsPage(AsyncConversationCursorPage[Model], AsyncPage[Model]):
+    first_id: str | None = None
+
+    @override
+    def next_page_info(self) -> None:
+        # Keep the released AsyncPage contract. Cursor iteration uses the cursor base directly.
+        return None
+
+    @override
+    def has_next_page(self) -> bool:
+        return self.has_more is not False and bool(self.data) and super().next_page_info() is not None
+
+    @override
+    async def get_next_page(self) -> Self:
+        info = super().next_page_info() if self.has_more is not False else None
+        if info is None:
+            return await super().get_next_page()
+        return await self._client._request_api_list(self._model, page=type(self), options=self._info_to_options(info))
+
+
+class AsyncModelsPaginator(AsyncPaginator[Model, AsyncPage[Model]]):
+    @override
+    def __await__(self) -> Generator[Any, None, AsyncModelsPage]:
+        return cast("Generator[Any, None, AsyncModelsPage]", super().__await__())
+
+
+_ModelsListParams = ParamSpec("_ModelsListParams")
+
+
+# Raw and streaming response types keep the released invariant page parameters.
+def _sync_models_list(
+    method: Callable[_ModelsListParams, SyncModelsPage],
+) -> Callable[_ModelsListParams, SyncPage[Model]]:
+    return method
+
+
+def _async_models_list(
+    method: Callable[_ModelsListParams, AsyncModelsPaginator],
+) -> Callable[_ModelsListParams, Awaitable[AsyncPage[Model]]]:
+    return method
 
 
 class Models(SyncAPIResource):
@@ -81,25 +149,58 @@ class Models(SyncAPIResource):
     def list(
         self,
         *,
+        after: str | Omit = omit,
+        limit: int | Omit = omit,
+        order: Literal["asc", "desc"] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
-    ) -> SyncPage[Model]:
+    ) -> SyncModelsPage:
         """
-        Lists the currently available models, and provides basic information about each
-        one such as the owner and availability.
+        Lists the models available to your organization.
+
+        When pagination is enabled, the response includes `first_id`, `last_id`,
+        and `has_more`. When pagination is disabled, the full list is returned
+        with only `object` and `data`, and valid paging parameters are ignored.
+
+        Args:
+          after: Pass the previous page's last_id to continue when has_more is true. Each request
+              uses the current catalog and permissions. If the model is no longer visible, the
+              request returns a 400 error. Omit after to restart from the beginning.
+
+          limit: Maximum number of models to return. Defaults to 10,000.
+
+          order: Sort by creation time. Use `desc` for newest first (the default) or `asc` for
+              oldest first. Exact ties are ordered by model ID in the same direction. Keep the
+              same order when continuing.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
         """
         return self._get_api_list(
             "/models",
-            page=SyncPage[Model],
+            page=SyncModelsPage,
             options=make_request_options(
                 extra_headers=extra_headers,
                 extra_query=extra_query,
                 extra_body=extra_body,
                 timeout=timeout,
+                query=maybe_transform(
+                    {
+                        "after": after,
+                        "limit": limit,
+                        "order": order,
+                    },
+                    model_list_params.ModelListParams,
+                ),
                 security={"bearer_auth": True},
             ),
             model=Model,
@@ -147,6 +248,16 @@ class Models(SyncAPIResource):
 
 class AsyncModels(AsyncAPIResource):
     """List and describe the various models available in the API."""
+
+    def _get_models_api_list(
+        self, path: str, *, page: type[AsyncModelsPage], model: type[Model], options: RequestOptions
+    ) -> AsyncModelsPaginator:
+        return AsyncModelsPaginator(
+            client=self._client,
+            options=FinalRequestOptions.construct(method="get", url=path, **options),
+            page_cls=page,
+            model=model,
+        )
 
     @cached_property
     def with_raw_response(self) -> AsyncModelsWithRawResponse:
@@ -208,25 +319,58 @@ class AsyncModels(AsyncAPIResource):
     def list(
         self,
         *,
+        after: str | Omit = omit,
+        limit: int | Omit = omit,
+        order: Literal["asc", "desc"] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
         extra_headers: Headers | None = None,
         extra_query: Query | None = None,
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
-    ) -> AsyncPaginator[Model, AsyncPage[Model]]:
+    ) -> AsyncModelsPaginator:
         """
-        Lists the currently available models, and provides basic information about each
-        one such as the owner and availability.
+        Lists the models available to your organization.
+
+        When pagination is enabled, the response includes `first_id`, `last_id`,
+        and `has_more`. When pagination is disabled, the full list is returned
+        with only `object` and `data`, and valid paging parameters are ignored.
+
+        Args:
+          after: Pass the previous page's last_id to continue when has_more is true. Each request
+              uses the current catalog and permissions. If the model is no longer visible, the
+              request returns a 400 error. Omit after to restart from the beginning.
+
+          limit: Maximum number of models to return. Defaults to 10,000.
+
+          order: Sort by creation time. Use `desc` for newest first (the default) or `asc` for
+              oldest first. Exact ties are ordered by model ID in the same direction. Keep the
+              same order when continuing.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
         """
-        return self._get_api_list(
+        return self._get_models_api_list(
             "/models",
-            page=AsyncPage[Model],
+            page=AsyncModelsPage,
             options=make_request_options(
                 extra_headers=extra_headers,
                 extra_query=extra_query,
                 extra_body=extra_body,
                 timeout=timeout,
+                query=maybe_transform(
+                    {
+                        "after": after,
+                        "limit": limit,
+                        "order": order,
+                    },
+                    model_list_params.ModelListParams,
+                ),
                 security={"bearer_auth": True},
             ),
             model=Model,
@@ -280,7 +424,7 @@ class ModelsWithRawResponse:
             models.retrieve,
         )
         self.list = _legacy_response.to_raw_response_wrapper(
-            models.list,
+            _sync_models_list(models.list),
         )
         self.delete = _legacy_response.to_raw_response_wrapper(
             models.delete,
@@ -295,7 +439,7 @@ class AsyncModelsWithRawResponse:
             models.retrieve,
         )
         self.list = _legacy_response.async_to_raw_response_wrapper(
-            models.list,
+            _async_models_list(models.list),
         )
         self.delete = _legacy_response.async_to_raw_response_wrapper(
             models.delete,
@@ -310,7 +454,7 @@ class ModelsWithStreamingResponse:
             models.retrieve,
         )
         self.list = to_streamed_response_wrapper(
-            models.list,
+            _sync_models_list(models.list),
         )
         self.delete = to_streamed_response_wrapper(
             models.delete,
@@ -325,7 +469,7 @@ class AsyncModelsWithStreamingResponse:
             models.retrieve,
         )
         self.list = async_to_streamed_response_wrapper(
-            models.list,
+            _async_models_list(models.list),
         )
         self.delete = async_to_streamed_response_wrapper(
             models.delete,
