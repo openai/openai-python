@@ -14797,7 +14797,9 @@ paths:
       security:
       - AdminApiKeyAuth: []
       summary: Modify project rate limit
-      description: Updates a project rate limit.
+      description: |-
+        Updates a project rate limit. Setting a limit to the current organization value saves a project override. A later increase in the organization limit leaves the override in place.
+        Send `{"source": "organization_default"}` alone to check whether the project inherits its limits. This check never removes overrides. If the project has any stored rate-limit profile, even for another model, the API returns HTTP 400 with error code `rate_limit_reset_conflict`.
       operationId: update-project-rate-limits
       tags:
       - Projects
@@ -14821,15 +14823,18 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectRateLimitUpdateRequest'
+            example:
+              source: project_override
+              max_requests_per_1_minute: 500
       responses:
         '200':
-          description: Project rate limit updated successfully.
+          description: The current project rate limit.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectRateLimit'
         '400':
-          description: Error response for various conditions.
+          description: The request is invalid. The error code `rate_limit_reset_conflict` means the project has a stored rate-limit profile.
           content:
             application/json:
               schema:
@@ -14841,7 +14846,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PermissionErrorResponse'
         '404':
-          description: The project was not found.
+          description: The project or rate limit was not found.
           content:
             application/json:
               schema:
@@ -59080,6 +59085,8 @@ components:
         batch_1_day_max_input_tokens:
           type: integer
           description: The maximum batch input tokens per day. Only present for relevant models.
+        sources:
+          $ref: '#/components/schemas/sources'
       required:
       - object
       - id
@@ -59095,7 +59102,12 @@ components:
               "model": "gpt-6-luna",
               "max_requests_per_1_minute": 600,
               "max_tokens_per_1_minute": 150000,
-              "max_images_per_1_minute": 10
+              "max_images_per_1_minute": 10,
+              "sources": {
+                  "max_requests_per_1_minute": "project_override",
+                  "max_tokens_per_1_minute": "organization_default",
+                  "max_images_per_1_minute": "organization_default"
+              }
           }
     ProjectRateLimitListResponse:
       type: object
@@ -59142,6 +59154,9 @@ components:
         batch_1_day_max_input_tokens:
           type: integer
           description: The maximum batch input tokens per day. Only relevant for certain models.
+        source:
+          $ref: '#/components/schemas/ProjectRateLimitSource'
+          description: Send `organization_default` alone to confirm inheritance. To save an override, send at least one supported limit and either omit `source` or set it to `project_override`. Zero is a valid limit.
     ProjectServiceAccount:
       type: object
       description: Represents an individual service account in a project.
@@ -123952,6 +123967,17 @@ components:
       type: string
       maxLength: 33555456
       description: To help preserve details, send the latest image and its edit state unchanged. Put that image first.
+    ProjectRateLimitSource:
+      type: string
+      enum:
+      - organization_default
+      - project_override
+    sources:
+      additionalProperties:
+        $ref: '#/components/schemas/ProjectRateLimitSource'
+      type: object
+      description: The source of each returned limit, keyed by the limit field name.
+      x-oaiTypeLabel: map
     ResponseContextInputItem:
       discriminator:
         propertyName: type

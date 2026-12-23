@@ -13,10 +13,12 @@ from ....._response import to_streamed_response_wrapper, async_to_streamed_respo
 from .....pagination import SyncConversationCursorPage, AsyncConversationCursorPage
 from ....._base_client import AsyncPaginator, make_request_options
 from .....types.admin.organization.projects import (
+    ProjectRateLimitSource,
     rate_limit_list_rate_limits_params,
     rate_limit_update_rate_limit_params,
 )
 from .....types.admin.organization.projects.project_rate_limit import ProjectRateLimit
+from .....types.admin.organization.projects.project_rate_limit_source import ProjectRateLimitSource
 
 __all__ = ["RateLimits", "AsyncRateLimits"]
 
@@ -113,6 +115,7 @@ class RateLimits(SyncAPIResource):
         max_requests_per_1_day: int | Omit = omit,
         max_requests_per_1_minute: int | Omit = omit,
         max_tokens_per_1_minute: int | Omit = omit,
+        source: ProjectRateLimitSource | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
         extra_headers: Headers | None = None,
@@ -120,8 +123,14 @@ class RateLimits(SyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> ProjectRateLimit:
-        """
-        Updates a project rate limit.
+        """Updates a project rate limit.
+
+        Setting a limit to the current organization value
+        saves a project override. A later increase in the organization limit leaves the
+        override in place. Send `{"source": "organization_default"}` alone to check
+        whether the project inherits its limits. This check never removes overrides. If
+        the project has any stored rate-limit profile, even for another model, the API
+        returns HTTP 400 with error code `rate_limit_reset_conflict`.
 
         Args:
           batch_1_day_max_input_tokens: The maximum batch input tokens per day. Only relevant for certain models.
@@ -135,6 +144,10 @@ class RateLimits(SyncAPIResource):
           max_requests_per_1_minute: The maximum requests per minute.
 
           max_tokens_per_1_minute: The maximum tokens per minute.
+
+          source: Send `organization_default` alone to confirm inheritance. To save an override,
+              send at least one supported limit and either omit `source` or set it to
+              `project_override`. Zero is a valid limit.
 
           extra_headers: Send extra headers
 
@@ -162,6 +175,7 @@ class RateLimits(SyncAPIResource):
                     "max_requests_per_1_day": max_requests_per_1_day,
                     "max_requests_per_1_minute": max_requests_per_1_minute,
                     "max_tokens_per_1_minute": max_tokens_per_1_minute,
+                    "source": source,
                 },
                 rate_limit_update_rate_limit_params.RateLimitUpdateRateLimitParams,
             ),
@@ -268,6 +282,7 @@ class AsyncRateLimits(AsyncAPIResource):
         max_requests_per_1_day: int | Omit = omit,
         max_requests_per_1_minute: int | Omit = omit,
         max_tokens_per_1_minute: int | Omit = omit,
+        source: ProjectRateLimitSource | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
         extra_headers: Headers | None = None,
@@ -275,8 +290,14 @@ class AsyncRateLimits(AsyncAPIResource):
         extra_body: Body | None = None,
         timeout: float | httpx2.Timeout | None | NotGiven = not_given,
     ) -> ProjectRateLimit:
-        """
-        Updates a project rate limit.
+        """Updates a project rate limit.
+
+        Setting a limit to the current organization value
+        saves a project override. A later increase in the organization limit leaves the
+        override in place. Send `{"source": "organization_default"}` alone to check
+        whether the project inherits its limits. This check never removes overrides. If
+        the project has any stored rate-limit profile, even for another model, the API
+        returns HTTP 400 with error code `rate_limit_reset_conflict`.
 
         Args:
           batch_1_day_max_input_tokens: The maximum batch input tokens per day. Only relevant for certain models.
@@ -290,6 +311,10 @@ class AsyncRateLimits(AsyncAPIResource):
           max_requests_per_1_minute: The maximum requests per minute.
 
           max_tokens_per_1_minute: The maximum tokens per minute.
+
+          source: Send `organization_default` alone to confirm inheritance. To save an override,
+              send at least one supported limit and either omit `source` or set it to
+              `project_override`. Zero is a valid limit.
 
           extra_headers: Send extra headers
 
@@ -317,6 +342,7 @@ class AsyncRateLimits(AsyncAPIResource):
                     "max_requests_per_1_day": max_requests_per_1_day,
                     "max_requests_per_1_minute": max_requests_per_1_minute,
                     "max_tokens_per_1_minute": max_tokens_per_1_minute,
+                    "source": source,
                 },
                 rate_limit_update_rate_limit_params.RateLimitUpdateRateLimitParams,
             ),
