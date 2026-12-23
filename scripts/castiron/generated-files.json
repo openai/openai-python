@@ -3,7 +3,7 @@
   "files": {
     "api.md": {
       "mode": "100644",
-      "sha256": "de98dce0c71f90b8ec7cb435b7aef8d30d7c8fb249a55912ce354dc88547ae3d"
+      "sha256": "92ec67239a4a84ac5d032e2c853a5e88309a4bb2bb94d1a05a9f00b4d865fa24"
     },
     "src/openai/__init__.py": {
       "mode": "100644",
@@ -163,7 +163,7 @@
     },
     "src/openai/resources/admin/organization/projects/rate_limits.py": {
       "mode": "100644",
-      "sha256": "d2dbda6b81e7014feb0fa4a71bceaf3caf6f512e24c406e60e5c86f0aec3339c"
+      "sha256": "55c23f7dd8ff7ae31ff8fd18fd3b4ae28b8d19198886a9472ac785a507a8d2f6"
     },
     "src/openai/resources/admin/organization/projects/roles.py": {
       "mode": "100644",
@@ -1159,7 +1159,7 @@
     },
     "src/openai/types/admin/organization/projects/__init__.py": {
       "mode": "100644",
-      "sha256": "34a391eef20a3a0682539b89f66500e38300cdbf69428a34b4136198e7021f45"
+      "sha256": "11caef14357555d946433e1e14e6f9ac6929ff79f91d6e7a383f59b079df5c27"
     },
     "src/openai/types/admin/organization/projects/api_key_delete_response.py": {
       "mode": "100644",
@@ -1307,11 +1307,7 @@
     },
     "src/openai/types/admin/organization/projects/project_rate_limit.py": {
       "mode": "100644",
-      "sha256": "c2209af30a86769bad42a7a399d6092455e8bac381b816f6df6dfe7f0ed2ed15"
-    },
-    "src/openai/types/admin/organization/projects/project_rate_limit_source.py": {
-      "mode": "100644",
-      "sha256": "e958524a76f30b815208686cc484be7cff61d34788508cad76c9728a8f893ca7"
+      "sha256": "bd7f3264604ac674d2419708e32abc3abcaa37a0f9118e3d71335b806d177f85"
     },
     "src/openai/types/admin/organization/projects/project_service_account.py": {
       "mode": "100644",
@@ -1351,7 +1347,7 @@
     },
     "src/openai/types/admin/organization/projects/rate_limit_update_rate_limit_params.py": {
       "mode": "100644",
-      "sha256": "a47221e86fa30676f798c7c7aa1c1013a187c7212a965531acb56332e21b81a3"
+      "sha256": "3107f9e7d1391bcdd84f7715cccdff783b45197f67b9546f4447934df777a7d2"
     },
     "src/openai/types/admin/organization/projects/role_create_params.py": {
       "mode": "100644",
@@ -8763,7 +8759,7 @@
     },
     "tests/api_resources/admin/organization/projects/test_rate_limits.py": {
       "mode": "100644",
-      "sha256": "66eb952c9e7c8f12e84440303adeef4489a8148847d471a8ffe262d633bac45b"
+      "sha256": "495035c00e0c7912d6803dfd146e62d5e08720af7021a055425a4de09e4722b7"
     },
     "tests/api_resources/admin/organization/projects/test_roles.py": {
       "mode": "100644",

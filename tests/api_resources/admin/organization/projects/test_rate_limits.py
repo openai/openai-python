@@ -85,9 +85,8 @@ class TestRateLimits:
             max_audio_megabytes_per_1_minute=0,
             max_images_per_1_minute=0,
             max_requests_per_1_day=0,
-            max_requests_per_1_minute=500,
+            max_requests_per_1_minute=0,
             max_tokens_per_1_minute=0,
-            source="project_override",
         )
         assert_matches_type(ProjectRateLimit, rate_limit, path=["response"])
 
@@ -202,9 +201,8 @@ class TestAsyncRateLimits:
             max_audio_megabytes_per_1_minute=0,
             max_images_per_1_minute=0,
             max_requests_per_1_day=0,
-            max_requests_per_1_minute=500,
+            max_requests_per_1_minute=0,
             max_tokens_per_1_minute=0,
-            source="project_override",
         )
         assert_matches_type(ProjectRateLimit, rate_limit, path=["response"])
 

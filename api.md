@@ -1892,7 +1892,7 @@ Methods:
 Types:
 
 ```python
-from openai.types.admin.organization.projects import ProjectRateLimit, ProjectRateLimitSource
+from openai.types.admin.organization.projects import ProjectRateLimit
 ```
 
 Methods:

@@ -30,7 +30,6 @@ from .project_service_account import ProjectServiceAccount as ProjectServiceAcco
 from .spend_alert_list_params import SpendAlertListParams as SpendAlertListParams
 from .certificate_list_response import CertificateListResponse as CertificateListResponse
 from .project_model_permissions import ProjectModelPermissions as ProjectModelPermissions
-from .project_rate_limit_source import ProjectRateLimitSource as ProjectRateLimitSource
 from .project_text_watermarking import ProjectTextWatermarking as ProjectTextWatermarking
 from .spend_alert_create_params import SpendAlertCreateParams as SpendAlertCreateParams
 from .spend_alert_update_params import SpendAlertUpdateParams as SpendAlertUpdateParams

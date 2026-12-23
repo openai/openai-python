@@ -1,6 +1,6 @@
 # File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
 
-from typing import Dict, Optional
+from typing import Optional
 from typing_extensions import Literal
 
 from ....._models import BaseModel
@@ -37,6 +37,3 @@ class ProjectRateLimit(BaseModel):
 
     max_requests_per_1_day: Optional[int] = None
     """The maximum requests per day. Only present for relevant models."""
-
-    sources: Optional[Dict[str, Literal["organization_default", "project_override"]]] = None
-    """The source of each returned limit, keyed by the limit field name."""
