@@ -131,6 +131,14 @@ if _t.TYPE_CHECKING:
         DataRetentionWithStreamingResponse as DataRetentionWithStreamingResponse,
         AsyncDataRetentionWithStreamingResponse as AsyncDataRetentionWithStreamingResponse,
     )
+    from .api_key_settings import (
+        APIKeySettings as APIKeySettings,
+        AsyncAPIKeySettings as AsyncAPIKeySettings,
+        APIKeySettingsWithRawResponse as APIKeySettingsWithRawResponse,
+        AsyncAPIKeySettingsWithRawResponse as AsyncAPIKeySettingsWithRawResponse,
+        APIKeySettingsWithStreamingResponse as APIKeySettingsWithStreamingResponse,
+        AsyncAPIKeySettingsWithStreamingResponse as AsyncAPIKeySettingsWithStreamingResponse,
+    )
     from .external_storage import (
         ExternalStorage as ExternalStorage,
         AsyncExternalStorage as AsyncExternalStorage,
@@ -146,6 +154,14 @@ if _t.TYPE_CHECKING:
         AsyncTextWatermarkingWithRawResponse as AsyncTextWatermarkingWithRawResponse,
         TextWatermarkingWithStreamingResponse as TextWatermarkingWithStreamingResponse,
         AsyncTextWatermarkingWithStreamingResponse as AsyncTextWatermarkingWithStreamingResponse,
+    )
+    from .service_tier_settings import (
+        ServiceTierSettings as ServiceTierSettings,
+        AsyncServiceTierSettings as AsyncServiceTierSettings,
+        ServiceTierSettingsWithRawResponse as ServiceTierSettingsWithRawResponse,
+        AsyncServiceTierSettingsWithRawResponse as AsyncServiceTierSettingsWithRawResponse,
+        ServiceTierSettingsWithStreamingResponse as ServiceTierSettingsWithStreamingResponse,
+        AsyncServiceTierSettingsWithStreamingResponse as AsyncServiceTierSettingsWithStreamingResponse,
     )
     from .workload_identity_providers import (
         WorkloadIdentityProviders as WorkloadIdentityProviders,
@@ -281,6 +297,27 @@ else:
         "AsyncWebhooksWithRawResponse": (".webhooks", "AsyncWebhooksWithRawResponse"),
         "WebhooksWithStreamingResponse": (".webhooks", "WebhooksWithStreamingResponse"),
         "AsyncWebhooksWithStreamingResponse": (".webhooks", "AsyncWebhooksWithStreamingResponse"),
+        "ServiceTierSettings": (".service_tier_settings", "ServiceTierSettings"),
+        "AsyncServiceTierSettings": (".service_tier_settings", "AsyncServiceTierSettings"),
+        "ServiceTierSettingsWithRawResponse": (".service_tier_settings", "ServiceTierSettingsWithRawResponse"),
+        "AsyncServiceTierSettingsWithRawResponse": (
+            ".service_tier_settings",
+            "AsyncServiceTierSettingsWithRawResponse",
+        ),
+        "ServiceTierSettingsWithStreamingResponse": (
+            ".service_tier_settings",
+            "ServiceTierSettingsWithStreamingResponse",
+        ),
+        "AsyncServiceTierSettingsWithStreamingResponse": (
+            ".service_tier_settings",
+            "AsyncServiceTierSettingsWithStreamingResponse",
+        ),
+        "APIKeySettings": (".api_key_settings", "APIKeySettings"),
+        "AsyncAPIKeySettings": (".api_key_settings", "AsyncAPIKeySettings"),
+        "APIKeySettingsWithRawResponse": (".api_key_settings", "APIKeySettingsWithRawResponse"),
+        "AsyncAPIKeySettingsWithRawResponse": (".api_key_settings", "AsyncAPIKeySettingsWithRawResponse"),
+        "APIKeySettingsWithStreamingResponse": (".api_key_settings", "APIKeySettingsWithStreamingResponse"),
+        "AsyncAPIKeySettingsWithStreamingResponse": (".api_key_settings", "AsyncAPIKeySettingsWithStreamingResponse"),
         "Organization": (".organization", "Organization"),
         "AsyncOrganization": (".organization", "AsyncOrganization"),
         "OrganizationWithRawResponse": (".organization", "OrganizationWithRawResponse"),
@@ -290,6 +327,7 @@ else:
     }
     _SUBMODULES = {
         "admin_api_keys",
+        "api_key_settings",
         "audit_logs",
         "certificates",
         "data_retention",
@@ -301,6 +339,7 @@ else:
         "organization",
         "projects",
         "roles",
+        "service_tier_settings",
         "spend_alerts",
         "spend_limit",
         "text_watermarking",
@@ -436,6 +475,18 @@ __all__ = [
     "AsyncWebhooksWithRawResponse",
     "WebhooksWithStreamingResponse",
     "AsyncWebhooksWithStreamingResponse",
+    "ServiceTierSettings",
+    "AsyncServiceTierSettings",
+    "ServiceTierSettingsWithRawResponse",
+    "AsyncServiceTierSettingsWithRawResponse",
+    "ServiceTierSettingsWithStreamingResponse",
+    "AsyncServiceTierSettingsWithStreamingResponse",
+    "APIKeySettings",
+    "AsyncAPIKeySettings",
+    "APIKeySettingsWithRawResponse",
+    "AsyncAPIKeySettingsWithRawResponse",
+    "APIKeySettingsWithStreamingResponse",
+    "AsyncAPIKeySettingsWithStreamingResponse",
     "Organization",
     "AsyncOrganization",
     "OrganizationWithRawResponse",

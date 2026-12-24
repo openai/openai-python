@@ -1453,6 +1453,17 @@ Methods:
 
 ## Organization
 
+Types:
+
+```python
+from openai.types.admin import OrganizationProfile
+```
+
+Methods:
+
+- <code title="get /organization">client.admin.organization.<a href="./src/openai/resources/admin/organization/organization.py">retrieve</a>() -> <a href="./src/openai/types/admin/organization_profile.py">OrganizationProfile</a></code>
+- <code title="post /organization">client.admin.organization.<a href="./src/openai/resources/admin/organization/organization.py">update</a>(\*\*<a href="src/openai/types/admin/organization_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization_profile.py">OrganizationProfile</a></code>
+
 ### AuditLogs
 
 Types:
@@ -2161,6 +2172,32 @@ Methods:
 Methods:
 
 - <code title="get /organization/webhook_event_types">client.admin.organization.webhooks.event_types.<a href="./src/openai/resources/admin/organization/webhooks/event_types.py">list</a>() -> <a href="./src/openai/types/admin/organization/organization_webhook_event_type_list.py">OrganizationWebhookEventTypeList</a></code>
+
+### ServiceTierSettings
+
+Types:
+
+```python
+from openai.types.admin.organization import OrganizationServiceTierSettings
+```
+
+Methods:
+
+- <code title="get /organization/service_tier_settings">client.admin.organization.service_tier_settings.<a href="./src/openai/resources/admin/organization/service_tier_settings.py">retrieve</a>() -> <a href="./src/openai/types/admin/organization/organization_service_tier_settings.py">OrganizationServiceTierSettings</a></code>
+- <code title="post /organization/service_tier_settings">client.admin.organization.service_tier_settings.<a href="./src/openai/resources/admin/organization/service_tier_settings.py">update</a>(\*\*<a href="src/openai/types/admin/organization/service_tier_setting_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_service_tier_settings.py">OrganizationServiceTierSettings</a></code>
+
+### APIKeySettings
+
+Types:
+
+```python
+from openai.types.admin.organization import APIKeyCreationUpdateParam, OrganizationAPIKeySettings
+```
+
+Methods:
+
+- <code title="get /organization/api_key_settings">client.admin.organization.api_key_settings.<a href="./src/openai/resources/admin/organization/api_key_settings.py">retrieve</a>() -> <a href="./src/openai/types/admin/organization/organization_api_key_settings.py">OrganizationAPIKeySettings</a></code>
+- <code title="post /organization/api_key_settings">client.admin.organization.api_key_settings.<a href="./src/openai/resources/admin/organization/api_key_settings.py">update</a>(\*\*<a href="src/openai/types/admin/organization/api_key_setting_update_params.py">params</a>) -> <a href="./src/openai/types/admin/organization/organization_api_key_settings.py">OrganizationAPIKeySettings</a></code>
 
 # [Responses](src/openai/resources/responses/api.md)
 
