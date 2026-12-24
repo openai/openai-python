@@ -15,14 +15,16 @@ from openai._utils import (
     is_tuple,
     is_mapping,
     is_iterable,
+    path_template,
     maybe_transform,
     strip_not_given,
+    async_maybe_transform,
 )
 from openai._compat import model_dump
 from openai._streaming import Stream
 from openai.lib._tools import PydanticFunctionTool, ResponsesPydanticFunctionTool
 from openai._base_client import make_request_options
-from openai.types.responses import response_create_params
+from openai.types.responses import response_create_params, response_retrieve_params
 from openai.lib._parsing._responses import (
     TextFormatT,
     parse_response,
@@ -366,6 +368,92 @@ async def async_parse(
             extra_query=extra_query,
             extra_body=extra_body,
             timeout=timeout,
+            post_parser=parser,
+            security={"bearer_auth": True},
+        ),
+        # we turn the `Response` instance into a `ParsedResponse`
+        # in the `parser` function above
+        cast_to=cast("Type[ParsedResponse[TextFormatT]]", Response),
+    )
+
+
+def retrieve_parsed(
+    resource: Responses,
+    response_id: str,
+    *,
+    text_format: type[TextFormatT] | Omit = omit,
+    tools: Iterable[ParseableToolParam] | Omit = omit,
+    # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+    # The extra values given here take precedence over values defined on the client or passed to this method.
+    extra_headers: Headers | None = None,
+    extra_query: Query | None = None,
+    extra_body: Body | None = None,
+    timeout: float | httpx2.Timeout | None | NotGiven = NOT_GIVEN,
+    **retrieve_params: Any,
+) -> ParsedResponse[TextFormatT]:
+    if not response_id:
+        raise ValueError(f"Expected a non-empty value for `response_id` but received {response_id!r}")
+
+    parser_tools = _make_tools(tools)
+
+    def parser(raw_response: Response) -> ParsedResponse[TextFormatT]:
+        return parse_response(
+            input_tools=parser_tools,
+            text_format=text_format,
+            response=raw_response,
+        )
+
+    return resource._get(
+        path_template("/responses/{response_id}", response_id=response_id),
+        options=make_request_options(
+            extra_headers=extra_headers,
+            extra_query=extra_query,
+            extra_body=extra_body,
+            timeout=timeout,
+            query=maybe_transform(retrieve_params, response_retrieve_params.ResponseRetrieveParams),
+            post_parser=parser,
+            security={"bearer_auth": True},
+        ),
+        # we turn the `Response` instance into a `ParsedResponse`
+        # in the `parser` function above
+        cast_to=cast("Type[ParsedResponse[TextFormatT]]", Response),
+    )
+
+
+async def async_retrieve_parsed(
+    resource: AsyncResponses,
+    response_id: str,
+    *,
+    text_format: type[TextFormatT] | Omit = omit,
+    tools: Iterable[ParseableToolParam] | Omit = omit,
+    # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+    # The extra values given here take precedence over values defined on the client or passed to this method.
+    extra_headers: Headers | None = None,
+    extra_query: Query | None = None,
+    extra_body: Body | None = None,
+    timeout: float | httpx2.Timeout | None | NotGiven = NOT_GIVEN,
+    **retrieve_params: Any,
+) -> ParsedResponse[TextFormatT]:
+    if not response_id:
+        raise ValueError(f"Expected a non-empty value for `response_id` but received {response_id!r}")
+
+    parser_tools = _make_tools(tools)
+
+    def parser(raw_response: Response) -> ParsedResponse[TextFormatT]:
+        return parse_response(
+            input_tools=parser_tools,
+            text_format=text_format,
+            response=raw_response,
+        )
+
+    return await resource._get(
+        path_template("/responses/{response_id}", response_id=response_id),
+        options=make_request_options(
+            extra_headers=extra_headers,
+            extra_query=extra_query,
+            extra_body=extra_body,
+            timeout=timeout,
+            query=await async_maybe_transform(retrieve_params, response_retrieve_params.ResponseRetrieveParams),
             post_parser=parser,
             security={"bearer_auth": True},
         ),
