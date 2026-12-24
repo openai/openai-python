@@ -683,7 +683,10 @@ except openai.APIConnectionError as e:
     print("The server could not be reached")
     print(e.__cause__)  # an underlying Exception, likely raised within HTTPX2.
 except openai.RateLimitError as e:
-    print("A 429 status code was received; we should back off a bit.")
+    if e.code == "credit_balance_exhausted":
+        print("Check which account pays for this request and verify its balance.")
+    else:
+        print("Check the error code and retry instructions before sending another request.")
 except openai.APIStatusError as e:
     print("Another non-200-range status code was received")
     print(e.status_code)
