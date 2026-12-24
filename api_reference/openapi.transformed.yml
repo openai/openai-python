@@ -41742,6 +41742,123 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse-2'
+  /organization:
+    get:
+      summary: Get organization
+      description: Retrieve the organization bound to the Admin API key. Requires organization.read.
+      operationId: GetOrganizationProfile
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypedOrganizationResource'
+      x-oaiMeta:
+        group: administration
+      security:
+      - AdminApiKeyAuth: []
+    post:
+      summary: Update organization
+      description: Update the organization bound to the Admin API key. Requires organization.write.
+      operationId: UpdateOrganizationProfile
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationProfileBody'
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TypedOrganizationResource'
+      x-oaiMeta:
+        group: administration
+      security:
+      - AdminApiKeyAuth: []
+  /organization/service_tier_settings:
+    get:
+      summary: Retrieve organization service tier settings
+      description: Retrieve the enabled tiers for the organization bound to the Admin API key.
+      operationId: Retrieveorganizationservicetiersettings
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationServiceTierSettingsResource'
+      x-oaiMeta:
+        group: administration
+      security:
+      - AdminApiKeyAuth: []
+    post:
+      summary: Update organization service tier settings
+      description: Choose which service tiers requests in this organization can use. Requires organization.read and organization.write. See [`service_tier` in the Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create).
+      operationId: Updateorganizationservicetiersettings
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationServiceTierSettingsBody'
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationServiceTierSettingsResource'
+      x-oaiMeta:
+        group: administration
+      security:
+      - AdminApiKeyAuth: []
+  /organization/api_key_settings:
+    get:
+      summary: Retrieve organization API key settings
+      description: Retrieve the organization policy for creating new project-attached keys.
+      operationId: RetrieveorganizationAPIkeysettings
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationApiKeySettingsResource'
+      x-oaiMeta:
+        group: administration
+      security:
+      - AdminApiKeyAuth: []
+    post:
+      summary: Update organization API key settings
+      description: Update which project-attached keys can be created. Requires organization.read and organization.write. Omitted key types retain their current policy.
+      operationId: UpdateorganizationAPIkeysettings
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationApiKeySettingsBody'
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationApiKeySettingsResource'
+      x-oaiMeta:
+        group: administration
+      security:
+      - AdminApiKeyAuth: []
 webhooks:
   agent_environment_expired:
     post:
@@ -123952,6 +124069,188 @@ components:
       type: string
       maxLength: 33555456
       description: To help preserve details, send the latest image and its edit state unchanged. Put that image first.
+    ApiKeyCreationAllowance:
+      properties:
+        allowed:
+          type: boolean
+          description: Whether new keys of this type can be created.
+      type: object
+      required:
+      - allowed
+    ApiKeyCreationAllowanceInputParam:
+      properties:
+        allowed:
+          type: boolean
+          description: Whether new keys of this type can be created.
+      type: object
+      required:
+      - allowed
+    ApiKeyCreationSettings:
+      properties:
+        user_owned_project_keys:
+          $ref: '#/components/schemas/ApiKeyCreationAllowance'
+        service_account_keys:
+          $ref: '#/components/schemas/ApiKeyCreationAllowance'
+      type: object
+      required:
+      - user_owned_project_keys
+      - service_account_keys
+    ApiKeyCreationSettingsInputParam:
+      anyOf:
+      - required:
+        - user_owned_project_keys
+        properties:
+          user_owned_project_keys:
+            $ref: '#/components/schemas/ApiKeyCreationAllowanceInputParam'
+          service_account_keys:
+            $ref: '#/components/schemas/ApiKeyCreationAllowanceInputParam'
+        type: object
+        title: UserOwnedProjectKeysUpdate
+      - required:
+        - service_account_keys
+        properties:
+          user_owned_project_keys:
+            $ref: '#/components/schemas/ApiKeyCreationAllowanceInputParam'
+          service_account_keys:
+            $ref: '#/components/schemas/ApiKeyCreationAllowanceInputParam'
+        type: object
+        title: ServiceAccountKeysUpdate
+      x-openai-client-required-alternatives: non-null
+      type: object
+    OrganizationApiKeySettingsResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.api_key_settings
+          default: organization.api_key_settings
+          x-stainless-const: true
+        creation:
+          anyOf:
+          - $ref: '#/components/schemas/ApiKeyCreationSettings'
+            description: Null when governance is unavailable.
+          - type: 'null'
+      type: object
+      required:
+      - object
+      - creation
+    OrganizationServiceTierSettingsResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.service_tier_settings
+          default: organization.service_tier_settings
+          x-stainless-const: true
+        enabled_tiers:
+          description: Additional service tiers that requests in this organization can use. Use `"all"` to allow current and future tiers, or `[]` to allow only Standard. Project settings and tier eligibility still apply.
+          anyOf:
+          - type: string
+            enum:
+            - all
+            default: all
+            x-stainless-const: true
+          - items:
+              $ref: '#/components/schemas/ProjectOptionalServiceTier'
+            type: array
+      type: object
+      required:
+      - object
+      - enabled_tiers
+    TypedOrganizationResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - organization
+          default: organization
+          x-stainless-const: true
+        id:
+          type: string
+          description: The public organization ID.
+        created_at:
+          type: integer
+          format: unixtime
+        title:
+          anyOf:
+          - type: string
+            description: The organization display name.
+          - type: 'null'
+        name:
+          anyOf:
+          - type: string
+            description: The organization slug.
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        personal:
+          type: boolean
+      type: object
+      required:
+      - object
+      - id
+      - created_at
+      - title
+      - name
+      - description
+      - personal
+    UpdateOrganizationApiKeySettingsBody:
+      properties:
+        creation:
+          $ref: '#/components/schemas/ApiKeyCreationSettingsInputParam'
+      type: object
+      required:
+      - creation
+    UpdateOrganizationProfileBody:
+      anyOf:
+      - required:
+        - title
+        properties:
+          title:
+            type: string
+            maxLength: 96
+            minLength: 1
+            pattern: ^\s*\S
+            description: Organization display name, with at least one non-whitespace character.
+          description:
+            type: string
+            description: Organization description. Send an empty string to clear it.
+        type: object
+        title: TitleUpdate
+      - required:
+        - description
+        properties:
+          title:
+            type: string
+            maxLength: 96
+            minLength: 1
+            pattern: ^\s*\S
+            description: Organization display name, with at least one non-whitespace character.
+          description:
+            type: string
+            description: Organization description. Send an empty string to clear it.
+        type: object
+        title: DescriptionUpdate
+      x-openai-client-required-alternatives: non-null
+      type: object
+    UpdateOrganizationServiceTierSettingsBody:
+      properties:
+        enabled_tiers:
+          description: Additional service tiers that requests in this organization can use. Use `"all"` to allow current and future tiers, or `[]` to allow only Standard. Project settings and tier eligibility still apply.
+          anyOf:
+          - type: string
+            enum:
+            - all
+            default: all
+            x-stainless-const: true
+          - items:
+              $ref: '#/components/schemas/ProjectOptionalServiceTier'
+            type: array
+      type: object
+      required:
+      - enabled_tiers
     ResponseContextInputItem:
       discriminator:
         propertyName: type
