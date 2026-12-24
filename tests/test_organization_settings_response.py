@@ -1,10 +1,13 @@
 import json
+import inspect
 from typing import TYPE_CHECKING
+from typing_extensions import get_overloads
 
 import httpx2
 import pytest
 
-from openai import OpenAI, AsyncOpenAI
+from openai import OpenAI, AsyncOpenAI, omit
+from openai.resources.admin.organization import Organization, AsyncOrganization
 
 
 @pytest.mark.parametrize("has_values", [True, False])
@@ -84,6 +87,19 @@ def profile_update_transport() -> tuple[httpx2.MockTransport, list[dict[str, str
         )
 
     return httpx2.MockTransport(respond), bodies
+
+
+@pytest.mark.parametrize("resource", [Organization, AsyncOrganization])
+def test_organization_update_overloads(resource: type[Organization] | type[AsyncOrganization]) -> None:
+    overloads = get_overloads(resource.update)
+    assert len(overloads) == 2
+    assert all(inspect.iscoroutinefunction(stub) == (resource is AsyncOrganization) for stub in overloads)
+
+    params = [inspect.signature(stub).parameters for stub in overloads]
+    assert {(p["title"].default, p["description"].default) for p in params} == {
+        (inspect.Parameter.empty, omit),
+        (omit, inspect.Parameter.empty),
+    }
 
 
 def test_organization_update_requires_a_field_before_sending() -> None:
