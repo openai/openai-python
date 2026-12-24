@@ -44,7 +44,13 @@ def pydantic_function_tool(
     *,
     name: str | None = None,  # inferred from class name by default
     description: str | None = None,  # inferred from class docstring by default
+    isolate_schema: bool = False,
 ) -> ChatCompletionFunctionToolParam:
+    """Build a Chat Completions function tool with automatic Pydantic argument parsing.
+
+    Set ``isolate_schema=True`` to copy the schema before making it strict.
+    By default, edits can affect other tools that share Pydantic v1's cached schema.
+    """
     if description is None:
         # note: we intentionally don't use `.getdoc()` to avoid
         # including pydantic's docstrings
@@ -54,7 +60,7 @@ def pydantic_function_tool(
         {
             "name": name or model.__name__,
             "strict": True,
-            "parameters": to_strict_json_schema(model),
+            "parameters": to_strict_json_schema(model, isolate_schema=isolate_schema),
         },
         model,
     ).cast()
@@ -74,13 +80,16 @@ def pydantic_responses_function_tool(
     name: str | None = None,
     description: str | None = None,
     defer_loading: bool | Omit = omit,
+    isolate_schema: bool = False,
 ) -> ResponsesFunctionToolParam:
     """Build a Responses function tool with automatic Pydantic argument parsing.
 
     Use with ``responses.parse`` or ``responses.stream``. Set ``defer_loading``
     alongside a tool-search tool to make the function discoverable on demand.
+    Set ``isolate_schema=True`` to copy the schema before making it strict.
     """
-    function = pydantic_function_tool(model, name=name, description=description)["function"]
+    chat_tool = pydantic_function_tool(model, name=name, description=description, isolate_schema=isolate_schema)
+    function = chat_tool["function"]
     tool = ResponsesPydanticFunctionTool(cast(ResponsesFunctionToolParam, {"type": "function", **function}), model)
     if is_given(defer_loading):
         tool["defer_loading"] = defer_loading

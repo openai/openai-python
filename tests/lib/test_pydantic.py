@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+import json
 from enum import Enum
+from typing import Any, Literal
+from collections import OrderedDict
 
+import pytest
 from pydantic import Field, BaseModel
 from inline_snapshot import snapshot
 
 import openai
-from openai._compat import PYDANTIC_V1
+from tests.respx2 import MockRouter
+from openai._compat import PYDANTIC_V1, model_json_schema
 from openai.lib._pydantic import to_strict_json_schema
 
+from ..conftest import base_url
 from .schema_types.query import Query
 
 
@@ -250,6 +256,104 @@ class Galaxy(BaseModel):
 class Universe(BaseModel):
     name: str = Field(description="The name of the universe.")
     galaxy: Galaxy = Field(description="A galaxy in the universe.")
+
+
+@pytest.mark.respx2(base_url=base_url)
+def test_v1_tool_preserves_late_schema_extra_edits(client: openai.OpenAI, respx2_mock: MockRouter) -> None:
+    if not PYDANTIC_V1:
+        return
+
+    statuses = ["draft", "sent"]
+
+    class Invoice(BaseModel):
+        status: str
+
+        class Config:
+            @staticmethod
+            def schema_extra(schema: dict[str, Any]) -> None:
+                schema["properties"]["status"]["enum"] = statuses
+
+    tool = openai.pydantic_function_tool(Invoice)
+    statuses.append("paid")
+
+    route = respx2_mock.post("/chat/completions").respond(
+        json={"id": "test", "object": "chat.completion", "created": 0, "model": "test", "choices": []}
+    )
+    client.chat.completions.create(model="test", messages=[{"role": "user", "content": "test"}], tools=[tool])
+    parameters = json.loads(route.calls.last.request.content)["tools"][0]["function"]["parameters"]
+    assert parameters["properties"]["status"]["enum"] == ["draft", "sent", "paid"]
+
+
+def test_customizing_an_isolated_tool_does_not_change_the_next_strict_schema() -> None:
+    class Search(BaseModel):
+        term: str
+        sort: Literal["date", "score"] = "score"
+
+    function = openai.pydantic_function_tool(Search, isolate_schema=True)["function"]
+    function["strict"] = False
+    function["parameters"]["additionalProperties"] = True
+    properties = function["parameters"]["properties"]
+    assert isinstance(properties, dict)
+    properties["sort"]["enum"].append('date "descending"')
+
+    assert model_json_schema(Search)["required"] == ["term"]
+    strict = to_strict_json_schema(Search)
+    assert strict["additionalProperties"] is False
+    assert strict["required"] == ["term", "sort"]
+    assert strict["properties"]["sort"]["enum"] == ["date", "score"]
+
+
+def test_isolated_responses_tool_does_not_share_nested_fields_or_examples() -> None:
+    class Label(str):
+        def __new__(cls, name: str, unit: str) -> Label:
+            return super().__new__(cls, f"{name} ({unit})")
+
+    class Measurements(BaseModel):
+        values: dict[str, int] = Field(description=Label("Distance", "km"), examples=[{"x": 1}])
+
+    first = openai.pydantic_responses_function_tool(Measurements, isolate_schema=True)
+    first["strict"] = False
+    assert first["parameters"] is not None
+    properties = first["parameters"]["properties"]
+    assert isinstance(properties, dict)
+    field = properties["values"]
+    field["additionalProperties"]["type"] = "string"
+    field["examples"][0]["x"] = 2
+
+    second = to_strict_json_schema(Measurements)["properties"]["values"]
+    assert second["additionalProperties"]["type"] == "integer"
+    assert second["examples"] == [{"x": 1}]
+    assert second["description"] == "Distance (km)"
+
+
+def test_v1_preserves_shared_choices_within_an_isolated_tool() -> None:
+    if not PYDANTIC_V1:
+        return
+
+    choices = ["red", "green"]
+
+    class Fields(dict[str, Any]):
+        def items(self) -> Any:
+            # Each field is temporary, but all fields share the same enum.
+            for name, field in super().items():
+                yield name, OrderedDict(field, description=name, enum=choices)
+
+    class Palette(BaseModel):
+        primary: str
+        secondary: str
+        accent: str
+
+        class Config:
+            @staticmethod
+            def schema_extra(schema: dict[str, Any]) -> None:
+                schema["properties"] = Fields(schema["properties"])
+
+    fields = openai.pydantic_function_tool(Palette, isolate_schema=True)["function"]["parameters"]["properties"]
+    assert isinstance(fields, dict)
+    assert [field["description"] for field in fields.values()] == ["primary", "secondary", "accent"]
+    fields["primary"]["enum"].append("blue")
+    assert fields["secondary"]["enum"] == ["red", "green", "blue"]
+    assert to_strict_json_schema(Palette)["properties"]["secondary"]["enum"] == ["red", "green"]
 
 
 def test_nested_inline_ref_expansion() -> None:
