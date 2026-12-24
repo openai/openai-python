@@ -469,16 +469,23 @@ server delays and adds jitter. By default, each job gets up to three SDK
 calls and all jobs share a 60-second deadline. `attempts` counts SDK calls.
 A credential refresh or a transport retry can send another HTTP request.
 
-To keep results after cancellation, pass a fresh empty list as `progress`.
-Save it before exiting. The queue runs in memory. Calling `run_flex` again
-resets the deadline and attempt count. If you requeue a job, track its
+The queue uses Responses by default. For Chat Completions, use
+`await run_flex(client, model, texts, api="chat", budget_seconds=remaining)`.
+Set `remaining` to the seconds left before your deadline. Each text becomes
+one user message. A five-minute server delay needs more than 300 seconds
+to allow for jitter and the next call. Use this queue as your only retry loop.
+
+The queue runs in memory and returns all results together. To read
+finished jobs while others wait or to keep results after cancellation,
+pass a fresh empty list as `progress`. Save it before exiting. Calling
+`run_flex` again resets the deadline and attempt count. If you requeue a job, track its
 original deadline, remaining attempts and earliest retry time outside the
 queue. If you receive `Retry-After: 300` with 60 seconds left, don't retry
 that job. Other ready jobs can still run.
 
 | State | What to do |
 | --- | --- |
-| `completed` | Check `result.response` for the expected result or a refusal. Confirm receipt before counting the job as complete. |
+| `completed` | Check `result.response` or `result.chat_completion` for the expected result or a refusal. Confirm receipt before counting the job as complete. |
 | `paused` | Fix billing before resubmitting. |
 | `deferred` | Retry only if attempts remain and the full wait and next call fit before the original deadline. |
 | `failed` | Inspect the error or incomplete reply. |

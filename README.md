@@ -757,6 +757,9 @@ backoff with jitter. Since version 2.52.0, the default is to honor delays
 up to 120 seconds and raise the original error for longer waits.
 If you [manage retries yourself](https://developers.openai.com/api/docs/guides/rate-limits#when-to-manage-retries-yourself),
 wait for the full delay before retrying a temporary failure.
+For text requests on Flex that you can safely repeat, see how to use the
+[Chat Completions and Responses queue example](examples/README.md#queue-flex-requests-offline)
+as your only retry loop.
 
 If your async Embeddings queue **already manages retries**, its workers can
 [share a billing pause](src/openai/lib/embedding_billing.py) on one event loop.
