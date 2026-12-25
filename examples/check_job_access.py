@@ -15,7 +15,14 @@ def run_job(client: OpenAI, *, model: str, reviews: Iterable[str]) -> None:
         raise SystemExit("Choose a model explicitly.")
 
     # Use the same job credentials, endpoint, and settings for every request.
-    create = client.with_options(max_retries=0, timeout=30.0).responses.create
+    job = client.with_options(max_retries=0, timeout=30.0)
+    if job.project is not None and any(
+        name.lower() == "openai-project" and value != job.project for name, value in job.default_headers.items()
+    ):
+        raise SystemExit(
+            "Check OPENAI_PROJECT_ID and the OpenAI-Project header. They must match before sending a sample."
+        )
+    create = job.responses.create
 
     def classify(review: str) -> tuple[str, ResponseUsage]:
         result = create(
