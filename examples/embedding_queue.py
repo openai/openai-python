@@ -429,8 +429,11 @@ class SharedBilling:
     Keep the original progress records and vectors. This file stores only
     admission records. Requeue only known rejections or unsent work. The same
     profile and job name retain the original deadline. A completed or uncertain
-    send stays claimed even after funding. A timeout or server error may
-    follow a processed request. Reconcile these and lost replies separately.
+    send stays claimed even after funding. The claim uses the local names
+    for the organization, project, key and job. Changing any of those names
+    can let the same input run again. Check the original result before
+    changing keys or retrying. A timeout or server error may follow a
+    processed request. Reconcile these and lost replies separately.
     If the file fails, stop the workers and reconcile before you restart.
     """
 
