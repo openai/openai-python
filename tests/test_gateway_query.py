@@ -6,7 +6,6 @@ import httpx2
 import pytest
 
 import openai
-from openai import OpenAI, AsyncOpenAI
 
 _GATEWAY = "https://gateway.invalid/v1?pool=blue%20team&pool=green"
 
@@ -39,7 +38,7 @@ def test_gateway_query() -> None:
         calls.append(request)
         return _reply(request)
 
-    with OpenAI(
+    with openai.OpenAI(
         base_url=_GATEWAY,
         api_key="synthetic",
         http_client=httpx2.Client(transport=httpx2.MockTransport(send)),
@@ -57,7 +56,7 @@ def test_conflict_before_http_client_defaults() -> None:
     def unexpected(_request: httpx2.Request) -> httpx2.Response:
         raise AssertionError("Conflicting routes must stop before dispatch")
 
-    with OpenAI(
+    with openai.OpenAI(
         base_url=_GATEWAY,
         api_key="synthetic",
         http_client=httpx2.Client(transport=httpx2.MockTransport(unexpected), params={"lang": "en"}),
@@ -87,7 +86,7 @@ async def test_gateway_query_async() -> None:
         calls.append(request)
         return _reply(request)
 
-    async with AsyncOpenAI(
+    async with openai.AsyncOpenAI(
         base_url=_GATEWAY,
         api_key="synthetic",
         default_query={"lang": "en"},
