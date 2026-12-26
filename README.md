@@ -704,6 +704,34 @@ Error codes are as follows:
 | >=500       | `InternalServerError`      |
 | N/A         | `APIConnectionError`       |
 
+### Handling errors in a process pool
+
+An SDK exception can break a `ProcessPoolExecutor` when the parent process
+tries to reconstruct it. Catch it inside the worker and return a small result.
+Define the worker at the top level of an importable module.
+
+```python
+from openai import APIStatusError, OpenAI, OpenAIError
+
+
+def file_size(file_id: str) -> tuple[str, int | None]:
+    try:
+        with OpenAI() as client:
+            size = getattr(client.files.retrieve(file_id), "bytes", None)
+            if type(size) is not int or size < 0:
+                return "invalid_size", None
+            return "bytes", size
+    except APIStatusError as error:
+        return "http_error", error.status_code
+    except OpenAIError:
+        return "sdk_error", None
+```
+
+Create the pool under `if __name__ == "__main__":` in your script.
+With `pool.submit(file_size, file_id).result()`, a final 429 returns
+`("http_error", 429)`. Check the result tag before using the value.
+Keep the exception, request and response inside the worker.
+
 ### WebSocket connection errors
 
 When a WebSocket fails to open, v3 raises native exceptions by default.
