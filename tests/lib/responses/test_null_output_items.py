@@ -777,3 +777,53 @@ async def test_native_done_event_keeps_captured_call_after_await(sync: bool, mon
                 final = await async_stream.get_final_response()
     item = final.output[0]
     assert item.type == "function_call" and item.arguments == '{"value":"original"}'
+
+
+@pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
+@pytest.mark.parametrize("terminal", ["missing", "null", "supplied"])
+@pytest.mark.parametrize("edit", ["shorten", "clear"])
+async def test_editing_done_event_does_not_edit_final_output(sync: bool, terminal: str, edit: str) -> None:
+    item = {
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "status": "completed",
+        "content": [{"type": "output_text", "text": "Order cancelled.", "annotations": []}],
+    }
+    response: dict[str, object] = {"id": "resp_test", "status": "completed"}
+    if terminal != "missing":
+        response["output"] = None if terminal == "null" else [item]
+    events: list[dict[str, object]] = [
+        {"type": "response.created", "response": {"id": "resp_test", "output": []}},
+        {"type": "response.output_item.added", "output_index": 0, "item": {**item, "content": []}},
+        {"type": "response.output_item.done", "output_index": 0, "item": item},
+        {"type": "response.completed", "response": response},
+    ]
+    body = "".join(f"data: {json.dumps({**event, 'sequence_number': i})}\n\n" for i, event in enumerate(events))
+    transport = httpx2.MockTransport(
+        lambda _: httpx2.Response(200, text=body, headers={"content-type": "text/event-stream"})
+    )
+
+    def edit_preview(event: ResponseStreamEvent[None]) -> None:
+        if event.type == "response.output_item.done":
+            assert event.item.type == "message" and event.item.content[0].type == "output_text"
+            if edit == "shorten":
+                event.item.content[0].text = "Order…"
+            else:
+                event.item.content.clear()
+
+    if sync:
+        with OpenAI(api_key="synthetic", http_client=httpx2.Client(transport=transport)) as client:
+            with client.responses.stream(model="test", input="Read my order status.") as stream:
+                for event in stream:
+                    edit_preview(event)
+                final = stream.get_final_response()
+    else:
+        async with AsyncOpenAI(
+            api_key="synthetic", http_client=httpx2.AsyncClient(transport=transport)
+        ) as async_client:
+            async with async_client.responses.stream(model="test", input="Read my order status.") as async_stream:
+                async for event in async_stream:
+                    edit_preview(event)
+                final = await async_stream.get_final_response()
+    assert final.output_text == "Order cancelled."

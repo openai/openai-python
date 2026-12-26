@@ -21,7 +21,9 @@ from ...._streaming import Stream, AsyncStream, _close_raw_stream, _finish_async
 from ....types.responses import (
     Response,
     ParsedResponse,
+    ResponseOutputText,
     ResponseStreamEvent as RawResponseStreamEvent,
+    ResponseOutputMessage,
     ResponseOutputItemDoneEvent,
     ResponseOutputItemAddedEvent,
 )
@@ -508,7 +510,19 @@ class ResponseStreamState(Generic[TextFormatT]):
             previous = self._completed_output.get(event.output_index)
             if previous is not None:
                 del self._completed_positions[_output_identity(previous)]
-            self._completed_output[event.output_index] = event.item
+            # Keep edits to displayed text out of the fallback for omitted output.
+            # Draining never exposes the item. Avoid traversing arbitrary nested metadata.
+            item = event.item
+            if (
+                not self._draining
+                and isinstance(item, ResponseOutputMessage)
+                and isinstance(getattr(item, "content", None), list)
+            ):
+                item = model_copy(item)
+                item.content = [
+                    model_copy(part) if isinstance(part, ResponseOutputText) else part for part in item.content
+                ]
+            self._completed_output[event.output_index] = item
             self._completed_positions[identity] = event.output_index
         elif event.type == "response.completed":
             response = event.response
