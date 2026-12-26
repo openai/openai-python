@@ -2631,3 +2631,30 @@ async def test_empty_endpoint_diagnostic(
         assert summary.stop_reason == "retries_exhausted"
     finally:
         await close(client)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_retry_callback_can_fix_empty_endpoint(is_async: bool) -> None:
+    summaries: list[CallFinishedEvent] = []
+
+    def on_retry(_: RetryEvent) -> None:
+        client.base_url = BASE_URL
+
+    client = (AsyncOpenAI if is_async else OpenAI)(
+        api_key="synthetic-key", base_url="", on_retry=on_retry, on_call_finished=summaries.append
+    )
+    send_method = (
+        "httpx2.AsyncHTTPTransport.handle_async_request" if is_async else "httpx2.HTTPTransport.handle_request"
+    )
+    responses = [httpx2.UnsupportedProtocol("synthetic"), httpx2.Response(200, json={"ok": True})]
+    try:
+        with patch(send_method, side_effect=responses) as dispatch, patch("anyio.sleep" if is_async else "time.sleep"):
+            assert await send(client) == {"ok": True}
+        assert [str(call.args[0].url) for call in dispatch.call_args_list] == [
+            "/private-path",
+            f"{BASE_URL}/private-path",
+        ]
+        (summary,) = summaries
+        assert (summary.attempts_sent, summary.retries_sent, summary.outcome) == (2, 1, "success")
+    finally:
+        await close(client)
