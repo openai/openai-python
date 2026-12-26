@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import stat
 import inspect
 import logging
 import datetime
 import functools
 from types import TracebackType
 from typing import (
+    IO,
     TYPE_CHECKING,
     Any,
     Union,
@@ -23,6 +25,7 @@ from typing_extensions import Awaitable, ParamSpec, override, get_origin
 import anyio
 import httpx2
 import pydantic
+import anyio.to_thread
 
 from ._retry import CallFinishedEvent
 from ._types import NoneType
@@ -544,6 +547,17 @@ class AsyncBinaryAPIResponse(AsyncAPIResponse[bytes]):
                 await f.write(data)
 
 
+def _open_download(path: str, flags: int) -> int:
+    # Check the destination before consuming the response, but keep its contents until the first read.
+    return os.open(path, flags & ~os.O_TRUNC, 0o666)
+
+
+def _start_download(output: IO[bytes], first: bytes) -> None:
+    if stat.S_ISREG(os.fstat(output.fileno()).st_mode):
+        output.truncate(0)
+    output.write(first)
+
+
 class StreamedBinaryAPIResponse(APIResponse[bytes]):
     def stream_to_file(
         self,
@@ -555,8 +569,10 @@ class StreamedBinaryAPIResponse(APIResponse[bytes]):
 
         Accepts a filename or any path-like object, e.g. pathlib.Path
         """
-        with open(file, mode="wb") as f:
-            for data in self.iter_bytes(chunk_size):
+        with open(file, mode="wb", opener=_open_download) as f:
+            chunks = self.iter_bytes(chunk_size)
+            _start_download(f, next(chunks, b""))
+            for data in chunks:
                 f.write(data)
 
 
@@ -571,9 +587,10 @@ class AsyncStreamedBinaryAPIResponse(AsyncAPIResponse[bytes]):
 
         Accepts a filename or any path-like object, e.g. pathlib.Path
         """
-        path = anyio.Path(file)
-        async with await path.open(mode="wb") as f:
-            async for data in self.iter_bytes(chunk_size):
+        async with await anyio.open_file(anyio.Path(file), mode="wb", opener=_open_download) as f:
+            chunks = self.iter_bytes(chunk_size)
+            await anyio.to_thread.run_sync(_start_download, f.wrapped, await anext(chunks, b""))
+            async for data in chunks:
                 await f.write(data)
 
 
