@@ -780,7 +780,7 @@ async def test_native_done_event_keeps_captured_call_after_await(sync: bool, mon
 
 
 @pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
-@pytest.mark.parametrize("terminal", ["missing", "null", "supplied"])
+@pytest.mark.parametrize("terminal", ["missing", "null", "supplied", "empty"])
 @pytest.mark.parametrize("edit", ["shorten", "clear"])
 async def test_editing_done_event_does_not_edit_final_output(sync: bool, terminal: str, edit: str) -> None:
     item = {
@@ -790,13 +790,22 @@ async def test_editing_done_event_does_not_edit_final_output(sync: bool, termina
         "status": "completed",
         "content": [{"type": "output_text", "text": "Order cancelled.", "annotations": []}],
     }
+    refusal = {
+        **item,
+        "id": "msg_refusal",
+        "content": [{"type": "refusal", "refusal": "I can't change the carrier."}],
+    }
     response: dict[str, object] = {"id": "resp_test", "status": "completed"}
-    if terminal != "missing":
-        response["output"] = None if terminal == "null" else [item]
+    if terminal == "supplied":
+        response["output"] = [item, {**refusal, "content": [{"type": "refusal", "refusal": "New explanation."}]}]
+    elif terminal != "missing":
+        response["output"] = None if terminal == "null" else []
     events: list[dict[str, object]] = [
         {"type": "response.created", "response": {"id": "resp_test", "output": []}},
         {"type": "response.output_item.added", "output_index": 0, "item": {**item, "content": []}},
         {"type": "response.output_item.done", "output_index": 0, "item": item},
+        {"type": "response.output_item.added", "output_index": 1, "item": {**refusal, "content": []}},
+        {"type": "response.output_item.done", "output_index": 1, "item": refusal},
         {"type": "response.completed", "response": response},
     ]
     body = "".join(f"data: {json.dumps({**event, 'sequence_number': i})}\n\n" for i, event in enumerate(events))
@@ -806,11 +815,14 @@ async def test_editing_done_event_does_not_edit_final_output(sync: bool, termina
 
     def edit_preview(event: ResponseStreamEvent[None]) -> None:
         if event.type == "response.output_item.done":
-            assert event.item.type == "message" and event.item.content[0].type == "output_text"
-            if edit == "shorten":
-                event.item.content[0].text = "Order…"
-            else:
+            assert event.item.type == "message"
+            part = event.item.content[0]
+            if edit == "clear":
                 event.item.content.clear()
+            elif part.type == "output_text":
+                part.text = "Order…"
+            else:
+                part.refusal = "I can't…"
 
     if sync:
         with OpenAI(api_key="synthetic", http_client=httpx2.Client(transport=transport)) as client:
@@ -826,4 +838,11 @@ async def test_editing_done_event_does_not_edit_final_output(sync: bool, termina
                 async for event in async_stream:
                     edit_preview(event)
                 final = await async_stream.get_final_response()
+    if terminal == "empty":
+        assert final.output == []
+        return
     assert final.output_text == "Order cancelled."
+    message = final.output[1]
+    assert message.type == "message" and message.content[0].type == "refusal"
+    expected = "New explanation." if terminal == "supplied" else "I can't change the carrier."
+    assert message.content[0].refusal == expected

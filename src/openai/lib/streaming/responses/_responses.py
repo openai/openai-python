@@ -24,6 +24,7 @@ from ....types.responses import (
     ResponseOutputText,
     ResponseStreamEvent as RawResponseStreamEvent,
     ResponseOutputMessage,
+    ResponseOutputRefusal,
     ResponseOutputItemDoneEvent,
     ResponseOutputItemAddedEvent,
 )
@@ -520,7 +521,8 @@ class ResponseStreamState(Generic[TextFormatT]):
             ):
                 item = model_copy(item)
                 item.content = [
-                    model_copy(part) if isinstance(part, ResponseOutputText) else part for part in item.content
+                    model_copy(part) if isinstance(part, (ResponseOutputText, ResponseOutputRefusal)) else part
+                    for part in item.content
                 ]
             self._completed_output[event.output_index] = item
             self._completed_positions[identity] = event.output_index
