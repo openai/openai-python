@@ -63,6 +63,12 @@ output into a Pydantic model. The same parsing rules apply to
 Use `output_parsed` for the structured result and retain `output` when replaying
 messages so their phases are preserved.
 
+Editing text or a refusal in a `response.output_item.done` preview does not
+redact the final answer. The stream helper can recover the original words even
+when the last event omits its output. Before displaying, logging, or saving a
+final or partial result, include only fields you've checked and redacted.
+Parsed values, citation filenames, and token details can also contain the text.
+
 When the output schema changes during a conversation, pass `parse_as` to
 `client.responses.parse()` to select the local output type. For example, if a
 previous turn switched to `DetailedAnswer`, continue with this call.
