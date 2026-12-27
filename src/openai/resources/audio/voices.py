@@ -91,7 +91,7 @@ class Voices(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     def create(
@@ -142,7 +142,7 @@ class Voices(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(["audio_sample", "consent", "name"], ["name", "prompt", "type"])
     def create(
@@ -307,7 +307,7 @@ class AsyncVoices(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     async def create(
@@ -358,7 +358,7 @@ class AsyncVoices(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(["audio_sample", "consent", "name"], ["name", "prompt", "type"])
     async def create(

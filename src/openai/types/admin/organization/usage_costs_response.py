@@ -25,6 +25,7 @@ __all__ = [
     "DataResultOrganizationUsageWebSearchesResult",
     "DataResultOrganizationCostsResult",
     "DataResultOrganizationCostsResultAmount",
+    "DataResultOrganizationCostsResultListAmount",
 ]
 
 
@@ -474,6 +475,16 @@ class DataResultOrganizationCostsResultAmount(BaseModel):
     """The numeric value of the cost."""
 
 
+class DataResultOrganizationCostsResultListAmount(BaseModel):
+    """
+    Cost at the list prices in effect when the usage occurred, before discounts and incentives. Includes signed adjustments. Null for buckets before December 17, 2026 (UTC).
+    """
+
+    currency: str
+
+    value: float
+
+
 class DataResultOrganizationCostsResult(BaseModel):
     """The aggregated costs details of the specific time bucket."""
 
@@ -507,6 +518,13 @@ class DataResultOrganizationCostsResult(BaseModel):
     """
     When `group_by=line_item`, this field provides the line item of the grouped
     costs result.
+    """
+
+    list_amount: Optional[DataResultOrganizationCostsResultListAmount] = None
+    """
+    Cost at the list prices in effect when the usage occurred, before discounts and
+    incentives. Includes signed adjustments. Null for buckets before December 17,
+    2026 (UTC).
     """
 
     model: Optional[str] = None

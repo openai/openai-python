@@ -9,7 +9,10 @@ __all__ = ["ChatCompletionContentPartImageParam", "ImageURL", "PromptCacheBreakp
 
 class ImageURL(TypedDict, total=False):
     url: Required[str]
-    """Either a URL of the image or the base64 encoded image data."""
+    """A fully qualified image URL or a Base64 data URL with the image's media type.
+
+    For a PNG, prefix the Base64 data with `data:image/png;base64,`.
+    """
 
     detail: Literal["auto", "low", "high", "original"]
     """Specifies the detail level of the image.

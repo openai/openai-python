@@ -65,15 +65,16 @@ class Embeddings(SyncAPIResource):
         Creates an embedding vector representing the input text.
 
         Args:
-          input: Input text to embed, encoded as a string or array of tokens. To embed multiple
-              inputs in a single request, pass an array of strings or array of token arrays.
-              The input must not exceed the max input tokens for the model (8192 tokens for
-              all embedding models), cannot be an empty string, and any array must be 2048
-              dimensions or less.
-              [Example Python code](https://cookbook.openai.com/examples/how_to_count_tokens_with_tiktoken)
-              for counting tokens. In addition to the per-input token limit, all embedding
-              models enforce a maximum of 300,000 tokens summed across all inputs in a single
-              request.
+          input: To
+              [embed one input](https://developers.openai.com/api/docs/guides/embeddings#how-to-get-embeddings),
+              send a nonempty string or a nonempty array of token IDs. For a batch, send 1 to
+              2,048 inputs. Send strings and token arrays in separate batches. If you split a
+              batch, keep a list of the original input positions for each request. Use the
+              result's `index` to look up the original position in that request's list.
+
+              Limit each input to 8,192 tokens and the sum across all inputs to 300,000 tokens
+              per request. See
+              [how to count tokens in Python](https://cookbook.openai.com/examples/how_to_count_tokens_with_tiktoken).
 
           model: Use `text-embedding-3-small` for general use or `text-embedding-3-large` for
               higher-quality retrieval. When changing embedding models, re-embed the corpus
@@ -167,15 +168,16 @@ class AsyncEmbeddings(AsyncAPIResource):
         Creates an embedding vector representing the input text.
 
         Args:
-          input: Input text to embed, encoded as a string or array of tokens. To embed multiple
-              inputs in a single request, pass an array of strings or array of token arrays.
-              The input must not exceed the max input tokens for the model (8192 tokens for
-              all embedding models), cannot be an empty string, and any array must be 2048
-              dimensions or less.
-              [Example Python code](https://cookbook.openai.com/examples/how_to_count_tokens_with_tiktoken)
-              for counting tokens. In addition to the per-input token limit, all embedding
-              models enforce a maximum of 300,000 tokens summed across all inputs in a single
-              request.
+          input: To
+              [embed one input](https://developers.openai.com/api/docs/guides/embeddings#how-to-get-embeddings),
+              send a nonempty string or a nonempty array of token IDs. For a batch, send 1 to
+              2,048 inputs. Send strings and token arrays in separate batches. If you split a
+              batch, keep a list of the original input positions for each request. Use the
+              result's `index` to look up the original position in that request's list.
+
+              Limit each input to 8,192 tokens and the sum across all inputs to 300,000 tokens
+              per request. See
+              [how to count tokens in Python](https://cookbook.openai.com/examples/how_to_count_tokens_with_tiktoken).
 
           model: Use `text-embedding-3-small` for general use or `text-embedding-3-large` for
               higher-quality retrieval. When changing embedding models, re-embed the corpus

@@ -33,6 +33,7 @@ ResponsesModel: TypeAlias = Union[
         "gpt-daybreak-red-latest",
         "gpt-5.6-cyber",
         "gpt-6-cyber",
+        "gpt-6.2-cyber",
         "gpt-rosalind-research",
         "gpt-6-rosalind",
         "gpt-6.2-astra-law",

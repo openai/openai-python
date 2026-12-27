@@ -19,7 +19,7 @@ class ContainerCreateParams(TypedDict, total=False):
     """Name of the container to create."""
 
     expires_after: ExpiresAfter
-    """Container expiration time in seconds relative to the 'anchor' time."""
+    """The container expires after the specified number of minutes of inactivity."""
 
     file_ids: SequenceNotStr[str]
     """IDs of files to copy to the container."""
@@ -35,7 +35,7 @@ class ContainerCreateParams(TypedDict, total=False):
 
 
 class ExpiresAfter(TypedDict, total=False):
-    """Container expiration time in seconds relative to the 'anchor' time."""
+    """The container expires after the specified number of minutes of inactivity."""
 
     anchor: Required[Literal["last_active_at"]]
     """Time anchor for the expiration time.

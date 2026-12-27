@@ -36,10 +36,17 @@ class AnnotationURLCitation(BaseModel):
     """A citation for a web resource used to generate a model response."""
 
     end_index: int
-    """The index of the last character of the URL citation in the message."""
+    """The position immediately after the citation in this part's `text`.
+
+    Count Unicode code points from zero. If the citation ends the part, `end_index`
+    equals the length of `text` in code points.
+    """
 
     start_index: int
-    """The index of the first character of the URL citation in the message."""
+    """Where the citation starts in this part's `text`.
+
+    Count Unicode code points from zero.
+    """
 
     title: str
     """The title of the web resource."""

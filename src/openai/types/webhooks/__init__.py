@@ -74,3 +74,6 @@ from .agent_environment_suspended_webhook_event import (
 from .agent_session_action_required_webhook_event import (
     AgentSessionActionRequiredWebhookEvent as AgentSessionActionRequiredWebhookEvent,
 )
+from .agent_session_async_action_requested_webhook_event import (
+    AgentSessionAsyncActionRequestedWebhookEvent as AgentSessionAsyncActionRequestedWebhookEvent,
+)

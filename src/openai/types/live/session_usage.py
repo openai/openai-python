@@ -30,3 +30,10 @@ class SessionUsage(BaseModel):
     Billable time attributed to paused inference at the configured rate, rounded
     down to whole seconds.
     """
+
+    video_seconds: Optional[int] = None
+    """Cumulative billable video duration in whole seconds.
+
+    Video overlaps `seconds` and is charged separately. Omitted when video metering
+    does not apply.
+    """

@@ -19,7 +19,7 @@ class SessionListParams(TypedDict, total=False):
     """
 
     fleet_id: str
-    """Filter by authenticated fleet membership, including finalizers."""
+    """Retained for compatibility with earlier Python clients."""
 
     limit: int
     """The maximum number of resources to return, between 1 and 100. Defaults to 20."""

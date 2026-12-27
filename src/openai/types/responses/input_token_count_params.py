@@ -21,6 +21,7 @@ from .response_format_text_config_param import ResponseFormatTextConfigParam
 
 __all__ = [
     "InputTokenCountParams",
+    "AccessPrograms",
     "Conversation",
     "Text",
     "ToolChoice",
@@ -29,6 +30,9 @@ __all__ = [
 
 
 class InputTokenCountParams(TypedDict, total=False):
+    access_programs: AccessPrograms
+    """Access-program settings to use when counting input tokens."""
+
     conversation: Optional[Conversation]
     """The conversation that this response belongs to.
 
@@ -109,6 +113,21 @@ class InputTokenCountParams(TypedDict, total=False):
       from its input limit before counting tokens.
     - `disabled` (default): If the input size will exceed the context window size
       for a model, the request will fail with a 400 error.
+    """
+
+
+class AccessPrograms(TypedDict, total=False):
+    """Access-program settings to use when counting input tokens."""
+
+    cyber: Literal["standard", "daybreak_blue", "daybreak_red"]
+    """The Cyber mode to use when counting input tokens.
+
+    Use the same mode as your generation request. Supported values are `standard`,
+    `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does
+    not automatically select a Daybreak mode from the model or workspace access.
+    Selecting a mode for counting does not authorize generation or grant access to
+    that mode. A generation request independently applies its model and access
+    requirements.
     """
 
 

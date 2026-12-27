@@ -69,6 +69,7 @@ __all__ = [
     "ProjectDeleted",
     "ProjectUpdated",
     "ProjectUpdatedChangesRequested",
+    "ProjectUpdatedPrevious",
     "RateLimitDeleted",
     "RateLimitUpdated",
     "RateLimitUpdatedChangesRequested",
@@ -623,10 +624,23 @@ class ProjectDeleted(BaseModel):
 
 
 class ProjectUpdatedChangesRequested(BaseModel):
-    """The payload used to update the project."""
+    """The payload used to update the project.
+
+    For Daybreak access changes made in the dashboard, `daybreak_blue_enabled` and `daybreak_red_enabled` are the new boolean settings. Enabling Daybreak Red also enables Daybreak Blue. Compare each value with the same field in the event's `previous` object to see what changed.
+    """
+
+    daybreak_blue_enabled: Optional[bool] = None
+
+    daybreak_red_enabled: Optional[bool] = None
 
     title: Optional[str] = None
     """The title of the project as seen on the dashboard."""
+
+
+class ProjectUpdatedPrevious(BaseModel):
+    daybreak_blue_enabled: Optional[bool] = None
+
+    daybreak_red_enabled: Optional[bool] = None
 
 
 class ProjectUpdated(BaseModel):
@@ -636,7 +650,15 @@ class ProjectUpdated(BaseModel):
     """The project ID."""
 
     changes_requested: Optional[ProjectUpdatedChangesRequested] = None
-    """The payload used to update the project."""
+    """The payload used to update the project.
+
+    For Daybreak access changes made in the dashboard, `daybreak_blue_enabled` and
+    `daybreak_red_enabled` are the new boolean settings. Enabling Daybreak Red also
+    enables Daybreak Blue. Compare each value with the same field in the event's
+    `previous` object to see what changed.
+    """
+
+    previous: Optional[ProjectUpdatedPrevious] = None
 
 
 class RateLimitDeleted(BaseModel):

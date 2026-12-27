@@ -9,8 +9,11 @@ import pytest
 
 from openai import OpenAI, AsyncOpenAI
 from tests.utils import assert_matches_type
-from openai.types import Model, ModelDeleted
-from openai.pagination import SyncPage, AsyncPage
+from openai.types import (
+    Model,
+    ModelDeleted,
+)
+from openai.pagination import SyncConversationCursorPage, AsyncConversationCursorPage
 
 base_url = os.environ.get("TEST_API_BASE_URL", "http://127.0.0.1:4010")
 
@@ -59,7 +62,16 @@ class TestModels:
     @parametrize
     def test_method_list(self, client: OpenAI) -> None:
         model = client.models.list()
-        assert_matches_type(SyncPage[Model], model, path=["response"])
+        assert_matches_type(SyncConversationCursorPage[Model], model, path=["response"])
+
+    @parametrize
+    def test_method_list_with_all_params(self, client: OpenAI) -> None:
+        model = client.models.list(
+            after="x",
+            limit=1,
+            order="asc",
+        )
+        assert_matches_type(SyncConversationCursorPage[Model], model, path=["response"])
 
     @parametrize
     def test_raw_response_list(self, client: OpenAI) -> None:
@@ -68,7 +80,7 @@ class TestModels:
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
         model = response.parse()
-        assert_matches_type(SyncPage[Model], model, path=["response"])
+        assert_matches_type(SyncConversationCursorPage[Model], model, path=["response"])
 
     @parametrize
     def test_streaming_response_list(self, client: OpenAI) -> None:
@@ -77,7 +89,7 @@ class TestModels:
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
             model = response.parse()
-            assert_matches_type(SyncPage[Model], model, path=["response"])
+            assert_matches_type(SyncConversationCursorPage[Model], model, path=["response"])
 
         assert cast(Any, response.is_closed) is True
 
@@ -166,7 +178,16 @@ class TestAsyncModels:
     @parametrize
     async def test_method_list(self, async_client: AsyncOpenAI) -> None:
         model = await async_client.models.list()
-        assert_matches_type(AsyncPage[Model], model, path=["response"])
+        assert_matches_type(AsyncConversationCursorPage[Model], model, path=["response"])
+
+    @parametrize
+    async def test_method_list_with_all_params(self, async_client: AsyncOpenAI) -> None:
+        model = await async_client.models.list(
+            after="x",
+            limit=1,
+            order="asc",
+        )
+        assert_matches_type(AsyncConversationCursorPage[Model], model, path=["response"])
 
     @parametrize
     async def test_raw_response_list(self, async_client: AsyncOpenAI) -> None:
@@ -175,7 +196,7 @@ class TestAsyncModels:
         assert response.is_closed is True
         assert response.http_request.headers.get("X-Stainless-Lang") == "python"
         model = response.parse()
-        assert_matches_type(AsyncPage[Model], model, path=["response"])
+        assert_matches_type(AsyncConversationCursorPage[Model], model, path=["response"])
 
     @parametrize
     async def test_streaming_response_list(self, async_client: AsyncOpenAI) -> None:
@@ -184,7 +205,7 @@ class TestAsyncModels:
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
 
             model = await response.parse()
-            assert_matches_type(AsyncPage[Model], model, path=["response"])
+            assert_matches_type(AsyncConversationCursorPage[Model], model, path=["response"])
 
         assert cast(Any, response.is_closed) is True
 

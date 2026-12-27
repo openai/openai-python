@@ -61,7 +61,13 @@ class ClientSecrets(SyncAPIResource):
         will be applied to any sessions created using that client secret, but these can
         also be overridden by the client connection.
 
-        [Learn more about authentication with client secrets over WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc).
+        To associate a safety identifier with the client secret, send the optional
+        `OpenAI-Safety-Identifier` header from your server. Use a stable,
+        privacy-preserving value of 128 characters or fewer. The Realtime API binds the
+        identifier to the ephemeral token, so the client doesn't need to send the header
+        when it connects.
+
+        [Learn more about using ephemeral tokens with WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc?api=realtime#creating-an-ephemeral-token).
 
         Returns the created client secret and the effective session object. The client
         secret is a string that looks like `ek_1234`.
@@ -147,7 +153,13 @@ class AsyncClientSecrets(AsyncAPIResource):
         will be applied to any sessions created using that client secret, but these can
         also be overridden by the client connection.
 
-        [Learn more about authentication with client secrets over WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc).
+        To associate a safety identifier with the client secret, send the optional
+        `OpenAI-Safety-Identifier` header from your server. Use a stable,
+        privacy-preserving value of 128 characters or fewer. The Realtime API binds the
+        identifier to the ephemeral token, so the client doesn't need to send the header
+        when it connects.
+
+        [Learn more about using ephemeral tokens with WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc?api=realtime#creating-an-ephemeral-token).
 
         Returns the created client secret and the effective session object. The client
         secret is a string that looks like `ek_1234`.

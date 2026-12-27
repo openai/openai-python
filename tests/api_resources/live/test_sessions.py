@@ -40,7 +40,12 @@ class TestSessions:
             session={
                 "model": "x",
                 "type": "live",
-                "audio": {"output": {"voice": "alloy"}},
+                "audio": {
+                    "output": {
+                        "gain_db": 0,
+                        "voice": "alloy",
+                    }
+                },
                 "delegation": {
                     "type": "client",
                     "acknowledgement_delay_ms": 0,
@@ -428,7 +433,12 @@ class TestAsyncSessions:
             session={
                 "model": "x",
                 "type": "live",
-                "audio": {"output": {"voice": "alloy"}},
+                "audio": {
+                    "output": {
+                        "gain_db": 0,
+                        "voice": "alloy",
+                    }
+                },
                 "delegation": {
                     "type": "client",
                     "acknowledgement_delay_ms": 0,
