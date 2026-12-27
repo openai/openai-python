@@ -25,6 +25,7 @@ class TestInputTokens:
     @parametrize
     def test_method_count_with_all_params(self, client: OpenAI) -> None:
         input_token = client.beta.responses.input_tokens.count(
+            access_programs={"cyber": "standard"},
             conversation="string",
             input="string",
             instructions="instructions",
@@ -97,6 +98,7 @@ class TestAsyncInputTokens:
     @parametrize
     async def test_method_count_with_all_params(self, async_client: AsyncOpenAI) -> None:
         input_token = await async_client.beta.responses.input_tokens.count(
+            access_programs={"cyber": "standard"},
             conversation="string",
             input="string",
             instructions="instructions",

@@ -84,20 +84,20 @@ class Agents(SyncAPIResource):
         return Environments(self._client)
 
     @cached_property
-    def vaults(self) -> Vaults:
-        return Vaults(self._client)
-
-    @cached_property
-    def sessions(self) -> Sessions:
-        return Sessions(self._client)
-
-    @cached_property
     def history_stores(self) -> HistoryStores:
         return HistoryStores(self._client)
 
     @cached_property
     def memory_stores(self) -> MemoryStores:
         return MemoryStores(self._client)
+
+    @cached_property
+    def vaults(self) -> Vaults:
+        return Vaults(self._client)
+
+    @cached_property
+    def sessions(self) -> Sessions:
+        return Sessions(self._client)
 
     @cached_property
     def with_raw_response(self) -> AgentsWithRawResponse:
@@ -480,20 +480,20 @@ class AsyncAgents(AsyncAPIResource):
         return AsyncEnvironments(self._client)
 
     @cached_property
-    def vaults(self) -> AsyncVaults:
-        return AsyncVaults(self._client)
-
-    @cached_property
-    def sessions(self) -> AsyncSessions:
-        return AsyncSessions(self._client)
-
-    @cached_property
     def history_stores(self) -> AsyncHistoryStores:
         return AsyncHistoryStores(self._client)
 
     @cached_property
     def memory_stores(self) -> AsyncMemoryStores:
         return AsyncMemoryStores(self._client)
+
+    @cached_property
+    def vaults(self) -> AsyncVaults:
+        return AsyncVaults(self._client)
+
+    @cached_property
+    def sessions(self) -> AsyncSessions:
+        return AsyncSessions(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncAgentsWithRawResponse:
@@ -895,20 +895,20 @@ class AgentsWithRawResponse:
         return EnvironmentsWithRawResponse(self._agents.environments)
 
     @cached_property
-    def vaults(self) -> VaultsWithRawResponse:
-        return VaultsWithRawResponse(self._agents.vaults)
-
-    @cached_property
-    def sessions(self) -> SessionsWithRawResponse:
-        return SessionsWithRawResponse(self._agents.sessions)
-
-    @cached_property
     def history_stores(self) -> HistoryStoresWithRawResponse:
         return HistoryStoresWithRawResponse(self._agents.history_stores)
 
     @cached_property
     def memory_stores(self) -> MemoryStoresWithRawResponse:
         return MemoryStoresWithRawResponse(self._agents.memory_stores)
+
+    @cached_property
+    def vaults(self) -> VaultsWithRawResponse:
+        return VaultsWithRawResponse(self._agents.vaults)
+
+    @cached_property
+    def sessions(self) -> SessionsWithRawResponse:
+        return SessionsWithRawResponse(self._agents.sessions)
 
 
 class AsyncAgentsWithRawResponse:
@@ -940,20 +940,20 @@ class AsyncAgentsWithRawResponse:
         return AsyncEnvironmentsWithRawResponse(self._agents.environments)
 
     @cached_property
-    def vaults(self) -> AsyncVaultsWithRawResponse:
-        return AsyncVaultsWithRawResponse(self._agents.vaults)
-
-    @cached_property
-    def sessions(self) -> AsyncSessionsWithRawResponse:
-        return AsyncSessionsWithRawResponse(self._agents.sessions)
-
-    @cached_property
     def history_stores(self) -> AsyncHistoryStoresWithRawResponse:
         return AsyncHistoryStoresWithRawResponse(self._agents.history_stores)
 
     @cached_property
     def memory_stores(self) -> AsyncMemoryStoresWithRawResponse:
         return AsyncMemoryStoresWithRawResponse(self._agents.memory_stores)
+
+    @cached_property
+    def vaults(self) -> AsyncVaultsWithRawResponse:
+        return AsyncVaultsWithRawResponse(self._agents.vaults)
+
+    @cached_property
+    def sessions(self) -> AsyncSessionsWithRawResponse:
+        return AsyncSessionsWithRawResponse(self._agents.sessions)
 
 
 class AgentsWithStreamingResponse:
@@ -985,20 +985,20 @@ class AgentsWithStreamingResponse:
         return EnvironmentsWithStreamingResponse(self._agents.environments)
 
     @cached_property
-    def vaults(self) -> VaultsWithStreamingResponse:
-        return VaultsWithStreamingResponse(self._agents.vaults)
-
-    @cached_property
-    def sessions(self) -> SessionsWithStreamingResponse:
-        return SessionsWithStreamingResponse(self._agents.sessions)
-
-    @cached_property
     def history_stores(self) -> HistoryStoresWithStreamingResponse:
         return HistoryStoresWithStreamingResponse(self._agents.history_stores)
 
     @cached_property
     def memory_stores(self) -> MemoryStoresWithStreamingResponse:
         return MemoryStoresWithStreamingResponse(self._agents.memory_stores)
+
+    @cached_property
+    def vaults(self) -> VaultsWithStreamingResponse:
+        return VaultsWithStreamingResponse(self._agents.vaults)
+
+    @cached_property
+    def sessions(self) -> SessionsWithStreamingResponse:
+        return SessionsWithStreamingResponse(self._agents.sessions)
 
 
 class AsyncAgentsWithStreamingResponse:
@@ -1030,17 +1030,17 @@ class AsyncAgentsWithStreamingResponse:
         return AsyncEnvironmentsWithStreamingResponse(self._agents.environments)
 
     @cached_property
-    def vaults(self) -> AsyncVaultsWithStreamingResponse:
-        return AsyncVaultsWithStreamingResponse(self._agents.vaults)
-
-    @cached_property
-    def sessions(self) -> AsyncSessionsWithStreamingResponse:
-        return AsyncSessionsWithStreamingResponse(self._agents.sessions)
-
-    @cached_property
     def history_stores(self) -> AsyncHistoryStoresWithStreamingResponse:
         return AsyncHistoryStoresWithStreamingResponse(self._agents.history_stores)
 
     @cached_property
     def memory_stores(self) -> AsyncMemoryStoresWithStreamingResponse:
         return AsyncMemoryStoresWithStreamingResponse(self._agents.memory_stores)
+
+    @cached_property
+    def vaults(self) -> AsyncVaultsWithStreamingResponse:
+        return AsyncVaultsWithStreamingResponse(self._agents.vaults)
+
+    @cached_property
+    def sessions(self) -> AsyncSessionsWithStreamingResponse:
+        return AsyncSessionsWithStreamingResponse(self._agents.sessions)

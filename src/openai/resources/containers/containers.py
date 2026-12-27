@@ -77,7 +77,7 @@ class Containers(SyncAPIResource):
         Args:
           name: Name of the container to create.
 
-          expires_after: Container expiration time in seconds relative to the 'anchor' time.
+          expires_after: The container expires after the specified number of minutes of inactivity.
 
           file_ids: IDs of files to copy to the container.
 
@@ -302,7 +302,7 @@ class AsyncContainers(AsyncAPIResource):
         Args:
           name: Name of the container to create.
 
-          expires_after: Container expiration time in seconds relative to the 'anchor' time.
+          expires_after: The container expires after the specified number of minutes of inactivity.
 
           file_ids: IDs of files to copy to the container.
 

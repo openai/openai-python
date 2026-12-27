@@ -24,7 +24,7 @@ class ContextWindow(BaseModel):
 
 class SessionUsageUpdatedEvent(BaseModel):
     """
-    Reports cumulative Live audio usage and, when available, the most recent context-window usage. Delegated Responses token usage is reported separately in response.event events.
+    Reports cumulative Live usage and, when available, the most recent context-window usage. Delegated Responses token usage is reported separately in response.event events.
     """
 
     event_id: str
@@ -34,7 +34,7 @@ class SessionUsageUpdatedEvent(BaseModel):
     """The event type, always `session.usage.updated`."""
 
     usage: SessionUsage
-    """The cumulative Live audio usage so far."""
+    """The cumulative Live usage so far."""
 
     client_event_id: Optional[str] = None
     """

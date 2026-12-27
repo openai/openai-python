@@ -32,6 +32,7 @@ from ....types.admin.organization import (
 )
 from ....types.admin.organization.usage_costs_response import UsageCostsResponse
 from ....types.admin.organization.usage_images_response import UsageImagesResponse
+from ....types.admin.organization.cost_model_family_param import CostModelFamilyParam
 from ....types.admin.organization.usage_decisions_response import UsageDecisionsResponse
 from ....types.admin.organization.usage_embeddings_response import UsageEmbeddingsResponse
 from ....types.admin.organization.usage_completions_response import UsageCompletionsResponse
@@ -442,13 +443,18 @@ class Usage(SyncAPIResource):
         end_time: int | Omit = omit,
         group_by: List[
             Literal[
-                "project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window", "model_family"
+                "project_id", "user_id", "line_item", "api_key_id", "model_family", "api_source", "completion_window"
             ]
         ]
         | Omit = omit,
         limit: int | Omit = omit,
         line_items: SequenceNotStr[str] | Omit = omit,
-        model_families: Union[str, SequenceNotStr[str]] | Omit = omit,
+        model_families: Union[
+            str,
+            Literal["gpt-5.5", "gpt-5.4", "gpt-5.2", "gpt-5.1", "gpt-5", "gpt-4.1", "gpt-4o", "o3", "o4-mini"],
+            SequenceNotStr[CostModelFamilyParam],
+        ]
+        | Omit = omit,
         page: str | Omit = omit,
         project_ids: SequenceNotStr[str] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
@@ -1572,13 +1578,18 @@ class AsyncUsage(AsyncAPIResource):
         end_time: int | Omit = omit,
         group_by: List[
             Literal[
-                "project_id", "user_id", "line_item", "api_key_id", "api_source", "completion_window", "model_family"
+                "project_id", "user_id", "line_item", "api_key_id", "model_family", "api_source", "completion_window"
             ]
         ]
         | Omit = omit,
         limit: int | Omit = omit,
         line_items: SequenceNotStr[str] | Omit = omit,
-        model_families: Union[str, SequenceNotStr[str]] | Omit = omit,
+        model_families: Union[
+            str,
+            Literal["gpt-5.5", "gpt-5.4", "gpt-5.2", "gpt-5.1", "gpt-5", "gpt-4.1", "gpt-4o", "o3", "o4-mini"],
+            SequenceNotStr[CostModelFamilyParam],
+        ]
+        | Omit = omit,
         page: str | Omit = omit,
         project_ids: SequenceNotStr[str] | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.

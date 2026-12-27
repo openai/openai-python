@@ -158,6 +158,14 @@ from .webhooks.webhooks import (
     WebhooksWithStreamingResponse,
     AsyncWebhooksWithStreamingResponse,
 )
+from .api_key_expiry_policy import (
+    APIKeyExpiryPolicy,
+    AsyncAPIKeyExpiryPolicy,
+    APIKeyExpiryPolicyWithRawResponse,
+    AsyncAPIKeyExpiryPolicyWithRawResponse,
+    APIKeyExpiryPolicyWithStreamingResponse,
+    AsyncAPIKeyExpiryPolicyWithStreamingResponse,
+)
 from .service_tier_settings import (
     ServiceTierSettings,
     AsyncServiceTierSettings,
@@ -246,20 +254,24 @@ class Organization(SyncAPIResource):
         return Health(self._client)
 
     @cached_property
-    def text_watermarking(self) -> TextWatermarking:
-        return TextWatermarking(self._client)
-
-    @cached_property
-    def webhooks(self) -> Webhooks:
-        return Webhooks(self._client)
-
-    @cached_property
     def service_tier_settings(self) -> ServiceTierSettings:
         return ServiceTierSettings(self._client)
 
     @cached_property
     def api_key_settings(self) -> APIKeySettings:
         return APIKeySettings(self._client)
+
+    @cached_property
+    def text_watermarking(self) -> TextWatermarking:
+        return TextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicy:
+        return APIKeyExpiryPolicy(self._client)
+
+    @cached_property
+    def webhooks(self) -> Webhooks:
+        return Webhooks(self._client)
 
     @cached_property
     def with_raw_response(self) -> OrganizationWithRawResponse:
@@ -337,7 +349,7 @@ class Organization(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     def update(
@@ -369,7 +381,7 @@ class Organization(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(["title"], ["description"])
     def update(
@@ -471,20 +483,24 @@ class AsyncOrganization(AsyncAPIResource):
         return AsyncHealth(self._client)
 
     @cached_property
-    def text_watermarking(self) -> AsyncTextWatermarking:
-        return AsyncTextWatermarking(self._client)
-
-    @cached_property
-    def webhooks(self) -> AsyncWebhooks:
-        return AsyncWebhooks(self._client)
-
-    @cached_property
     def service_tier_settings(self) -> AsyncServiceTierSettings:
         return AsyncServiceTierSettings(self._client)
 
     @cached_property
     def api_key_settings(self) -> AsyncAPIKeySettings:
         return AsyncAPIKeySettings(self._client)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarking:
+        return AsyncTextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicy:
+        return AsyncAPIKeyExpiryPolicy(self._client)
+
+    @cached_property
+    def webhooks(self) -> AsyncWebhooks:
+        return AsyncWebhooks(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncOrganizationWithRawResponse:
@@ -562,7 +578,7 @@ class AsyncOrganization(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     async def update(
@@ -594,7 +610,7 @@ class AsyncOrganization(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(["title"], ["description"])
     async def update(
@@ -706,20 +722,24 @@ class OrganizationWithRawResponse:
         return HealthWithRawResponse(self._organization.health)
 
     @cached_property
-    def text_watermarking(self) -> TextWatermarkingWithRawResponse:
-        return TextWatermarkingWithRawResponse(self._organization.text_watermarking)
-
-    @cached_property
-    def webhooks(self) -> WebhooksWithRawResponse:
-        return WebhooksWithRawResponse(self._organization.webhooks)
-
-    @cached_property
     def service_tier_settings(self) -> ServiceTierSettingsWithRawResponse:
         return ServiceTierSettingsWithRawResponse(self._organization.service_tier_settings)
 
     @cached_property
     def api_key_settings(self) -> APIKeySettingsWithRawResponse:
         return APIKeySettingsWithRawResponse(self._organization.api_key_settings)
+
+    @cached_property
+    def text_watermarking(self) -> TextWatermarkingWithRawResponse:
+        return TextWatermarkingWithRawResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithRawResponse:
+        return APIKeyExpiryPolicyWithRawResponse(self._organization.api_key_expiry_policy)
+
+    @cached_property
+    def webhooks(self) -> WebhooksWithRawResponse:
+        return WebhooksWithRawResponse(self._organization.webhooks)
 
 
 class AsyncOrganizationWithRawResponse:
@@ -799,20 +819,24 @@ class AsyncOrganizationWithRawResponse:
         return AsyncHealthWithRawResponse(self._organization.health)
 
     @cached_property
-    def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
-        return AsyncTextWatermarkingWithRawResponse(self._organization.text_watermarking)
-
-    @cached_property
-    def webhooks(self) -> AsyncWebhooksWithRawResponse:
-        return AsyncWebhooksWithRawResponse(self._organization.webhooks)
-
-    @cached_property
     def service_tier_settings(self) -> AsyncServiceTierSettingsWithRawResponse:
         return AsyncServiceTierSettingsWithRawResponse(self._organization.service_tier_settings)
 
     @cached_property
     def api_key_settings(self) -> AsyncAPIKeySettingsWithRawResponse:
         return AsyncAPIKeySettingsWithRawResponse(self._organization.api_key_settings)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
+        return AsyncTextWatermarkingWithRawResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithRawResponse:
+        return AsyncAPIKeyExpiryPolicyWithRawResponse(self._organization.api_key_expiry_policy)
+
+    @cached_property
+    def webhooks(self) -> AsyncWebhooksWithRawResponse:
+        return AsyncWebhooksWithRawResponse(self._organization.webhooks)
 
 
 class OrganizationWithStreamingResponse:
@@ -892,20 +916,24 @@ class OrganizationWithStreamingResponse:
         return HealthWithStreamingResponse(self._organization.health)
 
     @cached_property
-    def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
-        return TextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
-
-    @cached_property
-    def webhooks(self) -> WebhooksWithStreamingResponse:
-        return WebhooksWithStreamingResponse(self._organization.webhooks)
-
-    @cached_property
     def service_tier_settings(self) -> ServiceTierSettingsWithStreamingResponse:
         return ServiceTierSettingsWithStreamingResponse(self._organization.service_tier_settings)
 
     @cached_property
     def api_key_settings(self) -> APIKeySettingsWithStreamingResponse:
         return APIKeySettingsWithStreamingResponse(self._organization.api_key_settings)
+
+    @cached_property
+    def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
+        return TextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithStreamingResponse:
+        return APIKeyExpiryPolicyWithStreamingResponse(self._organization.api_key_expiry_policy)
+
+    @cached_property
+    def webhooks(self) -> WebhooksWithStreamingResponse:
+        return WebhooksWithStreamingResponse(self._organization.webhooks)
 
 
 class AsyncOrganizationWithStreamingResponse:
@@ -985,17 +1013,21 @@ class AsyncOrganizationWithStreamingResponse:
         return AsyncHealthWithStreamingResponse(self._organization.health)
 
     @cached_property
-    def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
-        return AsyncTextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
-
-    @cached_property
-    def webhooks(self) -> AsyncWebhooksWithStreamingResponse:
-        return AsyncWebhooksWithStreamingResponse(self._organization.webhooks)
-
-    @cached_property
     def service_tier_settings(self) -> AsyncServiceTierSettingsWithStreamingResponse:
         return AsyncServiceTierSettingsWithStreamingResponse(self._organization.service_tier_settings)
 
     @cached_property
     def api_key_settings(self) -> AsyncAPIKeySettingsWithStreamingResponse:
         return AsyncAPIKeySettingsWithStreamingResponse(self._organization.api_key_settings)
+
+    @cached_property
+    def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
+        return AsyncTextWatermarkingWithStreamingResponse(self._organization.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithStreamingResponse:
+        return AsyncAPIKeyExpiryPolicyWithStreamingResponse(self._organization.api_key_expiry_policy)
+
+    @cached_property
+    def webhooks(self) -> AsyncWebhooksWithStreamingResponse:
+        return AsyncWebhooksWithStreamingResponse(self._organization.webhooks)

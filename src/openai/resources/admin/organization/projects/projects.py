@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Optional
+from typing_extensions import overload
 
 import httpx2
 
@@ -24,7 +25,7 @@ from .api_keys import (
     AsyncAPIKeysWithStreamingResponse,
 )
 from ....._types import Body, Omit, Query, Headers, NotGiven, omit, not_given
-from ....._utils import path_template, maybe_transform, async_maybe_transform
+from ....._utils import is_mapping, path_template, maybe_transform, strip_not_given, async_maybe_transform
 from ....._compat import cached_property
 from .rate_limits import (
     RateLimits,
@@ -109,6 +110,14 @@ from .text_watermarking import (
     AsyncTextWatermarkingWithRawResponse,
     TextWatermarkingWithStreamingResponse,
     AsyncTextWatermarkingWithStreamingResponse,
+)
+from .api_key_expiry_policy import (
+    APIKeyExpiryPolicy,
+    AsyncAPIKeyExpiryPolicy,
+    APIKeyExpiryPolicyWithRawResponse,
+    AsyncAPIKeyExpiryPolicyWithRawResponse,
+    APIKeyExpiryPolicyWithStreamingResponse,
+    AsyncAPIKeyExpiryPolicyWithStreamingResponse,
 )
 from .service_tier_settings import (
     ServiceTierSettings,
@@ -206,6 +215,10 @@ class Projects(SyncAPIResource):
     @cached_property
     def text_watermarking(self) -> TextWatermarking:
         return TextWatermarking(self._client)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicy:
+        return APIKeyExpiryPolicy(self._client)
 
     @cached_property
     def with_raw_response(self) -> ProjectsWithRawResponse:
@@ -328,10 +341,47 @@ class Projects(SyncAPIResource):
             cast_to=Project,
         )
 
+    @overload
     def update(
         self,
         project_id: str,
         *,
+        access_programs: Omit = omit,
+        external_key_id: Optional[str] | Omit = omit,
+        geography: Optional[str] | Omit = omit,
+        name: Optional[str] | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> Project:
+        pass
+
+    @overload
+    def update(
+        self,
+        project_id: str,
+        *,
+        access_programs: project_update_params.AccessPrograms | Omit = omit,
+        external_key_id: Omit = omit,
+        geography: Optional[str] | Omit = omit,
+        name: Optional[str] | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> Project:
+        pass
+
+    def update(
+        self,
+        project_id: str,
+        *,
+        access_programs: project_update_params.AccessPrograms | Omit = omit,
         external_key_id: Optional[str] | Omit = omit,
         geography: Optional[str] | Omit = omit,
         name: Optional[str] | Omit = omit,
@@ -346,6 +396,9 @@ class Projects(SyncAPIResource):
         Modifies a project in the organization.
 
         Args:
+          access_programs: Access settings for an existing project. Omit this field to keep the current
+              settings. Send changes to `external_key_id` in a separate request.
+
           external_key_id: External key ID to associate with the project.
 
           geography: Geography for the project. Deprecated: use `residency` when creating a project
@@ -361,17 +414,25 @@ class Projects(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
+        overrides = strip_not_given(extra_body) if is_mapping(extra_body) else {}
+        if not isinstance(overrides.get("access_programs", access_programs), Omit) and not isinstance(
+            overrides.get("external_key_id", external_key_id), Omit
+        ):
+            raise ValueError("Send access_programs and external_key_id in separate requests.")
         if not project_id:
             raise ValueError(f"Expected a non-empty value for `project_id` but received {project_id!r}")
         return self._post(
             path_template("/organization/projects/{project_id}", project_id=project_id),
             body=maybe_transform(
                 {
+                    "access_programs": access_programs,
                     "external_key_id": external_key_id,
                     "geography": geography,
                     "name": name,
                 },
-                project_update_params.ProjectUpdateParams,
+                project_update_params.ProjectUpdateParams
+                if isinstance(access_programs, Omit)
+                else project_update_params.ProjectUpdateParamsWithAccessPrograms,
             ),
             options=make_request_options(
                 extra_headers=extra_headers,
@@ -543,6 +604,10 @@ class AsyncProjects(AsyncAPIResource):
         return AsyncTextWatermarking(self._client)
 
     @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicy:
+        return AsyncAPIKeyExpiryPolicy(self._client)
+
+    @cached_property
     def with_raw_response(self) -> AsyncProjectsWithRawResponse:
         """
         This property can be used as a prefix for any HTTP method call to return
@@ -663,10 +728,47 @@ class AsyncProjects(AsyncAPIResource):
             cast_to=Project,
         )
 
+    @overload
     async def update(
         self,
         project_id: str,
         *,
+        access_programs: Omit = omit,
+        external_key_id: Optional[str] | Omit = omit,
+        geography: Optional[str] | Omit = omit,
+        name: Optional[str] | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> Project:
+        pass
+
+    @overload
+    async def update(
+        self,
+        project_id: str,
+        *,
+        access_programs: project_update_params.AccessPrograms | Omit = omit,
+        external_key_id: Omit = omit,
+        geography: Optional[str] | Omit = omit,
+        name: Optional[str] | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx2.Timeout | None | NotGiven = not_given,
+    ) -> Project:
+        pass
+
+    async def update(
+        self,
+        project_id: str,
+        *,
+        access_programs: project_update_params.AccessPrograms | Omit = omit,
         external_key_id: Optional[str] | Omit = omit,
         geography: Optional[str] | Omit = omit,
         name: Optional[str] | Omit = omit,
@@ -681,6 +783,9 @@ class AsyncProjects(AsyncAPIResource):
         Modifies a project in the organization.
 
         Args:
+          access_programs: Access settings for an existing project. Omit this field to keep the current
+              settings. Send changes to `external_key_id` in a separate request.
+
           external_key_id: External key ID to associate with the project.
 
           geography: Geography for the project. Deprecated: use `residency` when creating a project
@@ -696,17 +801,25 @@ class AsyncProjects(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
+        overrides = strip_not_given(extra_body) if is_mapping(extra_body) else {}
+        if not isinstance(overrides.get("access_programs", access_programs), Omit) and not isinstance(
+            overrides.get("external_key_id", external_key_id), Omit
+        ):
+            raise ValueError("Send access_programs and external_key_id in separate requests.")
         if not project_id:
             raise ValueError(f"Expected a non-empty value for `project_id` but received {project_id!r}")
         return await self._post(
             path_template("/organization/projects/{project_id}", project_id=project_id),
             body=await async_maybe_transform(
                 {
+                    "access_programs": access_programs,
                     "external_key_id": external_key_id,
                     "geography": geography,
                     "name": name,
                 },
-                project_update_params.ProjectUpdateParams,
+                project_update_params.ProjectUpdateParams
+                if isinstance(access_programs, Omit)
+                else project_update_params.ProjectUpdateParamsWithAccessPrograms,
             ),
             options=make_request_options(
                 extra_headers=extra_headers,
@@ -896,6 +1009,10 @@ class ProjectsWithRawResponse:
     def text_watermarking(self) -> TextWatermarkingWithRawResponse:
         return TextWatermarkingWithRawResponse(self._projects.text_watermarking)
 
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithRawResponse:
+        return APIKeyExpiryPolicyWithRawResponse(self._projects.api_key_expiry_policy)
+
 
 class AsyncProjectsWithRawResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -976,6 +1093,10 @@ class AsyncProjectsWithRawResponse:
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithRawResponse:
         return AsyncTextWatermarkingWithRawResponse(self._projects.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithRawResponse:
+        return AsyncAPIKeyExpiryPolicyWithRawResponse(self._projects.api_key_expiry_policy)
 
 
 class ProjectsWithStreamingResponse:
@@ -1058,6 +1179,10 @@ class ProjectsWithStreamingResponse:
     def text_watermarking(self) -> TextWatermarkingWithStreamingResponse:
         return TextWatermarkingWithStreamingResponse(self._projects.text_watermarking)
 
+    @cached_property
+    def api_key_expiry_policy(self) -> APIKeyExpiryPolicyWithStreamingResponse:
+        return APIKeyExpiryPolicyWithStreamingResponse(self._projects.api_key_expiry_policy)
+
 
 class AsyncProjectsWithStreamingResponse:
     def __init__(self, projects: AsyncProjects) -> None:
@@ -1138,3 +1263,7 @@ class AsyncProjectsWithStreamingResponse:
     @cached_property
     def text_watermarking(self) -> AsyncTextWatermarkingWithStreamingResponse:
         return AsyncTextWatermarkingWithStreamingResponse(self._projects.text_watermarking)
+
+    @cached_property
+    def api_key_expiry_policy(self) -> AsyncAPIKeyExpiryPolicyWithStreamingResponse:
+        return AsyncAPIKeyExpiryPolicyWithStreamingResponse(self._projects.api_key_expiry_policy)

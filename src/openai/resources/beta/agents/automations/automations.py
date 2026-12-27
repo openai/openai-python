@@ -99,7 +99,7 @@ class Automations(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     def create(
@@ -137,7 +137,7 @@ class Automations(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(["expression", "name", "target", "timezone", "type"], ["name", "run_at", "target", "type"])
     def create(
@@ -526,7 +526,7 @@ class AsyncAutomations(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     async def create(
@@ -564,7 +564,7 @@ class AsyncAutomations(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(["expression", "name", "target", "timezone", "type"], ["name", "run_at", "target", "type"])
     async def create(

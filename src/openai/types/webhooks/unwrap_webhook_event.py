@@ -37,6 +37,7 @@ from .fine_tuning_job_succeeded_webhook_event import FineTuningJobSucceededWebho
 from .safety_deactivation_issued_webhook_event import SafetyDeactivationIssuedWebhookEvent
 from .agent_environment_suspended_webhook_event import AgentEnvironmentSuspendedWebhookEvent
 from .agent_session_action_required_webhook_event import AgentSessionActionRequiredWebhookEvent
+from .agent_session_async_action_requested_webhook_event import AgentSessionAsyncActionRequestedWebhookEvent
 
 __all__ = ["UnwrapWebhookEvent"]
 
@@ -75,6 +76,7 @@ UnwrapWebhookEvent: TypeAlias = Annotated[
         SafetyWarningIssuedWebhookEvent,
         HealthAlertResolvedWebhookEvent,
         HealthAlertTriggeredWebhookEvent,
+        AgentSessionAsyncActionRequestedWebhookEvent,
     ],
     PropertyInfo(discriminator="type"),
 ]

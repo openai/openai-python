@@ -133,6 +133,10 @@ class Sessions(SyncAPIResource):
         return Items(self._client)
 
     @cached_property
+    def outcome_evaluations(self) -> OutcomeEvaluations:
+        return OutcomeEvaluations(self._client)
+
+    @cached_property
     def events(self) -> Events:
         return Events(self._client)
 
@@ -143,10 +147,6 @@ class Sessions(SyncAPIResource):
     @cached_property
     def turns(self) -> Turns:
         return Turns(self._client)
-
-    @cached_property
-    def outcome_evaluations(self) -> OutcomeEvaluations:
-        return OutcomeEvaluations(self._client)
 
     @cached_property
     def with_raw_response(self) -> SessionsWithRawResponse:
@@ -179,7 +179,21 @@ class Sessions(SyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -206,7 +220,21 @@ class Sessions(SyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -232,7 +260,21 @@ class Sessions(SyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -256,7 +298,21 @@ class Sessions(SyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -472,7 +528,7 @@ class Sessions(SyncAPIResource):
           agent_id: Only return sessions whose root agent has this ID. Omit to return sessions for
               all agents.
 
-          fleet_id: Filter by authenticated fleet membership, including finalizers.
+          fleet_id: Retained for compatibility with earlier Python clients.
 
           limit: The maximum number of resources to return, between 1 and 100. Defaults to 20.
 
@@ -609,6 +665,10 @@ class AsyncSessions(AsyncAPIResource):
         return AsyncItems(self._client)
 
     @cached_property
+    def outcome_evaluations(self) -> AsyncOutcomeEvaluations:
+        return AsyncOutcomeEvaluations(self._client)
+
+    @cached_property
     def events(self) -> AsyncEvents:
         return AsyncEvents(self._client)
 
@@ -619,10 +679,6 @@ class AsyncSessions(AsyncAPIResource):
     @cached_property
     def turns(self) -> AsyncTurns:
         return AsyncTurns(self._client)
-
-    @cached_property
-    def outcome_evaluations(self) -> AsyncOutcomeEvaluations:
-        return AsyncOutcomeEvaluations(self._client)
 
     @cached_property
     def with_raw_response(self) -> AsyncSessionsWithRawResponse:
@@ -655,7 +711,21 @@ class AsyncSessions(AsyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -682,7 +752,21 @@ class AsyncSessions(AsyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -708,7 +792,21 @@ class AsyncSessions(AsyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -732,7 +830,21 @@ class AsyncSessions(AsyncAPIResource):
         agent_id: str | Omit = omit,
         events: Optional[Iterable[AgentSessionInputParam]] | Omit = omit,
         expires_after: Optional[AgentSessionExpirationParam] | Omit = omit,
-        input: Union[str, Iterable[AgentSessionInputMessageParam], None] | Omit = omit,
+        input: Union[
+            str,
+            Iterable[
+                Union[
+                    session_create_params.InputUnionMember1SessionMessageParamUser,
+                    session_create_params.InputUnionMember1SessionMessageParamDeveloper,
+                    session_create_params.InputUnionMember1SessionMessageParamAssistant,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCall,
+                    session_create_params.InputUnionMember1SessionFunctionParamFunctionCallOutput,
+                    AgentSessionInputMessageParam,
+                ]
+            ],
+            None,
+        ]
+        | Omit = omit,
         metadata: Optional[Dict[str, str]] | Omit = omit,
         prompt_cache_options: Optional[session_create_params.PromptCacheOptions] | Omit = omit,
         review: Literal["none", "auto_review"] | Omit = omit,
@@ -948,7 +1060,7 @@ class AsyncSessions(AsyncAPIResource):
           agent_id: Only return sessions whose root agent has this ID. Omit to return sessions for
               all agents.
 
-          fleet_id: Filter by authenticated fleet membership, including finalizers.
+          fleet_id: Retained for compatibility with earlier Python clients.
 
           limit: The maximum number of resources to return, between 1 and 100. Defaults to 20.
 
@@ -1072,6 +1184,10 @@ class SessionsWithRawResponse:
         return ItemsWithRawResponse(self._sessions.items)
 
     @cached_property
+    def outcome_evaluations(self) -> OutcomeEvaluationsWithRawResponse:
+        return OutcomeEvaluationsWithRawResponse(self._sessions.outcome_evaluations)
+
+    @cached_property
     def events(self) -> EventsWithRawResponse:
         return EventsWithRawResponse(self._sessions.events)
 
@@ -1082,10 +1198,6 @@ class SessionsWithRawResponse:
     @cached_property
     def turns(self) -> TurnsWithRawResponse:
         return TurnsWithRawResponse(self._sessions.turns)
-
-    @cached_property
-    def outcome_evaluations(self) -> OutcomeEvaluationsWithRawResponse:
-        return OutcomeEvaluationsWithRawResponse(self._sessions.outcome_evaluations)
 
 
 class AsyncSessionsWithRawResponse:
@@ -1121,6 +1233,10 @@ class AsyncSessionsWithRawResponse:
         return AsyncItemsWithRawResponse(self._sessions.items)
 
     @cached_property
+    def outcome_evaluations(self) -> AsyncOutcomeEvaluationsWithRawResponse:
+        return AsyncOutcomeEvaluationsWithRawResponse(self._sessions.outcome_evaluations)
+
+    @cached_property
     def events(self) -> AsyncEventsWithRawResponse:
         return AsyncEventsWithRawResponse(self._sessions.events)
 
@@ -1131,10 +1247,6 @@ class AsyncSessionsWithRawResponse:
     @cached_property
     def turns(self) -> AsyncTurnsWithRawResponse:
         return AsyncTurnsWithRawResponse(self._sessions.turns)
-
-    @cached_property
-    def outcome_evaluations(self) -> AsyncOutcomeEvaluationsWithRawResponse:
-        return AsyncOutcomeEvaluationsWithRawResponse(self._sessions.outcome_evaluations)
 
 
 class SessionsWithStreamingResponse:
@@ -1170,6 +1282,10 @@ class SessionsWithStreamingResponse:
         return ItemsWithStreamingResponse(self._sessions.items)
 
     @cached_property
+    def outcome_evaluations(self) -> OutcomeEvaluationsWithStreamingResponse:
+        return OutcomeEvaluationsWithStreamingResponse(self._sessions.outcome_evaluations)
+
+    @cached_property
     def events(self) -> EventsWithStreamingResponse:
         return EventsWithStreamingResponse(self._sessions.events)
 
@@ -1180,10 +1296,6 @@ class SessionsWithStreamingResponse:
     @cached_property
     def turns(self) -> TurnsWithStreamingResponse:
         return TurnsWithStreamingResponse(self._sessions.turns)
-
-    @cached_property
-    def outcome_evaluations(self) -> OutcomeEvaluationsWithStreamingResponse:
-        return OutcomeEvaluationsWithStreamingResponse(self._sessions.outcome_evaluations)
 
 
 class AsyncSessionsWithStreamingResponse:
@@ -1219,6 +1331,10 @@ class AsyncSessionsWithStreamingResponse:
         return AsyncItemsWithStreamingResponse(self._sessions.items)
 
     @cached_property
+    def outcome_evaluations(self) -> AsyncOutcomeEvaluationsWithStreamingResponse:
+        return AsyncOutcomeEvaluationsWithStreamingResponse(self._sessions.outcome_evaluations)
+
+    @cached_property
     def events(self) -> AsyncEventsWithStreamingResponse:
         return AsyncEventsWithStreamingResponse(self._sessions.events)
 
@@ -1229,7 +1345,3 @@ class AsyncSessionsWithStreamingResponse:
     @cached_property
     def turns(self) -> AsyncTurnsWithStreamingResponse:
         return AsyncTurnsWithStreamingResponse(self._sessions.turns)
-
-    @cached_property
-    def outcome_evaluations(self) -> AsyncOutcomeEvaluationsWithStreamingResponse:
-        return AsyncOutcomeEvaluationsWithStreamingResponse(self._sessions.outcome_evaluations)

@@ -61,6 +61,7 @@ from .moderation_model import ModerationModel as ModerationModel
 from .batch_list_params import BatchListParams as BatchListParams
 from .completion_choice import CompletionChoice as CompletionChoice
 from .image_edit_params import ImageEditParams as ImageEditParams
+from .model_list_params import ModelListParams as ModelListParams
 from .skill_list_params import SkillListParams as SkillListParams
 from .video_edit_params import VideoEditParams as VideoEditParams
 from .video_list_params import VideoListParams as VideoListParams

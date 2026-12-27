@@ -99,25 +99,20 @@ class TestProjects:
 
     @parametrize
     def test_method_update(self, client: OpenAI) -> None:
-        project = client.admin.organization.projects.update(
-            project_id="project_id",
-        )
+        project = client.admin.organization.projects.update(project_id="project_id", external_key_id="external_key_id")
         assert_matches_type(Project, project, path=["response"])
 
     @parametrize
     def test_method_update_with_all_params(self, client: OpenAI) -> None:
         project = client.admin.organization.projects.update(
-            project_id="project_id",
-            external_key_id="external_key_id",
-            geography="geography",
-            name="name",
+            project_id="project_id", access_programs={"cyber": "standard"}, geography="geography", name="name"
         )
         assert_matches_type(Project, project, path=["response"])
 
     @parametrize
     def test_raw_response_update(self, client: OpenAI) -> None:
         response = client.admin.organization.projects.with_raw_response.update(
-            project_id="project_id",
+            project_id="project_id", external_key_id="external_key_id"
         )
 
         assert response.is_closed is True
@@ -128,7 +123,7 @@ class TestProjects:
     @parametrize
     def test_streaming_response_update(self, client: OpenAI) -> None:
         with client.admin.organization.projects.with_streaming_response.update(
-            project_id="project_id",
+            project_id="project_id", external_key_id="external_key_id"
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -305,24 +300,21 @@ class TestAsyncProjects:
     @parametrize
     async def test_method_update(self, async_client: AsyncOpenAI) -> None:
         project = await async_client.admin.organization.projects.update(
-            project_id="project_id",
+            project_id="project_id", external_key_id="external_key_id"
         )
         assert_matches_type(Project, project, path=["response"])
 
     @parametrize
     async def test_method_update_with_all_params(self, async_client: AsyncOpenAI) -> None:
         project = await async_client.admin.organization.projects.update(
-            project_id="project_id",
-            external_key_id="external_key_id",
-            geography="geography",
-            name="name",
+            project_id="project_id", access_programs={"cyber": "standard"}, geography="geography", name="name"
         )
         assert_matches_type(Project, project, path=["response"])
 
     @parametrize
     async def test_raw_response_update(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.admin.organization.projects.with_raw_response.update(
-            project_id="project_id",
+            project_id="project_id", external_key_id="external_key_id"
         )
 
         assert response.is_closed is True
@@ -333,7 +325,7 @@ class TestAsyncProjects:
     @parametrize
     async def test_streaming_response_update(self, async_client: AsyncOpenAI) -> None:
         async with async_client.admin.organization.projects.with_streaming_response.update(
-            project_id="project_id",
+            project_id="project_id", external_key_id="external_key_id"
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"

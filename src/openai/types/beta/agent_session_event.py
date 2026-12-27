@@ -169,6 +169,13 @@ class SessionEventAgentSessionOutcomeEvaluationInterrupted(BaseModel):
 
 AgentSessionEvent: TypeAlias = Annotated[
     Union[
+        SessionEventAgentSessionOutcomeSet,
+        SessionEventAgentSessionOutcomeCleared,
+        SessionEventAgentSessionOutcomeEvaluationStarted,
+        SessionEventAgentSessionOutcomeEvaluationHeartbeat,
+        SessionEventAgentSessionOutcomeEvaluationCompleted,
+        SessionEventAgentSessionOutcomeEvaluationFailed,
+        SessionEventAgentSessionOutcomeEvaluationInterrupted,
         AgentSessionErrorEvent,
         AgentSessionBudgetConsumedPercentageEvent,
         AgentSessionEnvironmentReadyEvent,
@@ -205,13 +212,6 @@ AgentSessionEvent: TypeAlias = Annotated[
         AgentSessionTurnReasoningSummaryPartDoneEvent,
         AgentSessionTurnReasoningSummaryTextDeltaEvent,
         AgentSessionTurnReasoningSummaryTextDoneEvent,
-        SessionEventAgentSessionOutcomeSet,
-        SessionEventAgentSessionOutcomeCleared,
-        SessionEventAgentSessionOutcomeEvaluationStarted,
-        SessionEventAgentSessionOutcomeEvaluationHeartbeat,
-        SessionEventAgentSessionOutcomeEvaluationCompleted,
-        SessionEventAgentSessionOutcomeEvaluationFailed,
-        SessionEventAgentSessionOutcomeEvaluationInterrupted,
     ],
     PropertyInfo(discriminator="type"),
 ]

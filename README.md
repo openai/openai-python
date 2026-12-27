@@ -514,6 +514,11 @@ With `AsyncOpenAI`, use `page = await client.files.list(limit=20)` and
 `page = await page.get_next_page()`. You can also inspect the next request
 with `page.next_page_info()` before fetching it.
 
+For `client.models.list()`, use `page.next_page_info(include_cursor=True)` to
+inspect the next request with either client. It returns `None` on the last
+page. For compatibility, calling `page.next_page_info()` without arguments on
+a models page always returns `None`.
+
 ## Nested params
 
 Nested parameters are dictionaries, typed using `TypedDict`, for example:

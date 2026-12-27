@@ -81,7 +81,7 @@ class ExternalKeys(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     def create(
@@ -142,7 +142,7 @@ class ExternalKeys(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     def create(
@@ -185,7 +185,7 @@ class ExternalKeys(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     def create(
@@ -227,7 +227,7 @@ class ExternalKeys(SyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(
         ["external_id", "kms_arn", "name", "role_arn", "type"],
@@ -540,7 +540,7 @@ class AsyncExternalKeys(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     async def create(
@@ -601,7 +601,7 @@ class AsyncExternalKeys(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     async def create(
@@ -644,7 +644,7 @@ class AsyncExternalKeys(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @overload
     async def create(
@@ -686,7 +686,7 @@ class AsyncExternalKeys(AsyncAPIResource):
 
           timeout: Override the client-level default timeout for this request, in seconds
         """
-        ...
+        pass
 
     @required_args(
         ["external_id", "kms_arn", "name", "role_arn", "type"],

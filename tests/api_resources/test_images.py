@@ -70,6 +70,7 @@ class TestImages:
     def test_method_edit_overload_1(self, client: OpenAI) -> None:
         image = client.images.edit(
             prompt="Add a watercolor effect to this image",
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -121,6 +122,7 @@ class TestImages:
     def test_raw_response_edit_overload_1(self, client: OpenAI) -> None:
         response = client.images.with_raw_response.edit(
             prompt="Add a watercolor effect to this image",
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -136,6 +138,7 @@ class TestImages:
     def test_streaming_response_edit_overload_1(self, client: OpenAI) -> None:
         with client.images.with_streaming_response.edit(
             prompt="Add a watercolor effect to this image",
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -154,6 +157,7 @@ class TestImages:
         image_stream = client.images.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -166,6 +170,7 @@ class TestImages:
         image_stream = client.images.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -175,7 +180,6 @@ class TestImages:
             encrypted_edit_state="encrypted_edit_state",
             frame_count=2,
             frame_duration_ms=20,
-            image=b"Example data",
             images=[
                 {
                     "file_id": "file-abc123",
@@ -206,6 +210,7 @@ class TestImages:
         response = client.images.with_raw_response.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -222,6 +227,7 @@ class TestImages:
         with client.images.with_streaming_response.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -417,6 +423,7 @@ class TestAsyncImages:
     async def test_method_edit_overload_1(self, async_client: AsyncOpenAI) -> None:
         image = await async_client.images.edit(
             prompt="Add a watercolor effect to this image",
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -468,6 +475,7 @@ class TestAsyncImages:
     async def test_raw_response_edit_overload_1(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.images.with_raw_response.edit(
             prompt="Add a watercolor effect to this image",
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -483,6 +491,7 @@ class TestAsyncImages:
     async def test_streaming_response_edit_overload_1(self, async_client: AsyncOpenAI) -> None:
         async with async_client.images.with_streaming_response.edit(
             prompt="Add a watercolor effect to this image",
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -501,6 +510,7 @@ class TestAsyncImages:
         image_stream = await async_client.images.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -513,6 +523,7 @@ class TestAsyncImages:
         image_stream = await async_client.images.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -522,7 +533,6 @@ class TestAsyncImages:
             encrypted_edit_state="encrypted_edit_state",
             frame_count=2,
             frame_duration_ms=20,
-            image=b"Example data",
             images=[
                 {
                     "file_id": "file-abc123",
@@ -553,6 +563,7 @@ class TestAsyncImages:
         response = await async_client.images.with_raw_response.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",
@@ -569,6 +580,7 @@ class TestAsyncImages:
         async with async_client.images.with_streaming_response.edit(
             prompt="Add a watercolor effect to this image",
             stream=True,
+            image=b"Example data",
             model="gpt-image-2.6-flare",
             previous_request_id="req_123",
             quality="high",

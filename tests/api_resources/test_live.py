@@ -33,7 +33,12 @@ class TestLive:
         live = client.live.create(
             session={
                 "model": "x",
-                "audio": {"output": {"voice": "alloy"}},
+                "audio": {
+                    "output": {
+                        "gain_db": 0,
+                        "voice": "alloy",
+                    }
+                },
                 "client": {
                     "data_channel": {
                         "allowed_client_events": "all",
@@ -154,7 +159,12 @@ class TestAsyncLive:
         live = await async_client.live.create(
             session={
                 "model": "x",
-                "audio": {"output": {"voice": "alloy"}},
+                "audio": {
+                    "output": {
+                        "gain_db": 0,
+                        "voice": "alloy",
+                    }
+                },
                 "client": {
                     "data_channel": {
                         "allowed_client_events": "all",
