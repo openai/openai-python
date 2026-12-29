@@ -160,10 +160,10 @@ class Translations(SyncAPIResource):
         details.
 
         Args:
-          file: The audio file object (not file name) translate, in one of these formats: flac,
-              mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm. The request must include enough
-              format metadata for the file to be identified. We recommend an extension-bearing
-              filename and an appropriate content type.
+          file: The audio file to translate, in one of these formats: flac, mp3, mp4, mpeg,
+              mpga, m4a, ogg, wav, or webm. The request must include enough format metadata
+              for the file to be identified. We recommend an extension-bearing filename and an
+              appropriate content type.
 
           model: This legacy endpoint accepts only `whisper-1` and is scheduled to shut down on
               February 26, 2027. For streaming translation, use `gpt-realtime-translate` on
@@ -350,10 +350,10 @@ class AsyncTranslations(AsyncAPIResource):
         details.
 
         Args:
-          file: The audio file object (not file name) translate, in one of these formats: flac,
-              mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm. The request must include enough
-              format metadata for the file to be identified. We recommend an extension-bearing
-              filename and an appropriate content type.
+          file: The audio file to translate, in one of these formats: flac, mp3, mp4, mpeg,
+              mpga, m4a, ogg, wav, or webm. The request must include enough format metadata
+              for the file to be identified. We recommend an extension-bearing filename and an
+              appropriate content type.
 
           model: This legacy endpoint accepts only `whisper-1` and is scheduled to shut down on
               February 26, 2027. For streaming translation, use `gpt-realtime-translate` on
