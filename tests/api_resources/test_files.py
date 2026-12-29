@@ -25,7 +25,7 @@ class TestFiles:
     def test_method_create(self, client: OpenAI) -> None:
         file = client.files.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
         )
         assert_matches_type(FileObject, file, path=["response"])
 
@@ -33,7 +33,7 @@ class TestFiles:
     def test_method_create_with_all_params(self, client: OpenAI) -> None:
         file = client.files.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
             expires_after={
                 "anchor": "created_at",
                 "seconds": 3600,
@@ -45,7 +45,7 @@ class TestFiles:
     def test_raw_response_create(self, client: OpenAI) -> None:
         response = client.files.with_raw_response.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
         )
 
         assert response.is_closed is True
@@ -57,7 +57,7 @@ class TestFiles:
     def test_streaming_response_create(self, client: OpenAI) -> None:
         with client.files.with_streaming_response.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"
@@ -278,7 +278,7 @@ class TestAsyncFiles:
     async def test_method_create(self, async_client: AsyncOpenAI) -> None:
         file = await async_client.files.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
         )
         assert_matches_type(FileObject, file, path=["response"])
 
@@ -286,7 +286,7 @@ class TestAsyncFiles:
     async def test_method_create_with_all_params(self, async_client: AsyncOpenAI) -> None:
         file = await async_client.files.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
             expires_after={
                 "anchor": "created_at",
                 "seconds": 3600,
@@ -298,7 +298,7 @@ class TestAsyncFiles:
     async def test_raw_response_create(self, async_client: AsyncOpenAI) -> None:
         response = await async_client.files.with_raw_response.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
         )
 
         assert response.is_closed is True
@@ -310,7 +310,7 @@ class TestAsyncFiles:
     async def test_streaming_response_create(self, async_client: AsyncOpenAI) -> None:
         async with async_client.files.with_streaming_response.create(
             file=b"Example data",
-            purpose="assistants",
+            purpose="user_data",
         ) as response:
             assert not response.is_closed
             assert response.http_request.headers.get("X-Stainless-Lang") == "python"

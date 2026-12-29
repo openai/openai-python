@@ -7082,11 +7082,11 @@ paths:
                 {
                   "id": "file-abc123",
                   "object": "file",
-                  "bytes": 175,
-                  "created_at": 1613677385,
-                  "expires_at": 1677614202,
+                  "bytes": 120000,
+                  "created_at": 1677610602,
+                  "expires_at": 1680202602,
                   "filename": "salesOverview.pdf",
-                  "purpose": "assistants",
+                  "purpose": "user_data",
                   "status": "processed"
                 },
                 {
@@ -7116,13 +7116,9 @@ paths:
         endpoint are rate-limited to 1,000 requests per minute per authenticated
         user.
 
-        - The Assistants API supports files up to 2 million tokens and of specific
-          file types. See the [Assistants Tools guide](https://developers.openai.com/api/docs/guides/tools) for
-          details.
-        - The Fine-tuning API only supports `.jsonl` files. The input also has
-          certain required formats for fine-tuning
-          [chat](https://developers.openai.com/api/docs/guides/supervised-fine-tuning#formatting-your-data) or
-          [completions](https://developers.openai.com/api/docs/guides/supervised-fine-tuning#formatting-your-data) models.
+        - To use a PDF as [file input](https://developers.openai.com/api/docs/guides/file-inputs) in the
+          Responses API, set `purpose` to `user_data`. Pass the returned `id` as
+          the `file_id` of an `input_file` content item.
         - The Batch API only supports `.jsonl` files up to 200 MB in size. The input
           also has a specific required
           [format](https://developers.openai.com/api/docs/guides/batch#1-prepare-your-batch-file).
@@ -7173,22 +7169,22 @@ paths:
             curl: |
               curl https://api.openai.com/v1/files \
                 -H "Authorization: Bearer $OPENAI_API_KEY" \
-                -F purpose="fine-tune" \
-                -F file="@mydata.jsonl" \
+                -F purpose="user_data" \
+                -F file="@salesOverview.pdf" \
                 -F 'expires_after[anchor]=created_at' \
                 -F 'expires_after[seconds]=2592000'
             python: |
               from openai import OpenAI
               client = OpenAI()
 
-              client.files.create(
-                file=open("mydata.jsonl", "rb"),
-                purpose="fine-tune",
-                expires_after={
-                  "anchor": "created_at",
-                  "seconds": 2592000
-                }
-              )
+              with open("salesOverview.pdf", "rb") as pdf:
+                  file = client.files.create(
+                      file=pdf,
+                      purpose="user_data",
+                      expires_after={"anchor": "created_at", "seconds": 2592000},
+                  )
+
+              print(file.id)
             javascript: |-
               import fs from "fs";
               import OpenAI from "openai";
@@ -7197,15 +7193,15 @@ paths:
 
               async function main() {
                 const file = await openai.files.create({
-                  file: fs.createReadStream("mydata.jsonl"),
-                  purpose: "fine-tune",
+                  file: fs.createReadStream("salesOverview.pdf"),
+                  purpose: "user_data",
                   expires_after: {
                     anchor: "created_at",
                     seconds: 2592000
                   }
                 });
 
-                console.log(file);
+                console.log(file.id);
               }
 
               main();
@@ -7216,8 +7212,8 @@ paths:
               "bytes": 120000,
               "created_at": 1677610602,
               "expires_at": 1680202602,
-              "filename": "mydata.jsonl",
-              "purpose": "fine-tune",
+              "filename": "salesOverview.pdf",
+              "purpose": "user_data",
               "status": "processed"
             }
   /files/{file_id}:
@@ -7347,8 +7343,8 @@ paths:
               "bytes": 120000,
               "created_at": 1677610602,
               "expires_at": 1680202602,
-              "filename": "mydata.jsonl",
-              "purpose": "fine-tune",
+              "filename": "salesOverview.pdf",
+              "purpose": "user_data",
               "status": "processed"
             }
   /files/{file_id}/content:
@@ -48419,17 +48415,13 @@ components:
           type: string
           format: binary
           x-oaiMeta:
-            exampleFilePath: fine-tune.jsonl
+            exampleFilePath: salesOverview.pdf
         purpose:
           $ref: '#/components/schemas/FilePurpose'
           description: |
-            The intended purpose of the uploaded file. One of:
-            - `assistants`: Used in the Assistants API
-            - `batch`: Used in the Batch API
-            - `fine-tune`: Used for fine-tuning
-            - `vision`: Images used for vision fine-tuning
-            - `user_data`: Flexible file type for any purpose
-            - `evals`: Used for eval data sets
+            The intended purpose of the uploaded file. Use `user_data` for
+            [file inputs](https://developers.openai.com/api/docs/guides/file-inputs) and `batch` for
+            [Batch API](https://developers.openai.com/api/docs/guides/batch) input files.
         expires_after:
           $ref: '#/components/schemas/FileExpirationAfter'
       required:
@@ -50526,7 +50518,7 @@ components:
       properties:
         file:
           description: |
-            The audio file object (not file name) translate, in one of these formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm. The request must include enough format metadata for the file to be identified. We recommend an extension-bearing filename and an appropriate content type.
+            The audio file to translate, in one of these formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm. The request must include enough format metadata for the file to be identified. We recommend an extension-bearing filename and an appropriate content type.
           type: string
           x-oaiTypeLabel: file
           format: binary
@@ -124619,13 +124611,9 @@ components:
         propertyName: type
     FilePurpose:
       description: |
-        The intended purpose of the uploaded file. One of:
-        - `assistants`: Used in the Assistants API
-        - `batch`: Used in the Batch API
-        - `fine-tune`: Used for fine-tuning
-        - `vision`: Images used for vision fine-tuning
-        - `user_data`: Flexible file type for any purpose
-        - `evals`: Used for eval data sets
+        The intended purpose of the uploaded file. Use `user_data` for
+        [file inputs](https://developers.openai.com/api/docs/guides/file-inputs) and `batch` for
+        [Batch API](https://developers.openai.com/api/docs/guides/batch) input files.
       type: string
       enum:
       - assistants
@@ -124634,6 +124622,7 @@ components:
       - vision
       - user_data
       - evals
+      example: user_data
     AssistantTool:
       anyOf:
       - $ref: '#/components/schemas/AssistantToolsCode'
