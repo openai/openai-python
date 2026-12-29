@@ -9403,7 +9403,7 @@
     },
     "tests/api_resources/test_images.py": {
       "mode": "100644",
-      "sha256": "b3c59fdb10e0516eeabdfb50af7dd1b24651597198e8c4ccb2effa0798ba83bf"
+      "sha256": "53005a3701e2c9d158c37d58032ba8356ac14ea38ba7fbf217d2c62ddcaaa9fe"
     },
     "tests/api_resources/test_live.py": {
       "mode": "100644",

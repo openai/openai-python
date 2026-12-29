@@ -72,7 +72,6 @@ class TestImages:
             prompt="Add a watercolor effect to this image",
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -103,7 +102,7 @@ class TestImages:
             output_compression=100,
             output_format="png",
             partial_images=1,
-            previous_request_id="req_123",
+            previous_request_id="x",
             quality="high",
             response_format="url",
             safety_identifier="user-1234",
@@ -124,7 +123,6 @@ class TestImages:
             prompt="Add a watercolor effect to this image",
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -140,7 +138,6 @@ class TestImages:
             prompt="Add a watercolor effect to this image",
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         ) as response:
@@ -159,7 +156,6 @@ class TestImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -172,7 +168,6 @@ class TestImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
             background="transparent",
@@ -194,6 +189,7 @@ class TestImages:
             output_compression=100,
             output_format="png",
             partial_images=1,
+            previous_request_id="x",
             response_format="url",
             safety_identifier="user-1234",
             store=True,
@@ -212,7 +208,6 @@ class TestImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -229,7 +224,6 @@ class TestImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         ) as response:
@@ -425,7 +419,6 @@ class TestAsyncImages:
             prompt="Add a watercolor effect to this image",
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -456,7 +449,7 @@ class TestAsyncImages:
             output_compression=100,
             output_format="png",
             partial_images=1,
-            previous_request_id="req_123",
+            previous_request_id="x",
             quality="high",
             response_format="url",
             safety_identifier="user-1234",
@@ -477,7 +470,6 @@ class TestAsyncImages:
             prompt="Add a watercolor effect to this image",
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -493,7 +485,6 @@ class TestAsyncImages:
             prompt="Add a watercolor effect to this image",
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         ) as response:
@@ -512,7 +503,6 @@ class TestAsyncImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -525,7 +515,6 @@ class TestAsyncImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
             background="transparent",
@@ -547,6 +536,7 @@ class TestAsyncImages:
             output_compression=100,
             output_format="png",
             partial_images=1,
+            previous_request_id="x",
             response_format="url",
             safety_identifier="user-1234",
             store=True,
@@ -565,7 +555,6 @@ class TestAsyncImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         )
@@ -582,7 +571,6 @@ class TestAsyncImages:
             stream=True,
             image=b"Example data",
             model="gpt-image-2.6-flare",
-            previous_request_id="req_123",
             quality="high",
             size="1024x1024",
         ) as response:
