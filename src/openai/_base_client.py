@@ -881,7 +881,26 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             if not files:
                 files = cast(HttpxRequestFiles, ForceMultipartDict())
 
-        prepared_url = self._prepare_url(options.url)
+        # Keep gateway options out of the path and the single-value params
+        # dictionary below. Leave provider-specific URL builders alone.
+        gateway = None
+        if (
+            b"?" in self.base_url.raw_path
+            and type(self)._prepare_url is BaseClient._prepare_url
+            and getattr(self, "_provider", None) is None
+            and (endpoint := URL(options.url)).is_relative_url
+            and not endpoint.host
+        ):
+            gateway = self._enforce_trailing_slash(self.base_url)
+            # HTTP client defaults can replace an endpoint query entirely.
+            # Check the original names as well as the final encoded keys.
+            keys = set(gateway.params)
+            if not keys.isdisjoint(endpoint.params) or not keys.isdisjoint(params):
+                raise ValueError("Set each query parameter in either base_url or the request, never both.")
+            path = gateway.raw_path.partition(b"?")[0] + endpoint.raw_path.lstrip(b"/")
+            prepared_url = gateway.copy_with(raw_path=path)
+        else:
+            prepared_url = self._prepare_url(options.url)
         # preserve hard-coded query params from the url
         if params and prepared_url.query:
             params = {**dict(prepared_url.params.items()), **params}
@@ -916,7 +935,7 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             timeout = normalize_httpx2_timeout(timeout)
 
         # TODO: report this error to httpx
-        return self._client.build_request(
+        request = self._client.build_request(
             headers=request_headers,
             timeout=timeout,
             method=options.method,
@@ -928,6 +947,17 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             params=self.qs.stringify(cast(Mapping[str, Any], params)) if params else None,
             **kwargs,
         )
+        if gateway is not None and gateway.query:
+            actual = request.url
+            if (actual.scheme, actual.host, actual.port) != (gateway.scheme, gateway.host, gateway.port):
+                raise ValueError("The HTTP client changed the base_url destination.")
+            if actual.raw_path.partition(b"?")[0] != prepared_url.raw_path.partition(b"?")[0]:
+                raise ValueError("The HTTP client changed the request path.")
+            if not set(gateway.params).isdisjoint(request.url.params):
+                raise ValueError("Set each query parameter in either base_url or the request, never both.")
+            query = gateway.query + (b"&" + request.url.query if request.url.query else b"")
+            request.url = request.url.copy_with(query=query)
+        return request
 
     def _serialize_multipartform(self, data: Mapping[object, object]) -> dict[str, object]:
         items = self.qs.stringify_items(
