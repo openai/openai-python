@@ -1,18 +1,26 @@
 # Changelog
 
-## Unreleased (next minor)
-
-### Features
-
-* **websockets:** Opt in to SDK errors on connect with `websocket_connection_options={"use_sdk_errors": True}` (default in v4) ([#4384](https://github.com/openai/openai-python/issues/4384)).
-
 ## [3.77.0](https://github.com/openai/openai-python/compare/v3.76.1...v3.77.0) (2026-12-29)
 
 
+### Compatibility notes
+
+* **Video inputs.** In stable and beta Responses requests, omit `prompt_cache_breakpoint` when you do not need it. The field remains optional, but type checkers now reject an explicit `None`.
+* **Model pagination.** On a Models page, `next_page_info()` still returns `None` for compatibility. Use `next_page_info(include_cursor=True)` to inspect the next request or `has_next_page()` to check for more results. Both clients support these methods.
+
 ### Features
 
-* **api:** expand model listing, agent, media, and admin APIs ([#4546](https://github.com/openai/openai-python/issues/4546)) ([0804861](https://github.com/openai/openai-python/commit/0804861b046b819b56c0ad619a0db4ca06c7a235))
-* **api:** support organization profiles and policy settings ([#4551](https://github.com/openai/openai-python/issues/4551)) ([feea9da](https://github.com/openai/openai-python/commit/feea9da036222246eecef6fcdd8778c57734be6b))
+* **Models.** List models with cursor pagination and automatic iteration. Use `after`, `limit`, and `order` to control the results. ([#4546](https://github.com/openai/openai-python/issues/4546)) ([0804861](https://github.com/openai/openai-python/commit/0804861b046b819b56c0ad619a0db4ca06c7a235))
+* **Model types.** The `AllModels` and `ResponsesModel` types now include `gpt-6.2-cyber`.
+* **Agents.** Start sessions with user, developer, and assistant messages, past function calls, and their outputs.
+* **Session errors.** Handle `api_key_spend_limit_exceeded` and `audio_input_unavailable` on agent turns.
+* **Webhooks.** Receive the session, turn, and call IDs in the new `agent.session.async_action_requested` event.
+* **Organization settings.** Retrieve and update the organization profile, service tier settings, and API key creation settings with either the synchronous or asynchronous client. ([#4551](https://github.com/openai/openai-python/issues/4551)) ([feea9da](https://github.com/openai/openai-python/commit/feea9da036222246eecef6fcdd8778c57734be6b))
+* **API keys.** Retrieve organization and project expiry policies, including the effective project limit and which policy sets it.
+* **Project access.** Read Cyber access settings, update Daybreak Blue access, and compare previous and current Daybreak settings in audit logs. Send changes to `external_key_id` in a separate request.
+* **Costs.** Use typed model-family filters and read `list_amount` for costs before discounts and incentives.
+* **Responses.** Select the Cyber access mode when counting input tokens in the stable and beta APIs.
+* **Live.** Set audio output gain, read billable video duration, and receive Instant Connect application data in `live.transport.connected` webhooks.
 
 
 ### Chores
