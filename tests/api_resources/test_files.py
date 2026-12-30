@@ -36,7 +36,7 @@ class TestFiles:
             purpose="user_data",
             expires_after={
                 "anchor": "created_at",
-                "seconds": 3600,
+                "seconds": 2592000,
             },
         )
         assert_matches_type(FileObject, file, path=["response"])
@@ -289,7 +289,7 @@ class TestAsyncFiles:
             purpose="user_data",
             expires_after={
                 "anchor": "created_at",
-                "seconds": 3600,
+                "seconds": 2592000,
             },
         )
         assert_matches_type(FileObject, file, path=["response"])

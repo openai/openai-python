@@ -83,7 +83,10 @@ class Files(SyncAPIResource):
         - To use a PDF as
           [file input](https://developers.openai.com/api/docs/guides/file-inputs) in the
           Responses API, set `purpose` to `user_data`. Pass the returned `id` as the
-          `file_id` of an `input_file` content item.
+          `file_id` of an `input_file` content item. By default, `user_data` files
+          persist until deleted. Set `expires_after` to delete the file automatically
+          after a specified interval.
+        - Uploads with the legacy `fine-tune` purpose require a `.jsonl` file.
         - The Batch API only supports `.jsonl` files up to 200 MB in size. The input
           also has a specific required
           [format](https://developers.openai.com/api/docs/guides/batch#1-prepare-your-batch-file).
@@ -413,7 +416,10 @@ class AsyncFiles(AsyncAPIResource):
         - To use a PDF as
           [file input](https://developers.openai.com/api/docs/guides/file-inputs) in the
           Responses API, set `purpose` to `user_data`. Pass the returned `id` as the
-          `file_id` of an `input_file` content item.
+          `file_id` of an `input_file` content item. By default, `user_data` files
+          persist until deleted. Set `expires_after` to delete the file automatically
+          after a specified interval.
+        - Uploads with the legacy `fine-tune` purpose require a `.jsonl` file.
         - The Batch API only supports `.jsonl` files up to 200 MB in size. The input
           also has a specific required
           [format](https://developers.openai.com/api/docs/guides/batch#1-prepare-your-batch-file).
