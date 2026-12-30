@@ -401,7 +401,9 @@ A model listing can't confirm that your job can use an endpoint. This
 [example](check_job_access.py) tests a text classification job on the Responses API.
 
 1. Set `OPENAI_API_KEY`, `OPENAI_PROJECT_ID` and `OPENAI_MODEL` to the job's key,
-   project and exact model ID.
+   project and exact model ID. If `OPENAI_CUSTOM_HEADERS` also sets
+   `OpenAI-Project`, make sure it matches. The example stops before sending
+   the sample if the two settings disagree.
 2. From the repository root, send one billable sample.
 
    ```sh

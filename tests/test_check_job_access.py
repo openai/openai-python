@@ -66,6 +66,38 @@ class TestJobAccess(unittest.TestCase):
         ):
             run_job(client, model="chosen", reviews=self.reviews)
 
+    def test_conflicting_project_stops_before_sample(self) -> None:
+        for name in ("OpenAI-Project", "openai-project"):
+            with (
+                self.subTest(header=name),
+                patch.dict("os.environ", {"OPENAI_CUSTOM_HEADERS": f"{name}: other-project"}, clear=True),
+                patch("builtins.input", return_value="run") as approve,
+            ):
+                with self.assertRaisesRegex(SystemExit, "OPENAI_PROJECT_ID") as stopped:
+                    self.exercise(reply(), reply(), reply())
+                approve.assert_not_called()
+                self.assertNotIn("other-project", str(stopped.exception))
+                self.assertNotIn("synthetic-project", str(stopped.exception))
+                self.assertEqual(self.requests, [])
+                self.assertEqual(self.output.getvalue(), "")
+        self.assertEqual(list(self.reviews), ["first", "second"])
+
+    def test_matching_project_keeps_other_headers(self) -> None:
+        with (
+            patch.dict(
+                "os.environ",
+                {"OPENAI_CUSTOM_HEADERS": "OpenAI-Project: synthetic-project\nX-Probe: keep"},
+                clear=True,
+            ),
+            patch("builtins.input", return_value="run") as approve,
+        ):
+            self.exercise(reply(), reply(), reply())
+        approve.assert_called_once()
+        self.assertEqual(len(self.requests), 3)
+        for request in self.requests:
+            self.assertEqual(request.headers.get_list("OpenAI-Project"), ["synthetic-project"])
+            self.assertEqual(request.headers["X-Probe"], "keep")
+
     def test_unusable_sample_never_reaches_approval(self) -> None:
         refusal = {**message(""), "content": [{"type": "refusal", "refusal": "private"}]}
         cases: list[tuple[httpx2.Response | httpx2.ReadTimeout, type[BaseException]]] = [
