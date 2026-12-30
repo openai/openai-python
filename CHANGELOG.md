@@ -1,10 +1,38 @@
 # Changelog
 
-## Unreleased (next minor)
+## [3.77.0](https://github.com/openai/openai-python/compare/v3.76.1...v3.77.0) (2026-12-29)
+
+
+### Compatibility notes
+
+* **Video inputs.** In stable and beta Responses requests, omit `prompt_cache_breakpoint` when you do not need it. The field remains optional, but type checkers now reject an explicit `None`.
+* **Model pagination.** On a Models page, `next_page_info()` still returns `None` for compatibility. Use `next_page_info(include_cursor=True)` to inspect the next request or `has_next_page()` to check for more results. Both clients support these methods.
 
 ### Features
 
-* **websockets:** Opt in to SDK errors on connect with `websocket_connection_options={"use_sdk_errors": True}` (default in v4) ([#4384](https://github.com/openai/openai-python/issues/4384)).
+* **Models.** List models with cursor pagination and automatic iteration. Use `after`, `limit`, and `order` to control the results. ([#4546](https://github.com/openai/openai-python/issues/4546)) ([0804861](https://github.com/openai/openai-python/commit/0804861b046b819b56c0ad619a0db4ca06c7a235))
+* **Model types.** The `AllModels` and `ResponsesModel` types now include `gpt-6.2-cyber`.
+* **Agents.** Start sessions with user, developer, and assistant messages, past function calls, and their outputs.
+* **Session errors.** Handle `api_key_spend_limit_exceeded` and `audio_input_unavailable` on agent turns.
+* **Webhooks.** Receive the session, turn, and call IDs in the new `agent.session.async_action_requested` event.
+* **Organization settings.** Retrieve and update the organization profile, service tier settings, and API key creation settings with either the synchronous or asynchronous client. ([#4551](https://github.com/openai/openai-python/issues/4551)) ([feea9da](https://github.com/openai/openai-python/commit/feea9da036222246eecef6fcdd8778c57734be6b))
+* **API keys.** Retrieve organization and project expiry policies, including the effective project limit and which policy sets it.
+* **Project access.** Read Cyber access settings, update Daybreak Blue access, and compare previous and current Daybreak settings in audit logs. Send changes to `external_key_id` in a separate request.
+* **Costs.** Use typed model-family filters and read `list_amount` for costs before discounts and incentives.
+* **Responses.** Select the Cyber access mode when counting input tokens in the stable and beta APIs.
+* **Live.** Set audio output gain, read billable video duration, and receive Instant Connect application data in `live.transport.connected` webhooks.
+
+
+### Chores
+
+* **api:** clarify PDF uploads and audio translation inputs ([#4583](https://github.com/openai/openai-python/issues/4583)) ([a44f21b](https://github.com/openai/openai-python/commit/a44f21b02af2982727e5fa7b58f3be820e58115c))
+* **api:** separate fresh and saved image edit examples ([#4584](https://github.com/openai/openai-python/issues/4584)) ([bf69c6d](https://github.com/openai/openai-python/commit/bf69c6d0b4cd2891da381c2caff3f16048f998b3))
+* **deps-dev:** bump the python-maintenance group with 5 updates ([#4537](https://github.com/openai/openai-python/issues/4537)) ([3e432ed](https://github.com/openai/openai-python/commit/3e432ed070623e8b2ea7e131d06b297ca0d36b73))
+* **deps:** bump actions/create-github-app-token from 3.4.0 to 3.5.0 ([#4573](https://github.com/openai/openai-python/issues/4573)) ([0474c8f](https://github.com/openai/openai-python/commit/0474c8fc18f136d0a34be627e10d9637733a651e))
+* **deps:** bump googleapis/release-please-action from 5.0.2 to 5.0.4 ([#4572](https://github.com/openai/openai-python/issues/4572)) ([20a36d6](https://github.com/openai/openai-python/commit/20a36d638384db3e4fdb7fb0fd870d06a802a6c2))
+* **deps:** bump openai/codex-action from 1.15 to 1.16 ([#4571](https://github.com/openai/openai-python/issues/4571)) ([8aa5ecc](https://github.com/openai/openai-python/commit/8aa5ecc547e5d3f563d6b22669265d17ac2541a4))
+* **deps:** bump the codeql group with 2 updates ([#4570](https://github.com/openai/openai-python/issues/4570)) ([afa7ba9](https://github.com/openai/openai-python/commit/afa7ba95353001646332e3aca6c9bcc0073951ea))
+* **deps:** bump the python-maintenance group with 4 updates ([#4569](https://github.com/openai/openai-python/issues/4569)) ([253c13a](https://github.com/openai/openai-python/commit/253c13aa809269857f2f6f9164fe005b1d9b43a8))
 
 ## [3.76.1](https://github.com/openai/openai-python/compare/v3.76.0...v3.76.1) (2026-12-23)
 
