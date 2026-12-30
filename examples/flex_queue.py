@@ -116,7 +116,7 @@ async def run_flex(
 ) -> list[Result]:
     """Use one client, one model and one total time budget. No price-tier fallback.
 
-    A funding or spend-limit stop can pause this run only with a fixed key and matching route.
+    A billing or usage-limit stop can pause this run only with a fixed key and matching route.
     If the API returns a name instead of an ID, pass verified_organization_name
     only after verifying the name for the client's organization and project IDs.
     For credit or inactive billing, set verified_funding=True only if you've
@@ -167,7 +167,7 @@ async def run_flex(
         except APIStatusError as error:
             result.error = error
             directives = error.response.headers.get_list("x-should-retry")
-            if error.status_code == 429 and error.code in BILLING and error.code != "organization_usage_limit_exceeded":
+            if error.status_code == 429 and error.code in BILLING:
                 # The nested error alone omits evidence that a response may exist.
                 try:
                     body = error.response.json()

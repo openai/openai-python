@@ -257,10 +257,11 @@ async def test_billing_stop_with_an_organization_name_needs_the_exact_project(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["credit_balance_exhausted", "organization_usage_limit_exceeded"])
 @pytest.mark.parametrize("conflict", ["id", "output", "usage", "type"])
-async def test_mixed_billing_reply_needs_reconciliation(queue: Any, conflict: str) -> None:
+async def test_mixed_billing_reply_needs_reconciliation(queue: Any, code: str, conflict: str) -> None:
     run, records = queue
-    body = error(code="credit_balance_exhausted").json()
+    body = error(code=code).json()
     if conflict == "type":
         body["error"]["type"] = "resource_unavailable"
     else:
@@ -274,10 +275,23 @@ async def test_mixed_billing_reply_needs_reconciliation(queue: Any, conflict: st
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "limit",
+    [
+        {"code": "api_key_spend_limit_exceeded"},
+        {"code": "organization_usage_limit_exceeded", "type": "insufficient_quota"},
+    ],
+)
 @pytest.mark.parametrize("source", ["fixed", "supplier", "lookup error", "other endpoint", "wrong project"])
-async def test_share_key_stop_only_on_the_same_route_and_credential(queue: Any, source: str) -> None:
+async def test_share_limit_stop_only_on_the_same_route_and_credential(
+    queue: Any, limit: dict[str, str], source: str
+) -> None:
     run, records = queue
-    stop = error(code="api_key_spend_limit_exceeded", **{"x-should-retry": "false"})
+    stop = httpx2.Response(
+        429,
+        headers={"x-should-retry": "false"},
+        json={"error": {**limit, "message": "Synthetic"}},
+    )
     keys = iter(["synthetic-capped", "synthetic-funded"])
 
     async def key() -> str:
@@ -295,7 +309,7 @@ async def test_share_key_stop_only_on_the_same_route_and_credential(queue: Any, 
     elif source == "wrong project":
         stop.headers["openai-project"] = "different-project"
     first, other = await run({"a": [stop], "b": [success()]}, **options)
-    assert isinstance(first.error, APIStatusError) and first.error.code == "api_key_spend_limit_exceeded"
+    assert isinstance(first.error, APIStatusError) and first.error.code == limit["code"]
     if source == "fixed":
         assert first.state == other.state == "paused" and other.attempts == 0
         assert [r["input"] for r in records] == ["a"]
@@ -316,6 +330,7 @@ async def test_share_key_stop_only_on_the_same_route_and_credential(queue: Any, 
         error(code="rate_limit_exceeded"),
         error(503, "unknown"),
         error(code="credit_balance_exhausted"),
+        error(code="organization_usage_limit_exceeded"),
         error(code="credit_balance_exhausted", **{"x-should-retry": "invalid"}),
         success("incomplete"),
         httpx2.Response(200, json={**success().json(), "error": {"code": "server_error", "message": "Synthetic"}}),
