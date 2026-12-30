@@ -429,8 +429,11 @@ class SharedBilling:
     Keep the original progress records and vectors. This file stores only
     admission records. Requeue only known rejections or unsent work. The same
     profile and job name retain the original deadline. A completed or uncertain
-    send stays claimed even after funding. A timeout or server error may
-    follow a processed request. Reconcile these and lost replies separately.
+    send stays claimed even after funding. The claim uses the local names
+    for the organization, project, key and job. Changing any of those names
+    can let the same input run again. Check the original result before
+    changing keys or retrying. A timeout or server error may follow a
+    processed request. Reconcile these and lost replies separately.
     If the file fails, stop the workers and reconcile before you restart.
     """
 
@@ -804,7 +807,8 @@ class QueueRunner:
 
         def rejection(error: APIStatusError) -> Result:
             billing = error.status_code == 429 and str(error.code) in _CONFIRMABLE_SCOPES
-            if billing:
+            kind = BILLING_SCOPES.get(str(error.code))
+            if error.status_code == 429 and kind is not None:
                 # A nested billing error can hide evidence that the request was processed.
                 try:
                     body = error.response.json()
@@ -815,7 +819,7 @@ class QueueRunner:
                     not isinstance(body, dict)
                     or body.get("data") is not None
                     or body.get("usage") is not None
-                    or error.type not in (None, expected)
+                    or (billing and error.type not in (None, expected))
                 ):
                     pending.error = error
                     return pending
@@ -840,7 +844,6 @@ class QueueRunner:
                     return Result("failed", attempts, error)
             headers = error.response.headers
             stop = headers.get("x-should-retry") == "false"
-            kind = BILLING_SCOPES.get(str(error.code))
             scope = next((s for s in job.profile.scopes if s.kind == kind), None)
             # Trust this signal only from your configured OpenAI endpoint.
             # A code/type alone, especially insufficient_quota, is ambiguous.

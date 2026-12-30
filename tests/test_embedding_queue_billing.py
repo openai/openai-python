@@ -552,11 +552,19 @@ async def test_ambiguous_gateway_reply_stays_claimed_after_restart(tmp_path: Pat
 
 
 @pytest.mark.parametrize("stop", [False, True])
-@pytest.mark.parametrize("conflict", ["data", "usage", "type"])
+@pytest.mark.parametrize(
+    "code,conflict",
+    [
+        ("credit_balance_exhausted", "data"),
+        ("credit_balance_exhausted", "usage"),
+        ("credit_balance_exhausted", "type"),
+        ("organization_usage_limit_exceeded", "data"),
+        ("organization_usage_limit_exceeded", "usage"),
+    ],
+)
 async def test_ambiguous_billing_reply_stays_claimed_without_pausing_peers(
-    tmp_path: Path, stop: bool, conflict: str
+    tmp_path: Path, stop: bool, code: str, conflict: str
 ) -> None:
-    code = "credit_balance_exhausted"
     kind = "tokens" if conflict == "type" else "insufficient_quota"
     body = {"error": {"code": code, "type": kind}}
     if conflict != "type":
@@ -576,7 +584,8 @@ async def test_ambiguous_billing_reply_stays_claimed_without_pausing_peers(
         result = (await runner.run([first]))["1"]
         assert result.state == "unknown" and result.attempts == 1
         assert isinstance(result.error, RateLimitError) and result.error.response.json() == body
-        before = billing.snapshot(first.profile)[Scope("payer", "b", "a")]
+        scope = Scope("organization", "a") if code == "organization_usage_limit_exceeded" else Scope("payer", "b", "a")
+        before = billing.snapshot(first.profile)[scope]
         assert billing.confirm_billing_issue(result, before=before, code=code) is None
         worker = QueueRunner("synthetic", billing=SharedBilling(billing.path))
         results = await worker.run([first, job(sdk, 2)], workers=1)
