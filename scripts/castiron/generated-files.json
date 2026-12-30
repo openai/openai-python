@@ -611,7 +611,7 @@
     },
     "src/openai/resources/files.py": {
       "mode": "100644",
-      "sha256": "3da87d436605d830b3e0a361fc9caa76cdb5ccdb63272169dc11629a9d1455d7"
+      "sha256": "dfaee03b28621ef4e79eb8da2f044899ec7466af361368d5d7ae24e52dc4194b"
     },
     "src/openai/resources/fine_tuning/__init__.py": {
       "mode": "100644",
@@ -687,7 +687,7 @@
     },
     "src/openai/resources/models.py": {
       "mode": "100644",
-      "sha256": "f5d0a9fa047f901b42b9f13eced5729e4116210ffd75426ba4046c8047b9c50a"
+      "sha256": "a3b0b1fe117bee06b1dd57ec5b2f3f192203d8ac7c5e9612e623a61aa1429df2"
     },
     "src/openai/resources/moderations.py": {
       "mode": "100644",
@@ -9399,7 +9399,7 @@
     },
     "tests/api_resources/test_files.py": {
       "mode": "100644",
-      "sha256": "cc749f28a99ab87a675f7fbf4ff45cd0d3caebfeeefb396dbbf3d16c28e69933"
+      "sha256": "27f1256f379edbdc3d1932950d2b87ebc91265d0246b32fe82f7566b85293c9b"
     },
     "tests/api_resources/test_images.py": {
       "mode": "100644",

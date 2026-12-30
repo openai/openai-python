@@ -7119,6 +7119,9 @@ paths:
         - To use a PDF as [file input](https://developers.openai.com/api/docs/guides/file-inputs) in the
           Responses API, set `purpose` to `user_data`. Pass the returned `id` as
           the `file_id` of an `input_file` content item.
+          By default, `user_data` files persist until deleted. Set `expires_after`
+          to delete the file automatically after a specified interval.
+        - Uploads with the legacy `fine-tune` purpose require a `.jsonl` file.
         - The Batch API only supports `.jsonl` files up to 200 MB in size. The input
           also has a specific required
           [format](https://developers.openai.com/api/docs/guides/batch#1-prepare-your-batch-file).
@@ -7137,6 +7140,12 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/CreateFileRequest'
+            example:
+              file: <binary PDF file>
+              purpose: user_data
+              expires_after:
+                anchor: created_at
+                seconds: 2592000
       responses:
         '200':
           description: OK
@@ -7187,13 +7196,15 @@ paths:
               print(file.id)
             javascript: |-
               import fs from "fs";
-              import OpenAI from "openai";
+              import OpenAI, { toStreamingFile } from "openai";
 
               const openai = new OpenAI();
 
               async function main() {
                 const file = await openai.files.create({
-                  file: fs.createReadStream("salesOverview.pdf"),
+                  file: toStreamingFile(fs.createReadStream("salesOverview.pdf"), "salesOverview.pdf", {
+                    type: "application/pdf",
+                  }),
                   purpose: "user_data",
                   expires_after: {
                     anchor: "created_at",
@@ -58186,7 +58197,7 @@ components:
             "created_at": 1677610602,
             "expires_at": 1680202602,
             "filename": "salesOverview.pdf",
-            "purpose": "assistants",
+            "purpose": "user_data",
             "status": "processed"
           }
     OrganizationCertificate:

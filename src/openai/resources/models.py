@@ -28,10 +28,12 @@ class SyncModelsPage(SyncConversationCursorPage[Model], SyncPage[Model]):
     first_id: str | None = None
 
     @overload
-    def next_page_info(self, *, include_cursor: bool) -> PageInfo | None: ...
+    def next_page_info(self, *, include_cursor: bool) -> PageInfo | None:
+        pass
 
     @overload
-    def next_page_info(self) -> None: ...
+    def next_page_info(self) -> None:
+        pass
 
     @override
     def next_page_info(self, *, include_cursor: bool = False) -> PageInfo | None:
@@ -62,10 +64,12 @@ class AsyncModelsPage(AsyncConversationCursorPage[Model], AsyncPage[Model]):
     first_id: str | None = None
 
     @overload
-    def next_page_info(self, *, include_cursor: bool) -> PageInfo | None: ...
+    def next_page_info(self, *, include_cursor: bool) -> PageInfo | None:
+        pass
 
     @overload
-    def next_page_info(self) -> None: ...
+    def next_page_info(self) -> None:
+        pass
 
     @override
     def next_page_info(self, *, include_cursor: bool = False) -> PageInfo | None:
