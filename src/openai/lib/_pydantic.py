@@ -13,7 +13,9 @@ from .._compat import PYDANTIC_V1, model_json_schema
 _T = TypeVar("_T")
 
 
-def to_strict_json_schema(model: type[pydantic.BaseModel] | pydantic.TypeAdapter[Any]) -> dict[str, Any]:
+def to_strict_json_schema(
+    model: type[pydantic.BaseModel] | pydantic.TypeAdapter[Any], *, isolate_schema: bool = False
+) -> dict[str, Any]:
     if inspect.isclass(model) and is_basemodel_type(model):
         schema = model_json_schema(model)
     elif (not PYDANTIC_V1) and isinstance(model, pydantic.TypeAdapter):
@@ -21,7 +23,30 @@ def to_strict_json_schema(model: type[pydantic.BaseModel] | pydantic.TypeAdapter
     else:
         raise TypeError(f"Non BaseModel types are only supported with Pydantic v2 - {model}")
 
+    if isolate_schema:
+        schema = _copy_json_containers(schema, {})
     return _ensure_strict_json_schema(schema, path=(), root=schema)
+
+
+def _copy_json_containers(value: object, memo: dict[int, tuple[object, Any]]) -> Any:
+    # Scalar subclasses can have constructors that deepcopy cannot call.
+    if not isinstance(value, (dict, list, tuple)):
+        return value
+
+    identity = id(value)
+    if identity in memo:
+        return memo[identity][1]
+
+    if isinstance(value, dict):
+        result: Any = {key: _copy_json_containers(item, memo) for key, item in value.items()}
+    else:
+        items = [_copy_json_containers(item, memo) for item in value]
+        result = tuple(items) if isinstance(value, tuple) else items
+
+    # A schema hook can yield temporary fields from items(). Keep each source
+    # alive so Python cannot reuse its ID for a different field.
+    memo[identity] = (value, result)
+    return result
 
 
 def _ensure_strict_json_schema(
