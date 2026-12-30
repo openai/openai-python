@@ -7119,6 +7119,9 @@ paths:
         - To use a PDF as [file input](https://developers.openai.com/api/docs/guides/file-inputs) in the
           Responses API, set `purpose` to `user_data`. Pass the returned `id` as
           the `file_id` of an `input_file` content item.
+          By default, `user_data` files persist until deleted. Set `expires_after`
+          to delete the file automatically after a specified interval.
+        - Uploads with the legacy `fine-tune` purpose require a `.jsonl` file.
         - The Batch API only supports `.jsonl` files up to 200 MB in size. The input
           also has a specific required
           [format](https://developers.openai.com/api/docs/guides/batch#1-prepare-your-batch-file).
@@ -7137,6 +7140,12 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/CreateFileRequest'
+            example:
+              file: <binary PDF file>
+              purpose: user_data
+              expires_after:
+                anchor: created_at
+                seconds: 2592000
       responses:
         '200':
           description: OK
@@ -7187,13 +7196,15 @@ paths:
               print(file.id)
             javascript: |-
               import fs from "fs";
-              import OpenAI from "openai";
+              import OpenAI, { toStreamingFile } from "openai";
 
               const openai = new OpenAI();
 
               async function main() {
                 const file = await openai.files.create({
-                  file: fs.createReadStream("salesOverview.pdf"),
+                  file: toStreamingFile(fs.createReadStream("salesOverview.pdf"), "salesOverview.pdf", {
+                    type: "application/pdf",
+                  }),
                   purpose: "user_data",
                   expires_after: {
                     anchor: "created_at",
@@ -34796,7 +34807,6 @@ paths:
         description: Retained for compatibility with earlier Python clients.
       - name: metadata
         in: query
-        required: false
         schema:
           type: object
           additionalProperties:
@@ -34811,6 +34821,7 @@ paths:
           maxProperties: 16
           x-openai-go-public-type: pointer_collection
         description: Exact string matches supplied as `metadata[key]=value`. All supplied pairs must match. Up to 16 pairs, with keys from 1 to 64 characters and values up to 512 characters. New sessions and metadata updates may take time to appear in filtered results.
+        required: false
         style: deepObject
         explode: true
       responses:
@@ -58186,7 +58197,7 @@ components:
             "created_at": 1677610602,
             "expires_at": 1680202602,
             "filename": "salesOverview.pdf",
-            "purpose": "assistants",
+            "purpose": "user_data",
             "status": "processed"
           }
     OrganizationCertificate:
@@ -63815,52 +63826,6 @@ components:
             using their id.
           items:
             $ref: '#/components/schemas/RealtimeConversationItem'
-    LiveTransportDTMFSend:
-      description: Legacy SIP DTMF delivery notification retained for SDK compatibility and saved events. Current servers confirm delivery with transport.dtmf.sent; transport.dtmf.send is now the client command.
-      example:
-        type: transport.dtmf.send
-        event_id: event_dtmf_2
-        event: '#'
-      type: object
-      properties:
-        type:
-          default: transport.dtmf.send
-          type: string
-          const: transport.dtmf.send
-        event_id:
-          type: string
-        event:
-          type: string
-          minLength: 1
-          maxLength: 1
-          pattern: ^[0-9A-D*#]$
-        client_event_id:
-          description: The event_id of the client command, when supplied.
-          type: string
-          x-stainless-skip:
-          - cli
-      required:
-      - type
-      - event_id
-      - event
-      x-oaiMeta:
-        example:
-          type: transport.dtmf.send
-          event_id: event_dtmf_2
-          event: '#'
-    LegacyComputerAction:
-      discriminator:
-        propertyName: type
-      anyOf:
-      - $ref: '#/components/schemas/ClickParam'
-      - $ref: '#/components/schemas/DoubleClickAction'
-      - $ref: '#/components/schemas/DragParam'
-      - $ref: '#/components/schemas/KeyPressAction'
-      - $ref: '#/components/schemas/MoveParam'
-      - $ref: '#/components/schemas/ScreenshotParam'
-      - $ref: '#/components/schemas/ScrollParam'
-      - $ref: '#/components/schemas/TypeParam'
-      - $ref: '#/components/schemas/WaitParam'
     RealtimeResponseItemReference:
       type: object
       description: |
@@ -122887,6 +122852,591 @@ components:
       type: object
       required:
       - enabled_tiers
+    LiveTransportDTMFSend:
+      description: Legacy SIP DTMF delivery notification retained for SDK compatibility and saved events. Current servers confirm delivery with transport.dtmf.sent; transport.dtmf.send is now the client command.
+      example:
+        type: transport.dtmf.send
+        event_id: event_dtmf_2
+        event: '#'
+      type: object
+      properties:
+        type:
+          default: transport.dtmf.send
+          type: string
+          const: transport.dtmf.send
+        event_id:
+          type: string
+        event:
+          type: string
+          minLength: 1
+          maxLength: 1
+          pattern: ^[0-9A-D*#]$
+        client_event_id:
+          description: The event_id of the client command, when supplied.
+          type: string
+          x-stainless-skip:
+          - cli
+      required:
+      - type
+      - event_id
+      - event
+      x-oaiMeta:
+        example:
+          type: transport.dtmf.send
+          event_id: event_dtmf_2
+          event: '#'
+    LegacyComputerAction:
+      discriminator:
+        propertyName: type
+      anyOf:
+      - $ref: '#/components/schemas/ClickParam'
+      - $ref: '#/components/schemas/DoubleClickAction'
+      - $ref: '#/components/schemas/DragParam'
+      - $ref: '#/components/schemas/KeyPressAction'
+      - $ref: '#/components/schemas/MoveParam'
+      - $ref: '#/components/schemas/ScreenshotParam'
+      - $ref: '#/components/schemas/ScrollParam'
+      - $ref: '#/components/schemas/TypeParam'
+      - $ref: '#/components/schemas/WaitParam'
+    WebhookAgentSessionAsyncActionRequested:
+      type: object
+      title: agent.session.async_action_requested
+      description: |
+        Sent when an agent requests an asynchronous action. The session continues running. For a function call, use the turn and call IDs in `data.requested_action` to retrieve the function name and arguments.
+      allOf:
+      - $ref: '#/components/schemas/WebhookAgentSessionEnvelope'
+      - type: object
+        required:
+        - type
+        - data
+        properties:
+          type:
+            type: string
+            description: The event type. Always `agent.session.async_action_requested`.
+            const: agent.session.async_action_requested
+          data:
+            $ref: '#/components/schemas/AgentSessionAsyncActionRequestedPayloadResource'
+      x-oaiMeta:
+        name: agent.session.async_action_requested
+        group: webhook-events
+        example: |
+          {
+            "id": "evt_123",
+            "object": "event",
+            "created_at": 1719168000,
+            "type": "agent.session.async_action_requested",
+            "data": {
+              "id": "sess_123",
+              "requested_action": {
+                "type": "function_call",
+                "turn_id": "turn_123",
+                "call_id": "call_123"
+              }
+            }
+          }
+    LiveSIPAudioCodecPreferences:
+      type: array
+      description: |-
+        Audio codec profiles to offer to the SIP provider, most preferred first. Names are case-insensitive and each profile may appear only once. Omit this field to offer all profiles in the order shown.
+
+        - `opus` offers Opus as `opus/48000/2` (48 kHz RTP clock, 2 channels).
+        - `PCMU` offers G.711 μ-law as `PCMU/8000` (8 kHz RTP clock, 1 channel).
+        - `PCMA` offers G.711 A-law as `PCMA/8000` (8 kHz RTP clock, 1 channel).
+        - `AMR-WB` offers octet-aligned AMR-WB, mode 2 at 12.65 kbit/s as `AMR-WB/16000` (16 kHz RTP clock, 1 channel). SDP format parameters are `max-red=0;mode-change-capability=2;mode-set=2;octet-align=1`.
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+        pattern: ^([oO][pP][uU][sS]|[pP][cC][mM][uU]|[pP][cC][mM][aA]|[aA][mM][rR]-[wW][bB])$
+        not:
+          pattern: \s
+      not:
+        anyOf:
+        - contains:
+            pattern: ^[oO][pP][uU][sS]$
+          minContains: 2
+        - contains:
+            pattern: ^[pP][cC][mM][uU]$
+          minContains: 2
+        - contains:
+            pattern: ^[pP][cC][mM][aA]$
+          minContains: 2
+        - contains:
+            pattern: ^[aA][mM][rR]-[wW][bB]$
+          minContains: 2
+      example:
+      - PCMU
+    first_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+    last_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+    has_more:
+      type: boolean
+    CostModelFamily:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: string
+        enum:
+        - gpt-5.5
+        - gpt-5.4
+        - gpt-5.2
+        - gpt-5.1
+        - gpt-5
+        - gpt-4.1
+        - gpt-4o
+        - o3
+        - o4-mini
+    PublicUsageApiSource:
+      type: string
+      enum:
+      - agents_api
+      - unlabeled
+    PublicProjectCyberAccess:
+      type: string
+      enum:
+      - standard
+      - daybreak_blue
+      - daybreak_red
+      - organization_managed
+    PublicProjectAccessPrograms:
+      properties:
+        cyber:
+          $ref: '#/components/schemas/PublicProjectCyberAccess'
+          description: Saved project Cyber access, or organization_managed when the organization manages access.
+      type: object
+      required:
+      - cyber
+    ProjectCyberAccessParam:
+      type: string
+      enum:
+      - standard
+      - daybreak_blue
+    UpdateProjectAccessProgramsParam:
+      properties:
+        cyber:
+          $ref: '#/components/schemas/ProjectCyberAccessParam'
+          description: Use `standard` or `daybreak_blue` to disable or enable Daybreak Blue. The API rejects `daybreak_red` and changes to Cyber access on Red projects. Log into the dashboard using SSO or phishing-resistant MFA to change Daybreak Red access.
+      additionalProperties: false
+      type: object
+      required: []
+      description: Project access programs to update. Omitted programs keep their settings.
+    OrganizationApiKeyExpiryPolicyResource:
+      properties:
+        object:
+          type: string
+          const: organization.api_key_expiry_policy
+          default: organization.api_key_expiry_policy
+        max_expiry_seconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            description: When you create a key or update its expiration, the key must expire within this many seconds. If null, this policy does not require expiration. Changing the limit does not change existing expiration dates.
+          - type: 'null'
+      type: object
+      required:
+      - object
+      - max_expiry_seconds
+    ApiKeyExpiryPolicySource:
+      type: string
+      enum:
+      - organization
+      - project
+    EffectiveApiKeyExpiryLimit:
+      properties:
+        value:
+          type: integer
+          minimum: 1
+          description: A key must expire within this many seconds of creation or its latest expiration update. Changing the limit leaves existing expiration dates unchanged.
+        source:
+          $ref: '#/components/schemas/ApiKeyExpiryPolicySource'
+          description: The scope that sets the effective limit. If the limits are equal, the source is `project`.
+      type: object
+      required:
+      - value
+      - source
+    ProjectApiKeyExpiryPolicyResource:
+      properties:
+        object:
+          type: string
+          const: project.api_key_expiry_policy
+          default: project.api_key_expiry_policy
+        max_expiry_seconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            description: The project's saved limit in seconds, even if the organization sets a shorter limit. This value is null if the project has no limit or expiry policies are disabled.
+          - type: 'null'
+        effective_max_expiry_seconds:
+          anyOf:
+          - $ref: '#/components/schemas/EffectiveApiKeyExpiryLimit'
+            description: The shortest configured limit and its source. Null when expiration is optional.
+          - type: 'null'
+      type: object
+      required:
+      - object
+      - max_expiry_seconds
+      - effective_max_expiry_seconds
+    TokenCountAccessProgramsParam:
+      properties:
+        cyber:
+          $ref: '#/components/schemas/CyberAccessProgramEnum'
+          description: The Cyber mode to use when counting input tokens. Use the same mode as your generation request. Supported values are `standard`, `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does not automatically select a Daybreak mode from the model or workspace access. Selecting a mode for counting does not authorize generation or grant access to that mode. A generation request independently applies its model and access requirements.
+      additionalProperties: false
+      type: object
+      required: []
+      description: Access-program settings to use when counting input tokens.
+    SessionFunctionParamFunctionCall:
+      type: object
+      properties:
+        type:
+          type: string
+          const: function_call
+          default: function_call
+          description: The type of the object. Always `function_call`.
+        call_id:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+        name:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+        arguments:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      required:
+      - type
+      - call_id
+      - name
+      - arguments
+      additionalProperties: false
+      description: A historical call. If a result is supplied, it must follow the call and use its ID.
+    SessionFunctionParamFunctionCallOutput:
+      type: object
+      properties:
+        type:
+          type: string
+          const: function_call_output
+          default: function_call_output
+          description: The type of the object. Always `function_call_output`.
+        call_id:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+        output:
+          type: string
+          minLength: 0
+          maxLength: 1048576
+      required:
+      - type
+      - call_id
+      - output
+      additionalProperties: false
+    SessionMessageParamUser:
+      type: object
+      properties:
+        role:
+          type: string
+          const: user
+          default: user
+          description: The type of the object. Always `user`.
+        type:
+          type: string
+          const: message
+          default: message
+          description: The type of a message item.
+        content:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 1048576
+          - type: array
+            items:
+              $ref: '#/components/schemas/InputContentParam'
+            minItems: 0
+            maxItems: 16384
+            description: The content of the message.
+            title: UserContentParts
+      required:
+      - role
+      - content
+      additionalProperties: false
+      description: A user message with text or structured content.
+    SessionInputTextParamInputText:
+      type: object
+      properties:
+        type:
+          type: string
+          const: input_text
+          default: input_text
+          description: The type of the object. Always `input_text`.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+      required:
+      - type
+      - text
+      additionalProperties: false
+    SessionInputTextParam:
+      x-oai-discriminator-values:
+      - input_text
+      discriminator:
+        propertyName: type
+        mapping:
+          input_text: '#/components/schemas/SessionInputTextParamInputText'
+      anyOf:
+      - $ref: '#/components/schemas/SessionInputTextParamInputText'
+    SessionTextParam:
+      anyOf:
+      - type: string
+        minLength: 1
+        maxLength: 1048576
+      - type: array
+        items:
+          $ref: '#/components/schemas/SessionInputTextParam'
+        minItems: 1
+        maxItems: 16384
+        title: InputTextParts
+    SessionMessageParamDeveloper:
+      type: object
+      properties:
+        role:
+          type: string
+          const: developer
+          default: developer
+          description: The type of the object. Always `developer`.
+        type:
+          type: string
+          const: message
+          default: message
+          description: The type of a message item.
+        content:
+          $ref: '#/components/schemas/SessionTextParam'
+      required:
+      - role
+      - content
+      additionalProperties: false
+    SessionOutputTextParamOutputText:
+      type: object
+      properties:
+        type:
+          type: string
+          const: output_text
+          default: output_text
+          description: The type of the object. Always `output_text`.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+      required:
+      - type
+      - text
+      additionalProperties: false
+    SessionOutputTextParam:
+      x-oai-discriminator-values:
+      - output_text
+      discriminator:
+        propertyName: type
+        mapping:
+          output_text: '#/components/schemas/SessionOutputTextParamOutputText'
+      anyOf:
+      - $ref: '#/components/schemas/SessionOutputTextParamOutputText'
+    AssistantTextParam:
+      anyOf:
+      - $ref: '#/components/schemas/SessionTextParam'
+      - type: array
+        items:
+          $ref: '#/components/schemas/SessionOutputTextParam'
+        minItems: 1
+        maxItems: 16384
+        title: OutputTextParts
+    MessagePhaseParam-2:
+      type: string
+      enum:
+      - commentary
+      - final_answer
+      x-enumDescriptions:
+      - Commentary produced while the agent works.
+      - The agent's final answer.
+      description: The phase of an assistant message.
+    SessionMessageParamAssistant:
+      type: object
+      properties:
+        role:
+          type: string
+          const: assistant
+          default: assistant
+          description: The type of the object. Always `assistant`.
+        type:
+          type: string
+          const: message
+          default: message
+          description: The type of a message item.
+        content:
+          $ref: '#/components/schemas/AssistantTextParam'
+        phase:
+          anyOf:
+          - $ref: '#/components/schemas/MessagePhaseParam-2'
+          - type: 'null'
+      required:
+      - role
+      - content
+      additionalProperties: false
+    SessionMessageParam:
+      x-oai-discriminator-values:
+      - user
+      - developer
+      - assistant
+      discriminator:
+        propertyName: role
+        mapping:
+          user: '#/components/schemas/SessionMessageParamUser'
+          developer: '#/components/schemas/SessionMessageParamDeveloper'
+          assistant: '#/components/schemas/SessionMessageParamAssistant'
+      anyOf:
+      - $ref: '#/components/schemas/SessionMessageParamUser'
+      - $ref: '#/components/schemas/SessionMessageParamDeveloper'
+      - $ref: '#/components/schemas/SessionMessageParamAssistant'
+    CreateSessionItemParam:
+      x-oai-default-discriminator-value: message
+      discriminator:
+        propertyName: type
+        mapping:
+          function_call: '#/components/schemas/SessionFunctionParamFunctionCall'
+          function_call_output: '#/components/schemas/SessionFunctionParamFunctionCallOutput'
+          message: '#/components/schemas/SessionMessageParam'
+      x-oai-discriminator-values:
+      - message
+      - function_call
+      - function_call_output
+      type: object
+      anyOf:
+      - $ref: '#/components/schemas/SessionMessageParam'
+      - $ref: '#/components/schemas/SessionFunctionParamFunctionCall'
+      - $ref: '#/components/schemas/SessionFunctionParamFunctionCallOutput'
+      x-stainless-python-extend-union:
+      - AgentSessionInputMessageParam
+      x-stainless-python-extend-union-imports:
+      - from ..agent_session_input_message_param import AgentSessionInputMessageParam
+    AgentSessionRequestedActionPayloadResource:
+      type: object
+      properties:
+        type:
+          type: string
+          const: function_call
+          default: function_call
+        turn_id:
+          type: string
+          minLength: 0
+          description: The ID of the turn that issued the async function call.
+        call_id:
+          type: string
+          minLength: 0
+          description: The ID of the async function call. Match it against the function calls in the turn items.
+      required:
+      - type
+      - turn_id
+      - call_id
+      additionalProperties: false
+    AgentSessionAsyncActionRequestedPayloadResource:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 0
+          description: The ID of the session.
+        requested_action:
+          $ref: '#/components/schemas/AgentSessionRequestedActionPayloadResource'
+      required:
+      - id
+      - requested_action
+      additionalProperties: false
+    LiveConnectionApp:
+      description: Opaque application data supplied on the activated Instant Connect ticket.
+      type: object
+      additionalProperties: true
+    LiveDelegationVideoDelta:
+      description: A chunk of a camera frame for client-owned work. Follows session.delegation.created. Concatenate the deltas for each frame in chunk order and decode as base64.
+      example:
+        type: session.delegation.video.delta
+        event_id: evt_video_001
+        delegation_id: del_abc123
+        frame_index: 0
+        offset_ms: 3400
+        mime_type: image/jpeg
+        chunk_index: 0
+        chunk_count: 1
+        delta: /9j/2Q==
+      type: object
+      properties:
+        event_id:
+          description: The unique ID of the Live server event.
+          type: string
+        client_event_id:
+          description: The event_id of the client command associated with this server event, when supplied.
+          type: string
+        type:
+          default: session.delegation.video.delta
+          type: string
+          const: session.delegation.video.delta
+        delegation_id:
+          description: The client delegation ID.
+          type: string
+        frame_index:
+          description: Zero-based frame index in this delegation.
+          type: integer
+        offset_ms:
+          description: Frame time in milliseconds on the media timeline.
+          type: integer
+        mime_type:
+          description: Image media type, image/jpeg or image/png.
+          type: string
+        chunk_index:
+          description: Zero-based chunk index within this frame.
+          type: integer
+        chunk_count:
+          description: Total chunks in this frame.
+          type: integer
+        delta:
+          description: Chunk of the base64-encoded image.
+          type: string
+      required:
+      - event_id
+      - type
+      - delegation_id
+      - frame_index
+      - offset_ms
+      - mime_type
+      - chunk_index
+      - chunk_count
+      - delta
+      x-oaiMeta:
+        example:
+          type: session.delegation.video.delta
+          event_id: evt_video_001
+          delegation_id: del_abc123
+          frame_index: 0
+          offset_ms: 3400
+          mime_type: image/jpeg
+          chunk_index: 0
+          chunk_count: 1
+          delta: /9j/2Q==
+    BetaTokenCountAccessProgramsParam:
+      properties:
+        cyber:
+          $ref: '#/components/schemas/BetaCyberAccessProgramEnum'
+          description: The Cyber mode to use when counting input tokens. Use the same mode as your generation request. Supported values are `standard`, `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does not automatically select a Daybreak mode from the model or workspace access. Selecting a mode for counting does not authorize generation or grant access to that mode. A generation request independently applies its model and access requirements.
+      additionalProperties: false
+      type: object
+      required: []
+      description: Access-program settings to use when counting input tokens.
     RunStatus:
       description: The status of the run, which can be either `queued`, `in_progress`, `requires_action`, `cancelling`, `cancelled`, `failed`, `completed`, `incomplete`, or `expired`.
       type: string
@@ -123524,42 +124074,6 @@ components:
       x-stainless-naming:
         go:
           type_name: ToolCodeInterpreterContainerCodeInterpreterContainerAuto
-    WebhookAgentSessionAsyncActionRequested:
-      type: object
-      title: agent.session.async_action_requested
-      description: |
-        Sent when an agent requests an asynchronous action. The session continues running. For a function call, use the turn and call IDs in `data.requested_action` to retrieve the function name and arguments.
-      allOf:
-      - $ref: '#/components/schemas/WebhookAgentSessionEnvelope'
-      - type: object
-        required:
-        - type
-        - data
-        properties:
-          type:
-            type: string
-            description: The event type. Always `agent.session.async_action_requested`.
-            const: agent.session.async_action_requested
-          data:
-            $ref: '#/components/schemas/AgentSessionAsyncActionRequestedPayloadResource'
-      x-oaiMeta:
-        name: agent.session.async_action_requested
-        group: webhook-events
-        example: |
-          {
-            "id": "evt_123",
-            "object": "event",
-            "created_at": 1719168000,
-            "type": "agent.session.async_action_requested",
-            "data": {
-              "id": "sess_123",
-              "requested_action": {
-                "type": "function_call",
-                "turn_id": "turn_123",
-                "call_id": "call_123"
-              }
-            }
-          }
     RunStepDeltaObjectDelta:
       description: The delta containing the fields that have changed on the run step.
       type: object
@@ -123572,509 +124086,6 @@ components:
           - $ref: '#/components/schemas/RunStepDeltaStepDetailsToolCallsObject'
           discriminator:
             propertyName: type
-    LiveSIPAudioCodecPreferences:
-      type: array
-      description: |-
-        Audio codec profiles to offer to the SIP provider, most preferred first. Names are case-insensitive and each profile may appear only once. Omit this field to offer all profiles in the order shown.
-
-        - `opus` offers Opus as `opus/48000/2` (48 kHz RTP clock, 2 channels).
-        - `PCMU` offers G.711 μ-law as `PCMU/8000` (8 kHz RTP clock, 1 channel).
-        - `PCMA` offers G.711 A-law as `PCMA/8000` (8 kHz RTP clock, 1 channel).
-        - `AMR-WB` offers octet-aligned AMR-WB, mode 2 at 12.65 kbit/s as `AMR-WB/16000` (16 kHz RTP clock, 1 channel). SDP format parameters are `max-red=0;mode-change-capability=2;mode-set=2;octet-align=1`.
-      minItems: 1
-      uniqueItems: true
-      items:
-        type: string
-        pattern: ^([oO][pP][uU][sS]|[pP][cC][mM][uU]|[pP][cC][mM][aA]|[aA][mM][rR]-[wW][bB])$
-        not:
-          pattern: \s
-      not:
-        anyOf:
-        - contains:
-            pattern: ^[oO][pP][uU][sS]$
-          minContains: 2
-        - contains:
-            pattern: ^[pP][cC][mM][uU]$
-          minContains: 2
-        - contains:
-            pattern: ^[pP][cC][mM][aA]$
-          minContains: 2
-        - contains:
-            pattern: ^[aA][mM][rR]-[wW][bB]$
-          minContains: 2
-      example:
-      - PCMU
-    first_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-    last_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-    has_more:
-      type: boolean
-    CostModelFamily:
-      anyOf:
-      - type: string
-        minLength: 1
-      - type: string
-        enum:
-        - gpt-5.5
-        - gpt-5.4
-        - gpt-5.2
-        - gpt-5.1
-        - gpt-5
-        - gpt-4.1
-        - gpt-4o
-        - o3
-        - o4-mini
-    PublicUsageApiSource:
-      type: string
-      enum:
-      - agents_api
-      - unlabeled
-    PublicProjectCyberAccess:
-      type: string
-      enum:
-      - standard
-      - daybreak_blue
-      - daybreak_red
-      - organization_managed
-    PublicProjectAccessPrograms:
-      properties:
-        cyber:
-          $ref: '#/components/schemas/PublicProjectCyberAccess'
-          description: Saved project Cyber access, or organization_managed when the organization manages access.
-      type: object
-      required:
-      - cyber
-    ProjectCyberAccessParam:
-      type: string
-      enum:
-      - standard
-      - daybreak_blue
-    UpdateProjectAccessProgramsParam:
-      properties:
-        cyber:
-          $ref: '#/components/schemas/ProjectCyberAccessParam'
-          description: Use `standard` or `daybreak_blue` to disable or enable Daybreak Blue. The API rejects `daybreak_red` and changes to Cyber access on Red projects. Log into the dashboard using SSO or phishing-resistant MFA to change Daybreak Red access.
-      additionalProperties: false
-      type: object
-      required: []
-      description: Project access programs to update. Omitted programs keep their settings.
-    OrganizationApiKeyExpiryPolicyResource:
-      properties:
-        object:
-          type: string
-          const: organization.api_key_expiry_policy
-          default: organization.api_key_expiry_policy
-        max_expiry_seconds:
-          anyOf:
-          - type: integer
-            minimum: 1
-            description: When you create a key or update its expiration, the key must expire within this many seconds. If null, this policy does not require expiration. Changing the limit does not change existing expiration dates.
-          - type: 'null'
-      type: object
-      required:
-      - object
-      - max_expiry_seconds
-    ApiKeyExpiryPolicySource:
-      type: string
-      enum:
-      - organization
-      - project
-    EffectiveApiKeyExpiryLimit:
-      properties:
-        value:
-          type: integer
-          minimum: 1
-          description: A key must expire within this many seconds of creation or its latest expiration update. Changing the limit leaves existing expiration dates unchanged.
-        source:
-          $ref: '#/components/schemas/ApiKeyExpiryPolicySource'
-          description: The scope that sets the effective limit. If the limits are equal, the source is `project`.
-      type: object
-      required:
-      - value
-      - source
-    ProjectApiKeyExpiryPolicyResource:
-      properties:
-        object:
-          type: string
-          const: project.api_key_expiry_policy
-          default: project.api_key_expiry_policy
-        max_expiry_seconds:
-          anyOf:
-          - type: integer
-            minimum: 1
-            description: The project's saved limit in seconds, even if the organization sets a shorter limit. This value is null if the project has no limit or expiry policies are disabled.
-          - type: 'null'
-        effective_max_expiry_seconds:
-          anyOf:
-          - $ref: '#/components/schemas/EffectiveApiKeyExpiryLimit'
-            description: The shortest configured limit and its source. Null when expiration is optional.
-          - type: 'null'
-      type: object
-      required:
-      - object
-      - max_expiry_seconds
-      - effective_max_expiry_seconds
-    TokenCountAccessProgramsParam:
-      properties:
-        cyber:
-          $ref: '#/components/schemas/CyberAccessProgramEnum'
-          description: The Cyber mode to use when counting input tokens. Use the same mode as your generation request. Supported values are `standard`, `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does not automatically select a Daybreak mode from the model or workspace access. Selecting a mode for counting does not authorize generation or grant access to that mode. A generation request independently applies its model and access requirements.
-      additionalProperties: false
-      type: object
-      required: []
-      description: Access-program settings to use when counting input tokens.
-    SessionFunctionParamFunctionCall:
-      type: object
-      properties:
-        type:
-          type: string
-          const: function_call
-          default: function_call
-          description: The type of the object. Always `function_call`.
-        call_id:
-          type: string
-          minLength: 1
-          maxLength: 1048576
-        name:
-          type: string
-          minLength: 1
-          maxLength: 1048576
-        arguments:
-          type: string
-          minLength: 0
-          maxLength: 1048576
-      required:
-      - type
-      - call_id
-      - name
-      - arguments
-      additionalProperties: false
-      description: A historical call. If a result is supplied, it must follow the call and use its ID.
-    SessionFunctionParamFunctionCallOutput:
-      type: object
-      properties:
-        type:
-          type: string
-          const: function_call_output
-          default: function_call_output
-          description: The type of the object. Always `function_call_output`.
-        call_id:
-          type: string
-          minLength: 1
-          maxLength: 1048576
-        output:
-          type: string
-          minLength: 0
-          maxLength: 1048576
-      required:
-      - type
-      - call_id
-      - output
-      additionalProperties: false
-    SessionMessageParamUser:
-      type: object
-      properties:
-        role:
-          type: string
-          const: user
-          default: user
-          description: The type of the object. Always `user`.
-        type:
-          type: string
-          const: message
-          default: message
-          description: The type of a message item.
-        content:
-          anyOf:
-          - type: string
-            minLength: 1
-            maxLength: 1048576
-          - type: array
-            items:
-              $ref: '#/components/schemas/InputContentParam'
-            minItems: 0
-            maxItems: 16384
-            description: The content of the message.
-            title: UserContentParts
-      required:
-      - role
-      - content
-      additionalProperties: false
-      description: A user message with text or structured content.
-    SessionInputTextParamInputText:
-      type: object
-      properties:
-        type:
-          type: string
-          const: input_text
-          default: input_text
-          description: The type of the object. Always `input_text`.
-        text:
-          type: string
-          minLength: 1
-          maxLength: 1048576
-      required:
-      - type
-      - text
-      additionalProperties: false
-    SessionInputTextParam:
-      x-oai-discriminator-values:
-      - input_text
-      discriminator:
-        propertyName: type
-        mapping:
-          input_text: '#/components/schemas/SessionInputTextParamInputText'
-      anyOf:
-      - $ref: '#/components/schemas/SessionInputTextParamInputText'
-    SessionTextParam:
-      anyOf:
-      - type: string
-        minLength: 1
-        maxLength: 1048576
-      - type: array
-        items:
-          $ref: '#/components/schemas/SessionInputTextParam'
-        minItems: 1
-        maxItems: 16384
-        title: InputTextParts
-    SessionMessageParamDeveloper:
-      type: object
-      properties:
-        role:
-          type: string
-          const: developer
-          default: developer
-          description: The type of the object. Always `developer`.
-        type:
-          type: string
-          const: message
-          default: message
-          description: The type of a message item.
-        content:
-          $ref: '#/components/schemas/SessionTextParam'
-      required:
-      - role
-      - content
-      additionalProperties: false
-    SessionOutputTextParamOutputText:
-      type: object
-      properties:
-        type:
-          type: string
-          const: output_text
-          default: output_text
-          description: The type of the object. Always `output_text`.
-        text:
-          type: string
-          minLength: 1
-          maxLength: 1048576
-      required:
-      - type
-      - text
-      additionalProperties: false
-    SessionOutputTextParam:
-      x-oai-discriminator-values:
-      - output_text
-      discriminator:
-        propertyName: type
-        mapping:
-          output_text: '#/components/schemas/SessionOutputTextParamOutputText'
-      anyOf:
-      - $ref: '#/components/schemas/SessionOutputTextParamOutputText'
-    AssistantTextParam:
-      anyOf:
-      - $ref: '#/components/schemas/SessionTextParam'
-      - type: array
-        items:
-          $ref: '#/components/schemas/SessionOutputTextParam'
-        minItems: 1
-        maxItems: 16384
-        title: OutputTextParts
-    MessagePhaseParam-2:
-      type: string
-      enum:
-      - commentary
-      - final_answer
-      x-enumDescriptions:
-      - Commentary produced while the agent works.
-      - The agent's final answer.
-      description: The phase of an assistant message.
-    SessionMessageParamAssistant:
-      type: object
-      properties:
-        role:
-          type: string
-          const: assistant
-          default: assistant
-          description: The type of the object. Always `assistant`.
-        type:
-          type: string
-          const: message
-          default: message
-          description: The type of a message item.
-        content:
-          $ref: '#/components/schemas/AssistantTextParam'
-        phase:
-          anyOf:
-          - $ref: '#/components/schemas/MessagePhaseParam-2'
-          - type: 'null'
-      required:
-      - role
-      - content
-      additionalProperties: false
-    SessionMessageParam:
-      x-oai-discriminator-values:
-      - user
-      - developer
-      - assistant
-      discriminator:
-        propertyName: role
-        mapping:
-          user: '#/components/schemas/SessionMessageParamUser'
-          developer: '#/components/schemas/SessionMessageParamDeveloper'
-          assistant: '#/components/schemas/SessionMessageParamAssistant'
-      anyOf:
-      - $ref: '#/components/schemas/SessionMessageParamUser'
-      - $ref: '#/components/schemas/SessionMessageParamDeveloper'
-      - $ref: '#/components/schemas/SessionMessageParamAssistant'
-    CreateSessionItemParam:
-      x-oai-default-discriminator-value: message
-      discriminator:
-        propertyName: type
-        mapping:
-          function_call: '#/components/schemas/SessionFunctionParamFunctionCall'
-          function_call_output: '#/components/schemas/SessionFunctionParamFunctionCallOutput'
-          message: '#/components/schemas/SessionMessageParam'
-      x-oai-discriminator-values:
-      - message
-      - function_call
-      - function_call_output
-      type: object
-      anyOf:
-      - $ref: '#/components/schemas/SessionMessageParam'
-      - $ref: '#/components/schemas/SessionFunctionParamFunctionCall'
-      - $ref: '#/components/schemas/SessionFunctionParamFunctionCallOutput'
-      x-stainless-python-extend-union:
-      - AgentSessionInputMessageParam
-      x-stainless-python-extend-union-imports:
-      - from ..agent_session_input_message_param import AgentSessionInputMessageParam
-    AgentSessionRequestedActionPayloadResource:
-      type: object
-      properties:
-        type:
-          type: string
-          const: function_call
-          default: function_call
-        turn_id:
-          type: string
-          minLength: 0
-          description: The ID of the turn that issued the async function call.
-        call_id:
-          type: string
-          minLength: 0
-          description: The ID of the async function call. Match it against the function calls in the turn items.
-      required:
-      - type
-      - turn_id
-      - call_id
-      additionalProperties: false
-    AgentSessionAsyncActionRequestedPayloadResource:
-      type: object
-      properties:
-        id:
-          type: string
-          minLength: 0
-          description: The ID of the session.
-        requested_action:
-          $ref: '#/components/schemas/AgentSessionRequestedActionPayloadResource'
-      required:
-      - id
-      - requested_action
-      additionalProperties: false
-    LiveConnectionApp:
-      description: Opaque application data supplied on the activated Instant Connect ticket.
-      type: object
-      additionalProperties: true
-    LiveDelegationVideoDelta:
-      description: A chunk of a camera frame for client-owned work. Follows session.delegation.created. Concatenate the deltas for each frame in chunk order and decode as base64.
-      example:
-        type: session.delegation.video.delta
-        event_id: evt_video_001
-        delegation_id: del_abc123
-        frame_index: 0
-        offset_ms: 3400
-        mime_type: image/jpeg
-        chunk_index: 0
-        chunk_count: 1
-        delta: /9j/2Q==
-      type: object
-      properties:
-        event_id:
-          description: The unique ID of the Live server event.
-          type: string
-        client_event_id:
-          description: The event_id of the client command associated with this server event, when supplied.
-          type: string
-        type:
-          default: session.delegation.video.delta
-          type: string
-          const: session.delegation.video.delta
-        delegation_id:
-          description: The client delegation ID.
-          type: string
-        frame_index:
-          description: Zero-based frame index in this delegation.
-          type: integer
-        offset_ms:
-          description: Frame time in milliseconds on the media timeline.
-          type: integer
-        mime_type:
-          description: Image media type, image/jpeg or image/png.
-          type: string
-        chunk_index:
-          description: Zero-based chunk index within this frame.
-          type: integer
-        chunk_count:
-          description: Total chunks in this frame.
-          type: integer
-        delta:
-          description: Chunk of the base64-encoded image.
-          type: string
-      required:
-      - event_id
-      - type
-      - delegation_id
-      - frame_index
-      - offset_ms
-      - mime_type
-      - chunk_index
-      - chunk_count
-      - delta
-      x-oaiMeta:
-        example:
-          type: session.delegation.video.delta
-          event_id: evt_video_001
-          delegation_id: del_abc123
-          frame_index: 0
-          offset_ms: 3400
-          mime_type: image/jpeg
-          chunk_index: 0
-          chunk_count: 1
-          delta: /9j/2Q==
-    BetaTokenCountAccessProgramsParam:
-      properties:
-        cyber:
-          $ref: '#/components/schemas/BetaCyberAccessProgramEnum'
-          description: The Cyber mode to use when counting input tokens. Use the same mode as your generation request. Supported values are `standard`, `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does not automatically select a Daybreak mode from the model or workspace access. Selecting a mode for counting does not authorize generation or grant access to that mode. A generation request independently applies its model and access requirements.
-      additionalProperties: false
-      type: object
-      required: []
-      description: Access-program settings to use when counting input tokens.
     LocalShellToolParam:
       properties:
         type:
@@ -124610,6 +124621,7 @@ components:
         [file inputs](https://developers.openai.com/api/docs/guides/file-inputs) and `batch` for
         [Batch API](https://developers.openai.com/api/docs/guides/batch) input files.
       type: string
+      example: user_data
       enum:
       - assistants
       - batch
@@ -124617,7 +124629,6 @@ components:
       - vision
       - user_data
       - evals
-      example: user_data
     AssistantTool:
       anyOf:
       - $ref: '#/components/schemas/AssistantToolsCode'
