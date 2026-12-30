@@ -1,4 +1,4 @@
-"""Bounded Flex scheduling for one profile and replay-safe, text-only Responses jobs."""
+"""Queue replay-safe text requests on Flex. Use Responses or set api="chat" for Chat Completions."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import time
 import heapq
 import random
 import asyncio
+from typing import Literal
 from datetime import datetime, timezone
 from dataclasses import field, dataclass
 from email.utils import parsedate_to_datetime
@@ -16,7 +17,9 @@ import anyio
 import httpx2
 
 from openai import APIError, AsyncOpenAI, APIStatusError
+from openai.types.chat import ChatCompletion, ChatCompletionMessage
 from openai.types.responses import Response
+from openai.types.chat.chat_completion import Choice
 
 CAPACITY = {(429, "flex_unavailable"), (503, "server_is_overloaded")}
 BILLING = {
@@ -38,9 +41,10 @@ class Result:
     error: APIError | asyncio.TimeoutError | json.JSONDecodeError | UnicodeDecodeError | None = field(
         default=None, repr=False
     )
+    chat_completion: ChatCompletion | None = field(default=None, repr=False)
 
 
-def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response, organization_name: str | None) -> bool:
+def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response, organization_name: str | None, route: str) -> bool:
     # A supplier can rotate keys or return a denial from its own credential service.
     if (
         not client.api_key
@@ -52,7 +56,7 @@ def _fixed_profile(client: AsyncOpenAI, reply: httpx2.Response, organization_nam
         or any(h.lower() in ("authorization", "host") for h in (*client._custom_headers, *client._client.headers))
         or str(client.base_url) != "https://api.openai.com/v1/"
         or reply.request.method != "POST"
-        or str(reply.request.url.copy_with(query=None)) != "https://api.openai.com/v1/responses"
+        or str(reply.request.url.copy_with(query=None)) != f"https://api.openai.com/v1/{route}"
         or reply.history
     ):
         return False
@@ -103,19 +107,42 @@ def delay(error: APIStatusError, attempt: int) -> float:
     return random.uniform(ceiling / 2, ceiling)
 
 
+def _chat_state(reply: ChatCompletion) -> str:
+    if not isinstance(reply.id, str) or not reply.id or getattr(reply, "error", None) is not None:
+        return "unknown"
+    if not isinstance(reply.choices, list) or len(reply.choices) != 1:
+        return "unknown"
+    choice = reply.choices[0]
+    if not isinstance(choice, Choice) or choice.index != 0 or not isinstance(choice.message, ChatCompletionMessage):
+        return "unknown"
+    if choice.finish_reason in ("length", "content_filter"):
+        return "failed"
+    message = choice.message
+    if (
+        choice.finish_reason == "stop"
+        and message.role == "assistant"
+        and any(isinstance(part, str) and part for part in (message.content, message.refusal))
+    ):
+        return "completed"
+    return "unknown"
+
+
 async def run_flex(
     client: AsyncOpenAI,
     model: str,
     inputs: list[str],
     *,
+    api: Literal["responses", "chat"] = "responses",
     max_attempts: int = 3,
     budget_seconds: float = 60,
     progress: list[Result] | None = None,
     verified_funding: bool = False,
     verified_organization_name: str | None = None,
 ) -> list[Result]:
-    """Use one client, one model and one total time budget. No price-tier fallback.
+    """Use one client, API, model and time budget. No price-tier fallback.
 
+    Set api="chat" for Chat Completions. Read result.chat_completion instead of result.response.
+    A five-minute wait and another call need more than the default 60-second budget.
     A funding or spend-limit stop can pause this run only with a fixed key and matching route.
     If the API returns a name instead of an ID, pass verified_organization_name
     only after verifying the name for the client's organization and project IDs.
@@ -125,6 +152,10 @@ async def run_flex(
     privately. See https://developers.openai.com/api/docs/guides/rate-limits#handle-a-429-after-sdk-retries
     If you reschedule a deferred job, keep its original deadline, earliest retry time, and remaining attempts.
     """
+    if api not in ("responses", "chat"):
+        raise ValueError("api must be 'responses' or 'chat'")
+    route = "chat/completions" if api == "chat" else "responses"
+    result_fields = ("id", "output", "usage", "choices") if api == "chat" else ("id", "output", "usage")
     if type(max_attempts) is not int or max_attempts < 1:
         raise ValueError("max_attempts must be a positive integer")
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
@@ -163,11 +194,20 @@ async def run_flex(
         # Record the outcome here. Cancellation can interrupt the queue's wait
         # even after this task has finished.
         try:
-            response = await sdk.responses.create(model=model, input=text, service_tier="flex", store=False)
+            if api == "chat":
+                response = await sdk.chat.completions.create(
+                    model=model, messages=[{"role": "user", "content": text}], service_tier="flex", store=False
+                )
+            else:
+                response = await sdk.responses.create(model=model, input=text, service_tier="flex", store=False)
         except APIStatusError as error:
             result.error = error
             directives = error.response.headers.get_list("x-should-retry")
-            if error.status_code == 429 and error.code in BILLING and error.code != "organization_usage_limit_exceeded":
+            if (
+                error.status_code == 429
+                and error.code in BILLING
+                and (api == "chat" or error.code != "organization_usage_limit_exceeded")
+            ):
                 # The nested error alone omits evidence that a response may exist.
                 try:
                     body = error.response.json()
@@ -176,14 +216,14 @@ async def run_flex(
                 expected = "billing_not_active" if error.code == "billing_not_active" else "insufficient_quota"
                 if (
                     not isinstance(body, dict)
-                    or any(body.get(key) is not None for key in ("id", "output", "usage"))
+                    or any(body.get(key) is not None for key in result_fields)
                     or error.type not in (None, expected)
                 ):
                     raise  # Keep the original error and unknown outcome. Don't pause or replay.
                 funding = error.code in ("billing_not_active", "credit_balance_exhausted")
                 if directives == ["false"] and (
                     (funding and verified_funding is not True)
-                    or not _fixed_profile(sdk, error.response, verified_organization_name)
+                    or not _fixed_profile(sdk, error.response, verified_organization_name, route)
                 ):
                     result.state = "failed"
                     raise
@@ -196,9 +236,7 @@ async def run_flex(
             elif (error.status_code, error.code) in CAPACITY:
                 # error.body can omit result fields outside the nested error.
                 reply = json.loads(error.response.text.strip())
-                if error.type == "insufficient_quota" or any(
-                    reply.get(key) is not None for key in ("id", "output", "usage")
-                ):
+                if error.type == "insufficient_quota" or any(reply.get(key) is not None for key in result_fields):
                     result.state = "unknown"
                 elif len(directives) > 1 or any(
                     "," in value or value.strip().lower() == "false" for value in directives
@@ -218,6 +256,11 @@ async def run_flex(
         else:
             # A custom transport can return a reply during deadline cleanup.
             result.error = None
+            if api == "chat":
+                if isinstance(response, ChatCompletion):
+                    result.chat_completion = response
+                    result.state = _chat_state(response)
+                return
             if not isinstance(response, Response):
                 return
             result.response = response

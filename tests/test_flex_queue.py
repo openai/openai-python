@@ -31,6 +31,17 @@ def success(status: str = "completed") -> httpx2.Response:
     )
 
 
+def chat_reply() -> dict[str, Any]:
+    return {
+        "id": "chatcmpl_synthetic",
+        "object": "chat.completion",
+        "created": 0,
+        "model": "synthetic-model",
+        "service_tier": "flex",
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "done"}}],
+    }
+
+
 @pytest.fixture
 def queue(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(flex_queue.random, "uniform", lambda low, _high: low)
@@ -47,12 +58,18 @@ def queue(monkeypatch: pytest.MonkeyPatch) -> Any:
         async def respond(request: httpx2.Request) -> httpx2.Response:
             body = json.loads(request.content)
             records.append(body)
-            assert request.url.path == "/v1/responses"
             assert body["model"] == "synthetic-model"
             assert body["service_tier"] == "flex"
             assert body["store"] is False
             assert "tools" not in body
-            sequence = steps[body["input"]]
+            if options.get("api") == "chat":
+                assert request.url.path == "/v1/chat/completions"
+                (message,) = body["messages"]
+                assert message["role"] == "user"
+                sequence = steps[message["content"]]
+            else:
+                assert request.url.path == "/v1/responses"
+                sequence = steps[body["input"]]
             step = sequence.pop(0) if len(sequence) > 1 else sequence[0]
             if isinstance(step, Exception):
                 raise step
@@ -69,6 +86,103 @@ def queue(monkeypatch: pytest.MonkeyPatch) -> Any:
             return await flex_queue.run_flex(client, "synthetic-model", list(steps), **options)
 
     return run, records
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("budget", "veto"), [(60, False), (305, False), (305, True)])
+async def test_chat_flex_waits_only_for_the_rejected_job(
+    queue: Any, monkeypatch: pytest.MonkeyPatch, budget: int, veto: bool
+) -> None:
+    run, records = queue
+    loop = asyncio.get_running_loop()
+    now = start = loop.time()
+
+    async def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay
+
+    async def ready() -> httpx2.Response:
+        assert now == start
+        return httpx2.Response(200, json=chat_reply())
+
+    async def recovered() -> httpx2.Response:
+        assert 300 < now - start < budget
+        return httpx2.Response(200, json=chat_reply())
+
+    monkeypatch.setattr(loop, "time", lambda: now)
+    monkeypatch.setattr(flex_queue.asyncio, "sleep", sleep)
+    monkeypatch.setattr(flex_queue.random, "uniform", lambda low, high: (low + high) / 2)
+    denial = error(**{"retry-after-ms": "300000", "retry-after": "300"})
+    if veto:
+        denial.headers["x-should-retry"] = "false"
+    waiting, peer = await run({"a": [denial, recovered], "b": [ready]}, api="chat", budget_seconds=budget)
+    assert (peer.state, peer.attempts) == ("completed", 1)
+    assert peer.chat_completion.choices[0].message.content == "done"
+    if budget == 60 or veto:
+        assert waiting.state == ("failed" if veto else "deferred")
+        assert waiting.attempts == 1 and len(records) == 2
+        assert waiting.error.code == "flex_unavailable"
+    else:
+        assert (waiting.state, waiting.attempts, len(records)) == ("completed", 2, 3)
+        assert waiting.chat_completion.choices[0].message.content == "done" and waiting.response is None
+        assert records[0] == records[2]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["flex_unavailable", "organization_usage_limit_exceeded"])
+async def test_chat_denial_with_choices_needs_reconciliation(queue: Any, code: str) -> None:
+    run, records = queue
+    directive = "true" if code == "flex_unavailable" else "false"
+    body = {**error(code=code).json(), "choices": chat_reply()["choices"]}
+    denial = httpx2.Response(429, headers={"x-should-retry": directive}, json=body)
+    first, peer = await run({"a": [denial], "b": [httpx2.Response(200, json=chat_reply())]}, api="chat")
+    assert first.state == "unknown" and first.error.response.json() == body
+    assert peer.state == "completed" and len(records) == 2
+
+
+@pytest.mark.asyncio
+async def test_chat_keeps_conflicting_success_for_reconciliation(queue: Any) -> None:
+    run, records = queue
+    body = {**chat_reply(), **error().json()}
+    [job] = await run({"a": [httpx2.Response(200, json=body)]}, api="chat")
+    assert job.state == "unknown" and len(records) == 1
+    assert job.chat_completion.choices[0].message.content == "done"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("same_project", [True, False])
+async def test_chat_cap_pauses_only_matching_peers(queue: Any, same_project: bool) -> None:
+    run, records = queue
+    denial = error(code="organization_usage_limit_exceeded", **{"x-should-retry": "false"})
+    if not same_project:
+        denial.headers["openai-project"] = "other-project"
+    first, peer = await run({"a": [denial], "b": [httpx2.Response(200, json=chat_reply())]}, api="chat")
+    if same_project:
+        assert first.state == peer.state == "paused" and len(records) == 1
+    else:
+        assert (first.state, peer.state, len(records)) == ("failed", "completed", 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reason", "message", "state"),
+    [
+        ("stop", {"refusal": "Synthetic refusal"}, "completed"),
+        ("length", {"content": "partial"}, "failed"),
+        ("content_filter", {}, "failed"),
+        (None, {"content": "partial"}, "unknown"),
+        ("stop", {"content": ["invalid"]}, "unknown"),
+    ],
+)
+async def test_chat_keeps_terminal_or_partial_work(
+    queue: Any, reason: str | None, message: dict[str, Any], state: str
+) -> None:
+    run, records = queue
+    body = chat_reply()
+    body["choices"][0].update(finish_reason=reason, message={"role": "assistant", **message})
+    [job] = await run({"a": [httpx2.Response(200, json=body)]}, api="chat")
+    assert (job.state, job.attempts, len(records)) == (state, 1, 1)
+    assert job.chat_completion.id == body["id"] and body["id"] not in repr(job)
 
 
 @pytest.mark.asyncio
