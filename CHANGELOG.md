@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.77.1](https://github.com/openai/openai-python/compare/v3.77.0...v3.77.1) (2026-12-30)
+
+
+### Chores
+
+* **api:** clarify PDF uploads and file expiration ([#4596](https://github.com/openai/openai-python/issues/4596)) ([3b72e6a](https://github.com/openai/openai-python/commit/3b72e6a13e23e746405fd3fe0b30746cda2c5532))
+
 ## [3.77.0](https://github.com/openai/openai-python/compare/v3.76.1...v3.77.0) (2026-12-29)
 
 
