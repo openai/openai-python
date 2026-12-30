@@ -1578,6 +1578,17 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             return ("timeout" if timeout else "connection"), headers
         if timeout:
             raise APITimeoutError(request=request) from error
+        # A retry hook may have supplied the URL. Diagnose only a final failure from our own transport.
+        if (
+            isinstance(error, httpx2.UnsupportedProtocol)
+            and not request.url.scheme
+            and self.base_url == ""
+            and type(self._client) in (SyncHttpxClientWrapper, AsyncHttpxClientWrapper)
+        ):
+            raise APIConnectionError(
+                message="Connection error. The API base URL is empty. Set base_url to your endpoint or check OPENAI_BASE_URL.",
+                request=request,
+            ) from error
         raise APIConnectionError(request=request) from error
 
     def _idempotency_key(self) -> str:

@@ -2593,3 +2593,68 @@ async def test_rate_limit_deadline_survives_token_timeout_before_dispatch(is_asy
         assert (sends, end.status_code, end.request_id, end.outcome) == (2, 200, "success", "success")
     else:
         assert (sends, end.status_code, end.request_id, end.stop_reason) == (1, 429, "limited", "retry_delay_exceeded")
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("base", ["", "/v1", BASE_URL])
+@pytest.mark.parametrize("unsupported", [False, True])
+async def test_empty_endpoint_diagnostic(
+    is_async: bool, base: str, unsupported: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENAI_BASE_URL", base)
+    retries: list[RetryEvent] = []
+    summaries: list[CallFinishedEvent] = []
+    client = (AsyncOpenAI if is_async else OpenAI)(
+        api_key="synthetic-key", on_retry=retries.append, on_call_finished=summaries.append
+    )
+    error = httpx2.UnsupportedProtocol("synthetic") if unsupported else httpx2.ConnectError("synthetic")
+    send_method = (
+        "httpx2.AsyncHTTPTransport.handle_async_request" if is_async else "httpx2.HTTPTransport.handle_request"
+    )
+    try:
+        with (
+            patch(send_method, side_effect=error) as dispatch,
+            patch("anyio.sleep" if is_async else "time.sleep"),
+            pytest.raises(APIConnectionError) as exc,
+        ):
+            await send(client)
+        assert exc.value.__cause__ is error
+        if not base and unsupported:
+            assert "OPENAI_BASE_URL" in str(exc.value)
+            assert "private-path" not in str(exc.value)
+            assert "synthetic-key" not in str(exc.value)
+        else:
+            assert str(exc.value) == "Connection error."
+        (summary,) = summaries
+        assert dispatch.call_count == summary.attempts_sent == 3
+        assert len(retries) == summary.retries_sent == 2
+        assert summary.stop_reason == "retries_exhausted"
+    finally:
+        await close(client)
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_retry_callback_can_fix_empty_endpoint(is_async: bool) -> None:
+    summaries: list[CallFinishedEvent] = []
+
+    def on_retry(_: RetryEvent) -> None:
+        client.base_url = BASE_URL
+
+    client = (AsyncOpenAI if is_async else OpenAI)(
+        api_key="synthetic-key", base_url="", on_retry=on_retry, on_call_finished=summaries.append
+    )
+    send_method = (
+        "httpx2.AsyncHTTPTransport.handle_async_request" if is_async else "httpx2.HTTPTransport.handle_request"
+    )
+    responses = [httpx2.UnsupportedProtocol("synthetic"), httpx2.Response(200, json={"ok": True})]
+    try:
+        with patch(send_method, side_effect=responses) as dispatch, patch("anyio.sleep" if is_async else "time.sleep"):
+            assert await send(client) == {"ok": True}
+        assert [str(call.args[0].url) for call in dispatch.call_args_list] == [
+            "/private-path",
+            f"{BASE_URL}/private-path",
+        ]
+        (summary,) = summaries
+        assert (summary.attempts_sent, summary.retries_sent, summary.outcome) == (2, 1, "success")
+    finally:
+        await close(client)
